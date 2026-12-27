@@ -1,9 +1,15 @@
-/* THRIVE v22 — High-Speed Service Worker
+/* THRIVE v24 — High-Speed Auto-Updating Service Worker
    Stale-While-Revalidate for HTML/CSS/JS so launches are instant (<80ms)
    while silently fetching fresh updates in the background.
    Cache-first for icons, images, and static assets.
 */
-const CACHE_NAME = 'thrive-v23';
+const CACHE_NAME = 'thrive-v24';
+
+self.addEventListener('message', (e) => {
+    if (e.data && e.data.type === 'SKIP_WAITING') {
+        self.skipWaiting();
+    }
+});
 
 const STATIC_ASSETS = [
     '/manifest.json',

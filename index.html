@@ -58,6 +58,9 @@
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2.5"/><line x1="18" y1="12" x2="18.01" y2="12"/></svg>
                     <span>Tab Mode</span>
                 </a>
+                <button id="btn-classic-install" class="icon-btn" aria-label="Download Thrive Desk Tablet OS" title="Download / Install Thrive Desk OS (Auto-Updating)">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </button>
                 <button id="btn-sync" class="icon-btn" aria-label="Cloud Sync" title="Sync with Cloud">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 2v6h6"/><path d="M21 12a9 9 0 1 0-9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/></svg>
                 </button>
@@ -803,6 +806,7 @@
     <script src="js/calendar.js" defer></script>
     <script src="js/study.js" defer></script>
     <script src="js/vitaEngine.js" defer></script>
+    <script src="js/pwa_install.js" defer></script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {

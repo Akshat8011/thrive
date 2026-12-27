@@ -1542,6 +1542,8 @@ const ThriveDesk = (() => {
             { label: '☾ Open StandBy Nightstand', group: 'Action', run: openStandBy },
             { label: '✎ Toggle Layout Edit Mode', group: 'Action', run: () => setEditMode(!_editMode) },
             { label: '✦ Open Desk Studio (Themes & Widgets)', group: 'Action', run: () => openDrawer('studio-drawer') },
+            { label: '⬇ Download / Install Thrive Desk App', group: 'App', run: () => window.ThriveInstall?.openModal() },
+            { label: '🔄 Check for Thrive Updates', group: 'App', run: () => window.ThriveInstall?.openModal() },
             { label: '🌧 Toggle Rain Ambience', group: 'Sound', run: () => toggleSoundChannel('rain') },
             { label: '🟤 Toggle Brown Noise', group: 'Sound', run: () => toggleSoundChannel('brown') },
             { label: '🔇 Stop All Ambient Sounds', group: 'Sound', run: stopAllSounds },
