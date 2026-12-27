@@ -1443,6 +1443,45 @@ body.standby-open .top-micro-bar { display: none !important; }
 .win-row span { font-family: var(--font-mono); color: var(--accent); font-weight: 700; }
 .win-row input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: var(--text); font-size: 0.78rem; }
 
+/* Extra 2 Themes: Tokyo Cream & Graphite Pro (20 Total Themes!) */
+[data-desk-theme="cream"] {
+    --bg: #F7F4EE; --bg-rgb: 255, 253, 249; --bg-elev: rgba(255,253,249,0.92); --bg-elev-solid: #FFFDF9; --card-solid: #FFFFFF; --card-hover: #F4F1EB;
+    --border: rgba(25,25,38,0.09); --border-strong: rgba(25,25,38,0.18); --text: #181826; --text-2: #52526B; --text-3: #8E8EA3;
+    --accent: #4F46E5; --accent-2: #EA580C; --accent-soft: rgba(79,70,229,0.13); --good: #059669; --input-bg: rgba(25,25,38,0.05);
+    --shadow: 0 10px 26px rgba(30,30,60,0.07); --amb-1: rgba(79,70,229,0.11); --amb-2: rgba(234,88,12,0.09); --amb-3: rgba(16,185,129,0.06);
+}
+[data-desk-theme="graphite"] {
+    --bg: #141517; --bg-rgb: 28, 30, 34; --bg-elev: rgba(22,24,27,0.94); --bg-elev-solid: #16181B; --card-solid: #1D1F24; --card-hover: #25282F;
+    --border: rgba(255,255,255,0.09); --border-strong: rgba(255,255,255,0.18);
+    --accent: #2DD4BF; --accent-2: #60A5FA; --accent-soft: rgba(45,212,191,0.16);
+    --amb-1: rgba(45,212,191,0.14); --amb-2: rgba(96,165,250,0.10); --amb-3: transparent;
+}
+
+/* Odd One Out & 4 New Widgets */
+.odd-grid { display: grid; gap: 8px; width: min(320px, 84vw); aspect-ratio: 1; }
+.odd-cell { border-radius: 12px; border: 1px solid rgba(255,255,255,0.15); transition: transform 0.1s; }
+.odd-cell:active { transform: scale(0.94); }
+.tp-wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 7px; }
+.tp-prompt { font-size: 0.78rem; color: var(--text-2); line-height: 1.38; font-weight: 500; }
+.tp-foot { display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; color: var(--text-2); }
+.wp-list { flex: 1; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; }
+.wp-row { display: grid; grid-template-columns: 36px 1fr; gap: 6px; align-items: center; padding: 3px 7px; border-radius: 7px; background: var(--input-bg); font-size: 0.72rem; }
+.wp-row.today { border: 1px solid var(--accent); background: var(--accent-soft); }
+.wp-row strong { font-family: var(--font-mono); font-size: 0.66rem; color: var(--accent); }
+.wp-row input { background: transparent; border: none; outline: none; color: var(--text); font-size: 0.72rem; min-width: 0; }
+.cs-grid { flex: 1; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; align-content: center; }
+.cs-item { padding: 7px 8px; border-radius: 10px; background: var(--input-bg); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 1px; }
+.cs-item strong { font-family: var(--font-mono); font-size: 0.72rem; color: var(--accent); }
+.cs-item small { font-size: 0.64rem; color: var(--text-2); }
+.rg-wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.rg-track { position: relative; height: 8px; border-radius: 99px; background: var(--input-bg); }
+.rg-track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.rg-dot { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 2.5px solid var(--accent); }
+.rg-labels { display: flex; justify-content: space-between; font-size: 0.64rem; color: var(--text-3); }
+.rg-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; text-align: center; }
+.rg-stats strong { display: block; font-size: 1.05rem; color: var(--text); }
+.rg-stats small { font-size: 0.64rem; color: var(--text-3); }
+
 /* Turbo GPU defaults on touch tablets (Samsung Tab A 10.1 Mali-G71 MP2) */
 @media (hover: none), (pointer: coarse) {
     :root, [data-card-style="glass"], [data-card-style="ghost"], [data-card-style="edge"] {

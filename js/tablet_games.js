@@ -18,7 +18,13 @@ const TabletGames = (() => {
         { id: 'schulte',  emoji: '🎯', name: 'Schulte Table',  tag: 'Speed',    cat: 'speed',    desc: 'Tap numbers from 1 to 25 in order as fast as possible to widen peripheral vision.' },
         { id: 'reaction', emoji: '🟢', name: 'Reaction Test',  tag: 'Speed',    cat: 'speed',    desc: 'Tap the instant the screen turns green. 5 rounds measured to the millisecond.' },
         { id: 'math',     emoji: '➗', name: 'Math Sprint',    tag: 'Speed',    cat: 'speed',    desc: '60-second rapid arithmetic blitz with adaptive difficulty and streak multipliers.' },
-        { id: 'scramble', emoji: '🔤', name: 'Word Scramble',  tag: 'Language', cat: 'language', desc: 'Unscramble sharp productivity, science, and everyday words before the clock hits zero.' }
+        { id: 'scramble', emoji: '🔤', name: 'Word Scramble',  tag: 'Language', cat: 'language', desc: 'Unscramble sharp productivity, science, and everyday words before the clock hits zero.' },
+        { id: 'chain',    emoji: '⛓️', name: 'Mental Chain',   tag: 'Memory',   cat: 'memory',   desc: 'Hold a running total in your head across chained +, −, × steps then pick the answer.' },
+        { id: 'oddone',   emoji: '🔍', name: 'Odd One Out',    tag: 'Focus',    cat: 'focus',    desc: 'Spot the slightly different shade tile in an expanding grid before time runs out.' },
+        { id: 'direction',emoji: '🧭', name: 'Direction Dash', tag: 'Focus',    cat: 'focus',    desc: 'Tap the direction of the CENTER arrow while ignoring distracting flankers.' },
+        { id: 'vowel',    emoji: '📝', name: 'Missing Vowel',  tag: 'Language', cat: 'language', desc: 'Complete the word by picking the missing vowels in a rapid-fire recall sprint.' },
+        { id: 'timerfeel',emoji: '⏱️', name: 'Internal Clock', tag: 'Speed',    cat: 'speed',    desc: 'Stop the hidden timer as close to the target seconds as possible.' },
+        { id: 'colormatch',emoji:'🎨', name: 'Quick Match',    tag: 'Speed',    cat: 'speed',    desc: 'Decide FAST if the two symbol cards match or differ — pure processing speed.' }
     ];
 
     const RANKS = [
@@ -122,8 +128,9 @@ const TabletGames = (() => {
         if (!b && b !== 0) return '—';
         if (id === 'schulte') return `${Number(b).toFixed(1)}s`;
         if (id === 'reaction') return `${Math.round(b)}ms`;
+        if (id === 'timerfeel') return `±${Math.round(b)}ms`;
         if (id === 'pairs' || id === 'sudoku') return `${b} moves`;
-        if (id === 'matrix' || id === 'sequence' || id === 'chimp') return `Lvl ${b}`;
+        if (id === 'matrix' || id === 'sequence' || id === 'chimp' || id === 'oddone') return `Lvl ${b}`;
         return `${b}`;
     }
 
@@ -153,7 +160,7 @@ const TabletGames = (() => {
             filterBar.className = 'games-filter-bar';
             lobby.parentNode.insertBefore(filterBar, lobby);
         }
-        const cats = [['all','All (12)'],['memory','Memory'],['logic','Logic'],['speed','Speed'],['focus','Focus'],['language','Language']];
+        const cats = [['all',`All (${CATALOG.length})`],['memory','Memory'],['logic','Logic'],['speed','Speed'],['focus','Focus'],['language','Language']];
         filterBar.innerHTML = cats.map(([id, lbl]) => `<button class="qcat-btn ${_activeCat === id ? 'active' : ''}" data-gc="${id}">${lbl}</button>`).join('') +
             `<button class="chip-btn primary-chip" id="btn-random-game" style="margin-left:auto">🎲 Random Game</button>`;
         filterBar.querySelectorAll('[data-gc]').forEach(b => b.onclick = () => { _activeCat = b.dataset.gc; renderLobby(); });
@@ -224,8 +231,14 @@ const TabletGames = (() => {
             case 'pattern':  _cleanup = runPattern(body); break;
             case 'pairs':    _cleanup = runPairs(body); break;
             case 'scramble': _cleanup = runScramble(body); break;
-            case 'chimp':    _cleanup = runChimp(body); break;
-            case 'sudoku':   _cleanup = runSudoku(body); break;
+            case 'chimp':      _cleanup = runChimp(body); break;
+            case 'sudoku':     _cleanup = runSudoku(body); break;
+            case 'chain':      _cleanup = runChain(body); break;
+            case 'oddone':     _cleanup = runOddOne(body); break;
+            case 'direction':  _cleanup = runDirection(body); break;
+            case 'vowel':      _cleanup = runVowel(body); break;
+            case 'timerfeel':  _cleanup = runTimerFeel(body); break;
+            case 'colormatch': _cleanup = runQuickMatch(body); break;
         }
     }
 
@@ -1163,6 +1176,239 @@ const TabletGames = (() => {
         }
         start();
         return () => {};
+    }
+
+    /* ================= 13. MENTAL CHAIN ================= */
+    function runChain(body) {
+        let score = 0, streak = 0, timerIds = [];
+        const clr = () => { timerIds.forEach(clearTimeout); timerIds = []; };
+        const hud = () => setStageStats([`Score ${score}`, `🔥 x${streak}`, `Best ${formatBest('chain')}`]);
+
+        function startRound() {
+            clr(); hud();
+            let val = 5 + Math.floor(Math.random() * 12);
+            const steps = [{ txt: `Start: ${val}`, v: val }];
+            const len = Math.min(6, 3 + Math.floor(score / 40));
+            for (let i = 0; i < len; i++) {
+                const op = Math.random() < 0.45 ? '+' : (Math.random() < 0.75 ? '−' : '×');
+                const n = op === '×' ? (2 + Math.floor(Math.random() * 2)) : (2 + Math.floor(Math.random() * 9));
+                if (op === '+') val += n;
+                else if (op === '−') val -= n;
+                else val *= n;
+                steps.push({ txt: `${op} ${n}`, v: val });
+            }
+            body.innerHTML = `<div style="font-size:0.84rem;color:var(--text-2)">Keep the running total in your head!</div><div id="ch-val" class="math-prompt">${steps[0].txt}</div><div id="ch-opts" class="math-choices"></div>`;
+            steps.forEach((s, i) => {
+                if (i === 0) return;
+                timerIds.push(setTimeout(() => {
+                    const el = document.getElementById('ch-val');
+                    if (el) el.textContent = s.txt;
+                    playTone(420 + i * 35, 0.06);
+                }, i * 1150));
+            });
+            timerIds.push(setTimeout(() => {
+                const el = document.getElementById('ch-val'); if (el) el.textContent = '= ?';
+                const opts = new Set([val]);
+                while (opts.size < 4) { const d = (1 + Math.floor(Math.random() * 6)) * (Math.random() < 0.5 ? 1 : -1); opts.add(val + d); }
+                const wrap = document.getElementById('ch-opts'); if (!wrap) return;
+                [...opts].sort(() => Math.random() - 0.5).forEach(num => {
+                    const b = document.createElement('button'); b.className = 'math-btn'; b.textContent = num;
+                    b.onclick = () => {
+                        if (num === val) {
+                            b.classList.add('ok'); streak++; score += 15 + streak * 5;
+                            playTone(660, 0.08);
+                            timerIds.push(setTimeout(startRound, 520));
+                        } else {
+                            b.classList.add('bad');
+                            const isBest = recordPlay('chain', Math.max(15, Math.round(score / 3)), score);
+                            timerIds.push(setTimeout(() => {
+                                body.innerHTML = `<div style="font-size:3rem">${isBest?'🏆':'⛓️'}</div><h3>${isBest?'New Chain Record!':`Answer was ${val}`}</h3><div class="mono" style="font-size:2.4rem;font-weight:700;color:var(--accent)">${score} pts</div><button class="btn-solid" id="ch-ag">Play Again</button>`;
+                                body.querySelector('#ch-ag').onclick = () => { score = 0; streak = 0; startRound(); };
+                            }, 500));
+                        }
+                        hud();
+                    };
+                    wrap.appendChild(b);
+                });
+            }, steps.length * 1150));
+        }
+        startRound();
+        return clr;
+    }
+
+    /* ================= 14. ODD ONE OUT ================= */
+    function runOddOne(body) {
+        let lvl = 1, timeLeft = 45, timer = null;
+        const hud = () => setStageStats([`Lvl ${lvl}`, `⏱ ${timeLeft}s`, `Best ${formatBest('oddone')}`]);
+        function draw() {
+            const n = Math.min(6, 2 + Math.floor((lvl + 1) / 2));
+            const total = n * n, oddIdx = Math.floor(Math.random() * total);
+            const hue = Math.floor(Math.random() * 360);
+            const diff = Math.max(5, 28 - lvl * 1.6);
+            const baseCol = `hsl(${hue}, 65%, 50%)`;
+            const oddCol = `hsl(${hue}, 65%, ${Math.min(82, 50 + diff)}%)`;
+            body.innerHTML = `<div style="font-size:0.84rem;color:var(--text-2)">Tap the tile with a slightly different shade</div><div class="odd-grid" style="grid-template-columns:repeat(${n},1fr)">${Array.from({length:total},(_,i)=>`<button class="odd-cell" style="background:${i===oddIdx?oddCol:baseCol}" data-o="${i===oddIdx?1:0}"></button>`).join('')}</div>`;
+            body.querySelectorAll('.odd-cell').forEach(btn => {
+                btn.onclick = () => {
+                    if (btn.dataset.o === '1') { lvl++; playTone(560 + Math.min(lvl * 20, 240), 0.06); hud(); draw(); }
+                    else { timeLeft = Math.max(0, timeLeft - 3); btn.style.opacity = '0.35'; hud(); }
+                };
+            });
+            hud();
+        }
+        function finish() {
+            clearInterval(timer); timer = null;
+            const isBest = recordPlay('oddone', Math.max(15, lvl * 6), lvl);
+            body.innerHTML = `<div style="font-size:3rem">${isBest?'🏆':'🔍'}</div><h3>${isBest?'Eagle Eyes Record!':'Time Up!'}</h3><div class="mono" style="font-size:2.4rem;font-weight:700;color:var(--accent)">Level ${lvl}</div><button class="btn-solid" id="oo-ag">Play Again</button>`;
+            body.querySelector('#oo-ag').onclick = () => { lvl = 1; timeLeft = 45; start(); };
+        }
+        function start() {
+            draw();
+            timer = setInterval(() => { timeLeft--; hud(); if (timeLeft <= 0) finish(); }, 1000);
+        }
+        start();
+        return () => { if (timer) clearInterval(timer); };
+    }
+
+    /* ================= 15. DIRECTION DASH (FLANKER) ================= */
+    function runDirection(body) {
+        const DIRS = [['left','←'],['up','↑'],['down','↓'],['right','→']];
+        let score = 0, streak = 0, timeLeft = 45, answer = '', timer = null;
+        const hud = () => setStageStats([`⏱ ${timeLeft}s`, `Score ${score}`, `🔥 x${streak}`]);
+        function next() {
+            const center = DIRS[Math.floor(Math.random() * 4)];
+            const flank = Math.random() < 0.72 ? DIRS.filter(d => d[0] !== center[0])[Math.floor(Math.random() * 3)] : center;
+            answer = center[0];
+            document.getElementById('dd-row').innerHTML = `${flank[1]} ${flank[1]} <span style="color:var(--accent)">${center[1]}</span> ${flank[1]} ${flank[1]}`;
+        }
+        function start() {
+            score = 0; streak = 0; timeLeft = 45;
+            body.innerHTML = `<div style="font-size:0.84rem;color:var(--text-2)">Tap the direction of the <strong>CENTER</strong> arrow only!</div><div id="dd-row" class="math-prompt" style="letter-spacing:0.15em">← ← → ← ←</div><div class="g2048-dpad">${DIRS.map(([k,sym])=>`<button class="math-btn" style="min-width:68px" data-d="${k}">${sym}</button>`).join('')}</div>`;
+            body.querySelectorAll('[data-d]').forEach(b => {
+                b.onclick = () => {
+                    if (timeLeft <= 0) return;
+                    if (b.dataset.d === answer) { streak++; score += 10 + Math.min(streak * 2, 16); playTone(600, 0.05); }
+                    else { streak = 0; score = Math.max(0, score - 5); }
+                    hud(); next();
+                };
+            });
+            next(); hud();
+            timer = setInterval(() => { timeLeft--; hud(); if (timeLeft <= 0) finish(); }, 1000);
+        }
+        function finish() {
+            clearInterval(timer); timer = null;
+            const isBest = recordPlay('direction', Math.max(15, Math.round(score / 4)), score);
+            body.innerHTML = `<div style="font-size:3rem">${isBest?'🏆':'🧭'}</div><h3>${isBest?'Sharpest Focus!':'Round Complete'}</h3><div class="mono" style="font-size:2.4rem;font-weight:700;color:var(--accent)">${score} pts</div><button class="btn-solid" id="dd-ag">Play Again</button>`;
+            body.querySelector('#dd-ag').onclick = start;
+        }
+        start();
+        return () => { if (timer) clearInterval(timer); };
+    }
+
+    /* ================= 16. MISSING VOWEL ================= */
+    function runVowel(body) {
+        const WORDS = ['FOCUS','STUDY','BRAIN','CLOCK','GOALS','HABIT','LOGIC','QUIET','SOUND','SPARK','SMART','CRAFT','FLOWS','THINK','LIGHT','WATER','BUILD','LEARN','FRESH','NOTES'];
+        const VOWELS = ['A','E','I','O','U'];
+        let score = 0, streak = 0, timeLeft = 45, missing = '', timer = null;
+        const hud = () => setStageStats([`⏱ ${timeLeft}s`, `Score ${score}`, `🔥 x${streak}`]);
+        function next() {
+            const w = WORDS[Math.floor(Math.random() * WORDS.length)];
+            const vIdxs = [...w].map((ch, i) => VOWELS.includes(ch) ? i : -1).filter(i => i >= 0);
+            const pick = vIdxs[Math.floor(Math.random() * vIdxs.length)];
+            missing = w[pick];
+            const masked = w.slice(0, pick) + '_' + w.slice(pick + 1);
+            document.getElementById('vw-word').textContent = masked.split('').join(' ');
+        }
+        function start() {
+            score = 0; streak = 0; timeLeft = 45;
+            body.innerHTML = `<div style="font-size:0.84rem;color:var(--text-2)">Tap the missing vowel!</div><div id="vw-word" class="math-prompt" style="color:var(--accent)">F _ C U S</div><div class="g2048-dpad">${VOWELS.map(v=>`<button class="math-btn" style="min-width:56px" data-v="${v}">${v}</button>`).join('')}</div>`;
+            body.querySelectorAll('[data-v]').forEach(b => {
+                b.onclick = () => {
+                    if (timeLeft <= 0) return;
+                    if (b.dataset.v === missing) { streak++; score += 12 + Math.min(streak * 2, 12); playTone(640, 0.05); }
+                    else { streak = 0; }
+                    hud(); next();
+                };
+            });
+            next(); hud();
+            timer = setInterval(() => { timeLeft--; hud(); if (timeLeft <= 0) finish(); }, 1000);
+        }
+        function finish() {
+            clearInterval(timer); timer = null;
+            const isBest = recordPlay('vowel', Math.max(15, Math.round(score / 4)), score);
+            body.innerHTML = `<div style="font-size:3rem">${isBest?'🏆':'📝'}</div><h3>${isBest?'New Recall Record!':'Time Up!'}</h3><div class="mono" style="font-size:2.4rem;font-weight:700;color:var(--accent)">${score} pts</div><button class="btn-solid" id="vw-ag">Play Again</button>`;
+            body.querySelector('#vw-ag').onclick = start;
+        }
+        start();
+        return () => { if (timer) clearInterval(timer); };
+    }
+
+    /* ================= 17. INTERNAL CLOCK ================= */
+    function runTimerFeel(body) {
+        let targetSec = 5, running = false, startTs = 0;
+        const hud = (err = null) => setStageStats([`Target ${targetSec}.00s`, err !== null ? `Off ±${err}ms` : 'Ready', `Best ${formatBest('timerfeel')}`]);
+        function draw() {
+            targetSec = [5, 7, 10][Math.floor(Math.random() * 3)];
+            running = false;
+            body.innerHTML = `<div style="font-size:0.88rem;color:var(--text-2)">Tap Start, count silently, then tap Stop at <strong>exactly ${targetSec}.00 seconds</strong>!</div><button class="rx-pad" id="tf-pad"><strong>${targetSec}.00s</strong><span>Tap to Start</span></button>`;
+            const pad = body.querySelector('#tf-pad');
+            pad.onclick = () => {
+                if (!running) {
+                    running = true; startTs = performance.now();
+                    pad.className = 'rx-pad go';
+                    pad.innerHTML = `<strong>Counting…</strong><span>Tap when ${targetSec}s feels right!</span>`;
+                } else {
+                    running = false;
+                    const actual = performance.now() - startTs;
+                    const errMs = Math.round(Math.abs(actual - targetSec * 1000));
+                    const isBest = recordPlay('timerfeel', errMs < 250 ? 35 : 20, errMs, true);
+                    body.innerHTML = `<div style="font-size:3rem">${isBest?'🏆':'⏱️'}</div><h3>${errMs < 150 ? 'Inhuman Accuracy!' : errMs < 400 ? 'Super Sharp!' : 'Nice Try!'}</h3><div class="mono" style="font-size:2.3rem;font-weight:700;color:var(--accent)">${(actual/1000).toFixed(2)}s</div><p style="color:var(--text-2)">Target: ${targetSec}.00s • Error: <strong>±${errMs}ms</strong></p><button class="btn-solid" id="tf-ag">Run Again</button>`;
+                    body.querySelector('#tf-ag').onclick = draw;
+                    hud(errMs);
+                }
+            };
+            hud();
+        }
+        draw();
+        return () => {};
+    }
+
+    /* ================= 18. QUICK MATCH (PROCESSING SPEED) ================= */
+    function runQuickMatch(body) {
+        const SYMS = ['◆','●','▲','★','■','⬟'];
+        const COLS = ['#8B7CFF','#2DD4A0','#F59E0B','#FB7185','#38BDF8'];
+        let score = 0, streak = 0, timeLeft = 45, isSame = false, timer = null;
+        const hud = () => setStageStats([`⏱ ${timeLeft}s`, `Score ${score}`, `🔥 x${streak}`]);
+        function next() {
+            const s1 = SYMS[Math.floor(Math.random() * SYMS.length)], c1 = COLS[Math.floor(Math.random() * COLS.length)];
+            isSame = Math.random() < 0.5;
+            const s2 = isSame ? s1 : SYMS.filter(x => x !== s1)[Math.floor(Math.random() * (SYMS.length - 1))];
+            const c2 = isSame ? c1 : COLS[Math.floor(Math.random() * COLS.length)];
+            document.getElementById('qm-a').innerHTML = `<span style="color:${c1}">${s1}</span>`;
+            document.getElementById('qm-b').innerHTML = `<span style="color:${c2}">${s2}</span>`;
+        }
+        function start() {
+            score = 0; streak = 0; timeLeft = 45;
+            body.innerHTML = `<div style="font-size:0.84rem;color:var(--text-2)">Are both symbol & color identical?</div><div style="display:flex;gap:22px;align-items:center"><div id="qm-a" class="pair-card open" style="width:110px;height:110px;font-size:3rem"></div><div id="qm-b" class="pair-card open" style="width:110px;height:110px;font-size:3rem"></div></div><div class="stroop-choices"><button class="math-btn" id="qm-no">✕ Different</button><button class="math-btn" id="qm-yes" style="background:var(--accent-soft);border-color:var(--accent)">✓ Match</button></div>`;
+            const judge = pick => {
+                if (timeLeft <= 0) return;
+                if (pick === isSame) { streak++; score += 10 + Math.min(streak * 2, 14); playTone(620, 0.04); }
+                else { streak = 0; score = Math.max(0, score - 5); }
+                hud(); next();
+            };
+            body.querySelector('#qm-no').onclick = () => judge(false);
+            body.querySelector('#qm-yes').onclick = () => judge(true);
+            next(); hud();
+            timer = setInterval(() => { timeLeft--; hud(); if (timeLeft <= 0) finish(); }, 1000);
+        }
+        function finish() {
+            clearInterval(timer); timer = null;
+            const isBest = recordPlay('colormatch', Math.max(15, Math.round(score / 4)), score);
+            body.innerHTML = `<div style="font-size:3rem">${isBest?'🏆':'🎨'}</div><h3>${isBest?'Speed Record!':'Round Complete'}</h3><div class="mono" style="font-size:2.4rem;font-weight:700;color:var(--accent)">${score} pts</div><button class="btn-solid" id="qm-ag">Play Again</button>`;
+            body.querySelector('#qm-ag').onclick = start;
+        }
+        start();
+        return () => { if (timer) clearInterval(timer); };
     }
 
     function init() {

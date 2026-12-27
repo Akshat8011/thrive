@@ -30,7 +30,9 @@ const TabletAddons = (() => {
         { id: 'abyss',      name: 'Ocean Abyss',    bg: '#040E1A', accent: '#38BDF8', accent2: '#2DD4BF' },
         { id: 'sunset',     name: 'Sunset Gold',    bg: '#140A12', accent: '#FB923C', accent2: '#F43F5E' },
         { id: 'linear',     name: 'Linear Slate',   bg: '#08090A', accent: '#5E6AD2', accent2: '#94A3B8' },
-        { id: 'moss',       name: 'Forest Moss',    bg: '#0B110D', accent: '#84CC16', accent2: '#EAB308' }
+        { id: 'moss',       name: 'Forest Moss',    bg: '#0B110D', accent: '#84CC16', accent2: '#EAB308' },
+        { id: 'cream',      name: 'Tokyo Cream',    bg: '#F7F4EE', accent: '#4F46E5', accent2: '#EA580C' },
+        { id: 'graphite',   name: 'Graphite Pro',   bg: '#141517', accent: '#2DD4BF', accent2: '#60A5FA' }
     ];
 
     const FONT_PACKS = [
@@ -532,12 +534,106 @@ const TabletAddons = (() => {
         });
     }
 
+    // 10. Typing / Focus Warmup Sprint (WPM)
+    const WPM_KEY = 'thrive_desk_wpm_best_v1';
+    function renderTypingPacerWidget(body, acts) {
+        const SENTENCES = [
+            'Small daily actions compound into extraordinary results.',
+            'Clarity and consistency beat intensity every single day.',
+            'Guard your attention like your most valuable resource.',
+            'Finish the one task that makes everything else easier.'
+        ];
+        const target = SENTENCES[Math.floor(Math.random() * SENTENCES.length)];
+        const best = parseInt(localStorage.getItem(WPM_KEY) || '0', 10);
+        acts.innerHTML = `<span class="badge">Best ${best || '—'} WPM</span>`;
+        body.innerHTML = `
+            <div class="tp-wrap">
+                <p class="tp-prompt">${esc(target)}</p>
+                <input type="text" class="drawer-input" id="tp-in" placeholder="Type above to measure WPM…" autocomplete="off">
+                <div class="tp-foot"><span id="tp-stat" class="mono">Ready</span><button class="link-btn" id="tp-new">New line</button></div>
+            </div>`;
+        let startTs = 0;
+        const inp = body.querySelector('#tp-in'), stat = body.querySelector('#tp-stat');
+        inp.oninput = () => {
+            if (!startTs) startTs = performance.now();
+            if (inp.value === target) {
+                const mins = Math.max(0.05, (performance.now() - startTs) / 60000);
+                const wpm = Math.round(target.split(' ').length / mins);
+                stat.textContent = `✓ ${wpm} WPM!`;
+                if (wpm > best) { localStorage.setItem(WPM_KEY, String(wpm)); acts.innerHTML = `<span class="badge">Best ${wpm} WPM</span>`; }
+            } else {
+                const ok = target.startsWith(inp.value);
+                stat.textContent = ok ? `${Math.round((inp.value.length / target.length) * 100)}%` : 'Fix typo…';
+                stat.style.color = ok ? 'var(--good)' : 'var(--bad)';
+            }
+        };
+        body.querySelector('#tp-new').onclick = () => renderTypingPacerWidget(body, acts);
+    }
+
+    // 11. 7-Day Mini Week Focus Board
+    const WEEK_KEY = 'thrive_desk_weekplan_v1';
+    function renderWeekPlanWidget(body, acts) {
+        const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+        const data = loadJSON(WEEK_KEY, {});
+        const todayIdx = (new Date().getDay() + 6) % 7;
+        acts.innerHTML = `<span class="badge">${DAYS[todayIdx]}</span>`;
+        body.innerHTML = `<div class="wp-list">${DAYS.map((d, i) => `
+            <div class="wp-row ${i === todayIdx ? 'today' : ''}">
+                <strong>${d}</strong>
+                <input type="text" data-d="${d}" value="${esc(data[d] || '')}" placeholder="Main focus…">
+            </div>`).join('')}</div>`;
+        body.querySelectorAll('input').forEach(inp => {
+            inp.oninput = () => { data[inp.dataset.d] = inp.value; saveJSON(WEEK_KEY, data); };
+        });
+    }
+
+    // 12. Cheat Sheet / Reference Switcher (GATE / Shortcuts / Focus Rules)
+    function renderCheatSheetWidget(body, acts) {
+        const DECKS = [
+            { name: 'Shortcuts', items: [['Ctrl+K','Command Palette'],['◷','Cycle Clock'],['◐','Tint Card'],['◎','Zen Focus']] },
+            { name: 'EE Quick',  items: [['P = V×I','Power Law'],['V = I×R','Ohm Law'],['τ = R×C','Time Const'],['ω = 2πf','Ang Freq']] },
+            { name: 'Rules',     items: [['MIT First','Win morning'],['20-20-20','Rest eyes'],['No Tabs','Single-task'],['3 Wins','Close day']] }
+        ];
+        let idx = parseInt(localStorage.getItem('thrive_desk_cs_idx') || '0', 10) % DECKS.length;
+        const draw = () => {
+            const dk = DECKS[idx];
+            acts.innerHTML = `<button class="link-btn" id="cs-next">${dk.name} ↻</button>`;
+            body.innerHTML = `<div class="cs-grid">${dk.items.map(([k, v]) => `<div class="cs-item"><strong>${esc(k)}</strong><small>${esc(v)}</small></div>`).join('')}</div>`;
+            acts.querySelector('#cs-next').onclick = () => { idx = (idx + 1) % DECKS.length; localStorage.setItem('thrive_desk_cs_idx', String(idx)); draw(); };
+        };
+        draw();
+    }
+
+    // 13. Live Wake-to-Sleep Rhythm Gauge
+    function renderRhythmGaugeWidget(body, acts, getPrefs) {
+        const p = getPrefs ? getPrefs() : { wakeHr: 6, sleepHr: 23 };
+        const now = new Date();
+        const wakeM = (parseInt(p.wakeHr ?? 6, 10)) * 60;
+        const sleepM = (parseInt(p.sleepHr ?? 23, 10)) * 60;
+        const curM = now.getHours() * 60 + now.getMinutes();
+        const leftM = Math.max(0, sleepM - curM);
+        const pct = Math.max(0, Math.min(100, Math.round(((curM - wakeM) / Math.max(60, sleepM - wakeM)) * 100)));
+        const hrLeft = Math.floor(leftM / 60), minLeft = leftM % 60;
+        const nextHrMin = 60 - now.getMinutes();
+        acts.innerHTML = `<span class="badge">${pct}% awake</span>`;
+        body.innerHTML = `
+            <div class="rg-wrap">
+                <div class="rg-track"><i style="width:${pct}%"></i><span class="rg-dot" style="left:${pct}%"></span></div>
+                <div class="rg-labels mono"><span>${p.wakeHr ?? 6}:00</span><span>${p.sleepHr ?? 23}:00</span></div>
+                <div class="rg-stats">
+                    <div><strong class="mono">${leftM > 0 ? `${hrLeft}h ${minLeft}m` : 'Rest'}</strong><small>Until Sleep</small></div>
+                    <div><strong class="mono">${nextHrMin}m</strong><small>Next Hour</small></div>
+                </div>
+            </div>`;
+    }
+
     return {
         EXTRA_THEMES, FONT_PACKS, ANALOG_SKINS,
         buildAnalogSVG, updateAnalogHands, formatWordClock, getWeekNumber,
         burstConfetti, playClickSound, startAddonLoop,
         renderTimeblockWidget, renderEisenhowerWidget, renderFlashcardsWidget,
         renderCalcWidget, renderEnergyWidget,
-        renderHabitGridWidget, renderScratchpadWidget, renderConverterWidget, renderDailyWinsWidget
+        renderHabitGridWidget, renderScratchpadWidget, renderConverterWidget, renderDailyWinsWidget,
+        renderTypingPacerWidget, renderWeekPlanWidget, renderCheatSheetWidget, renderRhythmGaugeWidget
     };
 })();

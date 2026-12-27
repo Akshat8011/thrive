@@ -79,7 +79,11 @@ const ThriveDesk = (() => {
         { id: 'habitsgrid', title: 'Habit Streaks',  emoji: '🔥', desc: '7-day visual dot matrix for 4 custom daily habits',         defaultSize: 'w' },
         { id: 'scratchpad', title: 'Brain Dump',     emoji: '🗒️', desc: 'Focused scratchpad with live word count, copy & clear',     defaultSize: 'w' },
         { id: 'quickconvert',title:'Unit Converter', emoji: '📏', desc: 'Instant km/mi, °C/°F, kg/lb, m/ft, min/hr & ₹/$ converter', defaultSize: 's' },
-        { id: 'dailywin',   title: '3 Daily Wins',   emoji: '🏆', desc: 'End-of-day gratitude & momentum anchor',                    defaultSize: 's' }
+        { id: 'dailywin',   title: '3 Daily Wins',   emoji: '🏆', desc: 'End-of-day gratitude & momentum anchor',                    defaultSize: 's' },
+        { id: 'pacer',      title: 'Typing Sprint',  emoji: '⌨️', desc: '30-second WPM focus warmup with personal best',             defaultSize: 'w' },
+        { id: 'weekplan',   title: 'Week Board',     emoji: '🗓️', desc: '7-day mini focus board highlighting today',                 defaultSize: 's' },
+        { id: 'cheatsheet', title: 'Cheat Sheets',   emoji: '📌', desc: 'Quick reference cards (Shortcuts, EE Formulas, Rules)',     defaultSize: 's' },
+        { id: 'rhythmgauge',title: 'Day Rhythm',     emoji: '🌅', desc: 'Wake-to-sleep timeline gauge with hours left today',        defaultSize: 's' }
     ];
 
     const SIZE_CYCLE = ['s', 'w', 'l', 't', 'f'];
@@ -160,6 +164,26 @@ const ThriveDesk = (() => {
                 { id: 'clock', size: 'w', tint: 'clear' }, { id: 'weather', size: 's' }, { id: 'finance', size: 's' },
                 { id: 'habitsgrid', size: 'w' }, { id: 'eisenhower', size: 'w' },
                 { id: 'dock', size: 'w' }, { id: 'dailywin', size: 's' }, { id: 'timeblock', size: 's' }
+            ]
+        },
+        {
+            id: 'exam', name: 'Exam Sprint', desc: 'GATE/exam prep: Pomodoro, cards, week & formulas',
+            clockStyle: 'editorial',
+            theme: 'graphite',
+            widgets: [
+                { id: 'clock', size: 'w', tint: 'clear' }, { id: 'pomodoro', size: 's', tint: 'accent' }, { id: 'rhythmgauge', size: 's' },
+                { id: 'flashcards', size: 's' }, { id: 'cheatsheet', size: 's' }, { id: 'weekplan', size: 's' }, { id: 'calculator', size: 's' },
+                { id: 'milestones', size: 'w' }, { id: 'soundboard', size: 's' }, { id: 'habitsgrid', size: 's' }
+            ]
+        },
+        {
+            id: 'athlete', name: 'Peak Energy', desc: 'Balanced health, rhythm, wins & clarity',
+            clockStyle: 'editorial',
+            theme: 'cream',
+            widgets: [
+                { id: 'clock', size: 'w', tint: 'clear' }, { id: 'rhythmgauge', size: 's' }, { id: 'weather', size: 's' },
+                { id: 'habits', size: 's' }, { id: 'breath', size: 's' }, { id: 'energy', size: 's' }, { id: 'dailywin', size: 's' },
+                { id: 'pacer', size: 'w' }, { id: 'quote', size: 'w' }
             ]
         }
     ];
@@ -319,6 +343,7 @@ const ThriveDesk = (() => {
             eyeInt: 20, waterInt: 60, nightHour: 21, nightTheme: 'espresso',
             autoNight: false, uiSound: false, confetti: true,
             autoBreak: false, muteBreak: false, dynamicIsland: true,
+            tabTitleTimer: true, customMantra: '',
             showMit: false, mitText: '', mitDone: false, strictFocus: false,
             dailyQuotaMin: 240, shortBreakMin: 5, longBreakMin: 15, longEvery: 4,
             wakeHr: 6, sleepHr: 23, focusSound: 'off', chimeTone: 'chime',
@@ -362,6 +387,7 @@ const ThriveDesk = (() => {
     }
 
     function getGreeting() {
+        if (_prefs.customMantra && _prefs.customMantra.trim()) return _prefs.customMantra.trim();
         const h = new Date().getHours();
         const base = h < 5 ? 'Quiet Hours' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : h < 21 ? 'Good evening' : 'Late night focus';
         return _prefs.owner ? `${base}, ${_prefs.owner}` : base;
@@ -884,6 +910,9 @@ const ThriveDesk = (() => {
         set('mini-pomo-time', ts);
         document.getElementById('mini-pomo-arc')?.setAttribute('stroke-dashoffset', (263.89 * (1 - pct)).toFixed(2));
         set('mini-pomo-toggle', _pomo.running ? '⏸ Pause' : '▶ Start');
+        if (_prefs.tabTitleTimer !== false) {
+            document.title = _pomo.running ? `${ts} • Thrive Desk` : 'Thrive Desk — Studio Command OS';
+        }
         updateDynamicIsland();
     }
     function renderGarden() {
@@ -1117,7 +1146,11 @@ const ThriveDesk = (() => {
             habitsgrid: (b, a) => TabletAddons?.renderHabitGridWidget(b, a),
             scratchpad: (b, a) => TabletAddons?.renderScratchpadWidget(b, a, toast),
             quickconvert: (b) => TabletAddons?.renderConverterWidget(b),
-            dailywin: (b, a) => TabletAddons?.renderDailyWinsWidget(b, a)
+            dailywin: (b, a) => TabletAddons?.renderDailyWinsWidget(b, a),
+            pacer: (b, a) => TabletAddons?.renderTypingPacerWidget(b, a),
+            weekplan: (b, a) => TabletAddons?.renderWeekPlanWidget(b, a),
+            cheatsheet: (b, a) => TabletAddons?.renderCheatSheetWidget(b, a),
+            rhythmgauge: (b, a) => TabletAddons?.renderRhythmGaugeWidget(b, a, () => _prefs)
         };
         map[id]?.(body, acts);
     }
@@ -1587,7 +1620,7 @@ const ThriveDesk = (() => {
             { label: '🌧 Toggle Rain Ambience', group: 'Sound', run: () => toggleSoundChannel('rain') },
             { label: '🟤 Toggle Brown Noise', group: 'Sound', run: () => toggleSoundChannel('brown') },
             { label: '🔇 Stop All Ambient Sounds', group: 'Sound', run: stopAllSounds },
-            { label: '🧠 Open Mind Games Arcade (12 Games)', group: 'View', run: () => switchView('games') },
+            { label: '🧠 Open Mind Games Arcade (18 Games)', group: 'View', run: () => switchView('games') },
             { label: '🎲 Launch Random Brain Game', group: 'Game', run: () => { switchView('games'); const c = TabletGames.CATALOG; TabletGames.launch(c[Math.floor(Math.random()*c.length)].id); } },
             { label: '📅 Open Calendar', group: 'View', run: () => switchView('calendar') },
             { label: '📋 Open Daily Planner', group: 'View', run: () => switchView('planner') },
@@ -1880,6 +1913,22 @@ const ThriveDesk = (() => {
         bindChk('opt-wakelock', 'wakeLock', applyWakeLock);
         bindChk('opt-drift', 'drift');
         bindChk('opt-di', 'dynamicIsland', updateDynamicIsland);
+        bindChk('opt-tab-title', 'tabTitleTimer', updatePomoUI);
+        const mantra = document.getElementById('opt-mantra');
+        if (mantra) {
+            mantra.value = _prefs.customMantra || '';
+            mantra.oninput = () => { _prefs.customMantra = mantra.value; savePrefs(); tickClock(true); };
+        }
+        document.getElementById('btn-full-backup')?.addEventListener('click', () => {
+            const snap = {};
+            for (let i = 0; i < localStorage.length; i++) {
+                const k = localStorage.key(i);
+                if (k && k.startsWith('thrive_desk_')) snap[k] = localStorage.getItem(k);
+            }
+            const blob = new Blob([JSON.stringify({ app: 'thrive_desk', ts: new Date().toISOString(), storage: snap }, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `thrive_desk_full_${todayLocal()}.json`; a.click();
+            toast('Full Desk backup saved 💾');
+        });
 
         // MIT Banner live input & done button
         const mitInp = document.getElementById('mit-input');
