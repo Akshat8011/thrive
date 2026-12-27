@@ -1,0 +1,61 @@
+{
+    "name": "Thrive Desk — Tablet OS",
+    "short_name": "Thrive Desk",
+    "description": "Customizable landscape desk manager for Samsung Galaxy Tab A 10.1 with widgets, Pomodoro, ambient mixer, mind games, quotes, and calendar.",
+    "id": "/tablet.html",
+    "start_url": "/tablet.html",
+    "display": "fullscreen",
+    "display_override": ["fullscreen", "standalone"],
+    "orientation": "landscape",
+    "background_color": "#080B14",
+    "theme_color": "#080B14",
+    "categories": ["productivity", "lifestyle", "utilities"],
+    "icons": [
+        {
+            "src": "icons/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any maskable"
+        },
+        {
+            "src": "icons/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any maskable"
+        }
+    ],
+    "screenshots": [
+        {
+            "src": "icons/screenshot-wide.png",
+            "sizes": "1920x1080",
+            "type": "image/png",
+            "form_factor": "wide"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "Desk Dashboard",
+            "short_name": "Desk",
+            "url": "/tablet.html#desk",
+            "icons": [{ "src": "icons/icon-64.png", "sizes": "64x64", "type": "image/png" }]
+        },
+        {
+            "name": "Focus Timer",
+            "short_name": "Focus",
+            "url": "/tablet.html#focus",
+            "icons": [{ "src": "icons/icon-64.png", "sizes": "64x64", "type": "image/png" }]
+        },
+        {
+            "name": "Mind Games",
+            "short_name": "Games",
+            "url": "/tablet.html#games",
+            "icons": [{ "src": "icons/icon-64.png", "sizes": "64x64", "type": "image/png" }]
+        },
+        {
+            "name": "Nightstand Clock",
+            "short_name": "StandBy",
+            "url": "/tablet.html#standby",
+            "icons": [{ "src": "icons/icon-64.png", "sizes": "64x64", "type": "image/png" }]
+        }
+    ]
+}

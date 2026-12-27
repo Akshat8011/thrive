@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en" data-desk-theme="aurora" data-card-style="glass" data-backdrop="mesh" data-density="balanced">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="description" content="Thrive Desk — A studio-grade, hyper-customizable landscape desk manager for Samsung Galaxy Tab A 10.1.">
+    <meta name="theme-color" content="#070911" id="meta-theme-color">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Thrive Desk">
+    <title>Thrive Desk — Studio Command OS</title>
+    <link rel="manifest" href="manifest-tablet.json">
+    <link rel="icon" href="icons/icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="icons/icon-512.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/tablet.css">
+    <style id="studio-custom-style"></style>
+</head>
+<body>
+    <!-- Top Micro Day-Progress Bar Addon -->
+    <div id="top-micro-bar" class="top-micro-bar hidden" aria-hidden="true"><i></i></div>
+    <!-- Layer 1: Custom Wallpaper Photo (optional) -->
+    <div id="desk-wallpaper" class="desk-wallpaper" aria-hidden="true"></div>
+    <!-- Layer 2: Procedural Artistic Backdrop -->
+    <div class="desk-ambient" aria-hidden="true"></div>
+    <div class="desk-pattern" aria-hidden="true"></div>
+    <!-- Layer 3: Screen dimmer / warm night amber filter -->
+    <div id="night-dimmer" class="night-dimmer" aria-hidden="true"></div>
+
+    <!-- DYNAMIC ISLAND (Floating live pill when Timer / Sound / Stopwatch is active) -->
+    <div id="dynamic-island" class="dynamic-island hidden" role="status" aria-live="polite">
+        <button class="di-seg" id="di-pomo" title="Open Focus Timer">
+            <span class="di-pulse"></span>
+            <span class="mono" id="di-pomo-time">25:00</span>
+        </button>
+        <span class="di-sep hidden" id="di-sep"></span>
+        <button class="di-seg hidden" id="di-sound" title="Open Sound Mixer">
+            <span class="di-eq"><i></i><i></i><i></i></span>
+            <span id="di-sound-lbl">Rain</span>
+        </button>
+    </div>
+
+    <div id="desk-shell" class="desk-shell">
+        <!-- FLOATING PILL COMMAND RAIL -->
+        <aside class="desk-rail" aria-label="Primary Navigation">
+            <div class="rail-brand" title="Thrive Desk — Tap for Command Palette" id="btn-rail-brand">
+                <svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="deskBrandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:var(--accent)"/>
+                            <stop offset="100%" style="stop-color:var(--accent-2)"/>
+                        </linearGradient>
+                    </defs>
+                    <rect x="2" y="2" width="36" height="36" rx="12" fill="url(#deskBrandGrad)" opacity="0.18"/>
+                    <rect x="2.75" y="2.75" width="34.5" height="34.5" rx="11.25" fill="none" stroke="url(#deskBrandGrad)" stroke-width="1.5"/>
+                    <text x="20" y="26.5" text-anchor="middle" fill="url(#deskBrandGrad)" font-family="Outfit, sans-serif" font-weight="800" font-size="20">T</text>
+                </svg>
+                <span class="rail-brand-dot" id="live-status-dot" title="Offline-Ready"></span>
+            </div>
+
+            <nav class="rail-nav">
+                <button class="rail-btn active" data-view="desk" title="Desk Studio">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg>
+                    <span>Desk</span>
+                </button>
+                <button class="rail-btn" data-view="focus" title="Deep Focus & Pomodoro">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/><path d="M12 2v3"/></svg>
+                    <span>Focus</span>
+                    <em class="rail-pill hidden" id="rail-pomo-pill">25:00</em>
+                </button>
+                <button class="rail-btn" data-view="calendar" title="Calendar & Schedule">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                    <span>Calendar</span>
+                </button>
+                <button class="rail-btn" data-view="games" title="Mind Games Arcade">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 0-7 7c0 2.5 1.3 4.7 3.3 6l.7 3h6l.7-3c2-1.3 3.3-3.5 3.3-6a7 7 0 0 0-7-7Z"/><path d="M9 21h6"/><path d="M9 10h.01M15 10h.01M10 13.5c.6.5 1.3.8 2 .8s1.4-.3 2-.8"/></svg>
+                    <span>Games</span>
+                </button>
+                <button class="rail-btn" data-view="quotes" title="Quotes & Inspiration">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.75-2-2-2H4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.75-2-2-2h-4c-1.25 0-2 .75-2 2v6c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/></svg>
+                    <span>Quotes</span>
+                </button>
+                <button class="rail-btn" data-view="planner" title="Planner, Goals & Quick Finance">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                    <span>Planner</span>
+                </button>
+            </nav>
+
+            <div class="rail-tools">
+                <button class="rail-tool-btn" id="btn-standby" title="StandBy Nightstand Clock">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+                <button class="rail-tool-btn" id="btn-sound-drawer" title="Ambient Sound Mixer">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                    <em class="tool-dot hidden" id="sound-active-dot"></em>
+                </button>
+                <button class="rail-tool-btn" id="btn-wakelock" title="Keep Screen Awake">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                </button>
+                <button class="rail-tool-btn" id="btn-fullscreen" title="Toggle Fullscreen">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+                </button>
+                <button class="rail-tool-btn" id="btn-customize" title="Customize Look & Layout">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAIN WORKSPACE -->
+        <main class="desk-main">
+            <!-- Slim Translucent Command Header -->
+            <header class="desk-topbar">
+                <div class="topbar-left">
+                    <span class="topbar-title" id="topbar-title">Desk Studio</span>
+                    <div class="preset-chips" id="preset-chips" role="tablist" aria-label="Workspace Presets"></div>
+                </div>
+                <div class="topbar-right">
+                    <button class="cmd-trigger" id="btn-cmd-open" title="Quick Actions (Ctrl+K)">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                        <span>Actions</span>
+                    </button>
+                    <div class="status-chip hidden" id="battery-chip" title="Tablet Battery">
+                        <span id="battery-icon">🔋</span>
+                        <span id="battery-level">--%</span>
+                    </div>
+                    <div class="status-chip mono" id="topbar-mini-clock" title="Open StandBy Nightstand">--:--</div>
+                    <button class="chip-btn" id="btn-edit-layout" title="Drag, Resize & Tint Widgets">
+                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                        <span id="edit-layout-label">Edit</span>
+                    </button>
+                    <button class="chip-btn primary-chip" id="btn-open-studio" title="Widgets, Themes, Wallpaper & Surfaces">
+                        <span>✦</span>
+                        <span>Studio</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- EDIT MODE BANNER -->
+            <div id="edit-banner" class="edit-banner hidden">
+                <span><strong>Customize Layout:</strong> Drag <strong>⠿</strong> to reorder • Tap size <strong>⤢</strong> • Tap <strong>◐</strong> to tint card • <strong>✕</strong> to hide</span>
+                <div class="edit-banner-actions">
+                    <button class="chip-btn" id="btn-edit-add-w">＋ Widget</button>
+                    <button class="chip-btn" id="btn-reset-layout">Reset</button>
+                    <button class="chip-btn primary-chip" id="btn-done-edit">Done ✓</button>
+                </div>
+            </div>
+
+            <!-- VIEW: DESK BENTO DASHBOARD -->
+            <section id="view-desk" class="desk-view active">
+                <div id="mit-banner" class="mit-banner hidden">
+                    <span class="mit-label">TODAY’S #1 MIT</span>
+                    <input type="text" id="mit-input" class="mit-input" placeholder="What single task makes today a win?" maxlength="90">
+                    <button class="mit-done-btn" id="mit-done-btn" title="Mark Today’s #1 Done">○</button>
+                </div>
+                <div id="widget-grid" class="widget-grid"></div>
+                <div id="widget-empty-state" class="empty-state hidden">
+                    <div class="empty-icon">✦</div>
+                    <h3>A clean canvas</h3>
+                    <p>Open Studio to add widgets or choose a curated desk preset.</p>
+                    <button class="btn-solid" id="btn-empty-open-studio">Open Desk Studio</button>
+                </div>
+            </section>
+
+            <!-- VIEW: FULL FOCUS / POMODORO -->
+            <section id="view-focus" class="desk-view">
+                <div class="focus-stage" id="focus-stage">
+                    <div class="focus-left">
+                        <div class="focus-aura" aria-hidden="true"></div>
+                        <div class="focus-mode-tabs" id="focus-mode-tabs">
+                            <button class="fmode-tab active" data-fmode="focus">Focus</button>
+                            <button class="fmode-tab" data-fmode="short">Short Break</button>
+                            <button class="fmode-tab" data-fmode="long">Long Break</button>
+                            <button class="fmode-tab" data-fmode="custom">Custom</button>
+                        </div>
+
+                        <div class="focus-presets" id="focus-presets">
+                            <button class="fpreset" data-min="10">10m</button>
+                            <button class="fpreset" data-min="15">15m</button>
+                            <button class="fpreset active" data-min="25">25m</button>
+                            <button class="fpreset" data-min="40">40m</button>
+                            <button class="fpreset" data-min="45">45m</button>
+                            <button class="fpreset" data-min="60">60m</button>
+                            <button class="fpreset" data-min="90">90m</button>
+                        </div>
+
+                        <div class="focus-ring-wrap">
+                            <svg viewBox="0 0 320 320" class="focus-svg">
+                                <defs>
+                                    <linearGradient id="focusArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        <stop offset="0%" style="stop-color:var(--accent)"/>
+                                        <stop offset="100%" style="stop-color:var(--accent-2)"/>
+                                    </linearGradient>
+                                </defs>
+                                <circle cx="160" cy="160" r="142" class="focus-arc-bg"/>
+                                <circle cx="160" cy="160" r="142" id="focus-arc-fill" class="focus-arc-fill" stroke="url(#focusArcGrad)" stroke-dasharray="892.21" stroke-dashoffset="0"/>
+                            </svg>
+                            <div class="focus-ring-center">
+                                <input id="focus-task-input" class="focus-task-input" type="text" placeholder="Set your intention…" maxlength="60">
+                                <div id="focus-big-time" class="focus-big-time mono">25:00</div>
+                                <div id="focus-phase-label" class="focus-phase-label">READY TO FOCUS</div>
+                                <div id="focus-round-dots" class="focus-round-dots"></div>
+                            </div>
+                        </div>
+
+                        <div class="focus-controls">
+                            <button class="ctrl-round" id="focus-reset" title="Reset Timer">↻</button>
+                            <button class="ctrl-primary" id="focus-toggle">▶ Start Focus</button>
+                            <button class="ctrl-round" id="focus-skip" title="Complete & Log">⏭</button>
+                            <button class="ctrl-round" id="focus-zen-toggle" title="Zen Fullscreen Timer">◎</button>
+                            <button class="ctrl-round" id="focus-to-standby" title="Open in StandBy Mode">☾</button>
+                        </div>
+                    </div>
+
+                    <div class="focus-right">
+                        <div class="desk-card focus-garden-panel">
+                            <div class="card-head">
+                                <h4>🌱 Focus Garden</h4>
+                                <select id="garden-fruit-select" class="compact-select" aria-label="Choose fruit to grow"></select>
+                            </div>
+                            <div class="garden-stage-row">
+                                <div id="desk-garden-svg" class="desk-garden-svg"></div>
+                                <div class="garden-meta">
+                                    <div class="garden-stage-title" id="desk-garden-stage">Seed</div>
+                                    <div class="garden-bar-track"><div class="garden-bar-fill" id="desk-garden-bar"></div></div>
+                                    <div class="garden-sub" id="desk-garden-sub">Complete focus minutes to grow your harvest</div>
+                                    <div class="garden-basket" id="desk-garden-basket"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="desk-card focus-stats-panel">
+                            <div class="mini-stat"><span id="fstat-sessions" class="mono">0</span><small>Sessions Today</small></div>
+                            <div class="mini-stat"><span id="fstat-mins" class="mono">0m</span><small>Focus Today</small></div>
+                            <div class="mini-stat"><span id="fstat-streak" class="mono">0</span><small>Day Streak</small></div>
+                        </div>
+
+                        <div class="desk-card focus-mixer-inline">
+                            <div class="card-head">
+                                <h4>🎧 Quick Soundscape</h4>
+                                <button class="link-btn" id="btn-focus-more-sounds">Mixer →</button>
+                            </div>
+                            <div id="focus-quick-sounds" class="quick-sound-pills"></div>
+                        </div>
+
+                        <div class="desk-card focus-quote-strip">
+                            <p id="focus-strip-quote">“Focus is saying no to a hundred other good ideas.”</p>
+                            <span id="focus-strip-author">— Steve Jobs</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: FULL CALENDAR -->
+            <section id="view-calendar" class="desk-view">
+                <div class="calendar-split">
+                    <div class="desk-card cal-main-panel">
+                        <div class="cal-toolbar">
+                            <div class="cal-nav-group">
+                                <button class="ctrl-icon" id="tcal-prev">◀</button>
+                                <h2 id="tcal-month-label" class="cal-heading">Month Year</h2>
+                                <button class="ctrl-icon" id="tcal-next">▶</button>
+                            </div>
+                            <div class="cal-legend">
+                                <span><i class="dot dot-reminder"></i>Reminder</span>
+                                <span><i class="dot dot-todo"></i>Task</span>
+                                <span><i class="dot dot-goal"></i>Goal</span>
+                                <span><i class="dot dot-holiday"></i>Holiday</span>
+                                <button class="chip-btn" id="tcal-today">Today</button>
+                            </div>
+                        </div>
+                        <div class="cal-weekdays">
+                            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+                        </div>
+                        <div id="tcal-grid" class="tcal-grid"></div>
+                    </div>
+
+                    <div class="desk-card cal-agenda-panel">
+                        <div class="card-head">
+                            <div>
+                                <div class="agenda-kicker">Selected Day</div>
+                                <h3 id="tcal-selected-date">—</h3>
+                            </div>
+                            <span id="tcal-day-badge" class="badge hidden">Today</span>
+                        </div>
+                        <form id="tcal-quick-form" class="inline-form" autocomplete="off">
+                            <input type="text" id="tcal-event-title" placeholder="Add reminder or event…" required maxlength="80">
+                            <input type="time" id="tcal-event-time" value="09:00">
+                            <button type="submit" class="btn-solid btn-sm">Add</button>
+                        </form>
+                        <div id="tcal-agenda-list" class="agenda-list"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: MIND GAMES ARCADE -->
+            <section id="view-games" class="desk-view">
+                <div class="games-header">
+                    <div>
+                        <h2>Mind Games Arcade</h2>
+                        <p class="subtext">Sharp 2-minute desk breaks for focus, memory, logic & speed.</p>
+                    </div>
+                    <div class="games-xp-strip">
+                        <div class="xp-pill"><span id="games-today-count" class="mono">0</span><small>Played Today</small></div>
+                        <div class="xp-pill"><span id="games-total-xp" class="mono">0</span><small>Brain XP</small></div>
+                        <div class="xp-pill"><span id="games-best-streak" class="mono">0</span><small>Day Streak</small></div>
+                    </div>
+                </div>
+
+                <div id="games-lobby" class="games-lobby"></div>
+
+                <div id="games-stage" class="games-stage desk-card hidden">
+                    <div class="game-stage-bar">
+                        <button class="chip-btn" id="btn-game-back">← All Games</button>
+                        <div class="game-stage-title">
+                            <span id="active-game-emoji"></span>
+                            <h3 id="active-game-name">Game</h3>
+                        </div>
+                        <div class="game-stage-stats" id="active-game-stats"></div>
+                    </div>
+                    <div id="active-game-body" class="game-stage-body"></div>
+                </div>
+            </section>
+
+            <!-- VIEW: QUOTES STUDIO -->
+            <section id="view-quotes" class="desk-view">
+                <div class="quotes-layout">
+                    <div class="desk-card quote-hero-card">
+                        <div class="quote-hero-top">
+                            <div class="quote-cats" id="quote-cats"></div>
+                            <div class="quote-cycle-wrap">
+                                <label for="quote-interval">Auto:</label>
+                                <select id="quote-interval" class="compact-select">
+                                    <option value="0">Manual</option>
+                                    <option value="15">15s</option>
+                                    <option value="30" selected>30s</option>
+                                    <option value="60">1 min</option>
+                                    <option value="300">5 min</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="quote-hero-body" id="quote-hero-body">
+                            <span class="quote-mark">“</span>
+                            <blockquote id="qhero-text">Stay hungry, stay foolish.</blockquote>
+                            <cite id="qhero-author">— Steve Jobs</cite>
+                            <span class="quote-tag" id="qhero-cat">Focus</span>
+                        </div>
+
+                        <div class="quote-hero-actions">
+                            <button class="ctrl-icon" id="q-prev" title="Previous Quote">←</button>
+                            <button class="chip-btn" id="q-fav">♡ Favorite</button>
+                            <button class="chip-btn" id="q-copy">⧉ Copy</button>
+                            <button class="chip-btn" id="q-pin">📌 Pin to Desk</button>
+                            <button class="chip-btn primary-chip" id="q-next">Next Quote →</button>
+                        </div>
+                    </div>
+
+                    <div class="quotes-side">
+                        <div class="desk-card">
+                            <div class="card-head"><h4>✍️ Add Your Own Quote</h4></div>
+                            <form id="custom-quote-form" class="stack-form" autocomplete="off">
+                                <textarea id="cq-text" rows="3" placeholder="Write a quote, mantra, or reminder…" required maxlength="240"></textarea>
+                                <div class="form-row">
+                                    <input type="text" id="cq-author" placeholder="Author (optional)" maxlength="60">
+                                    <select id="cq-cat">
+                                        <option value="Personal">Personal</option>
+                                        <option value="Focus">Focus</option>
+                                        <option value="Stoic">Stoic</option>
+                                        <option value="Discipline">Discipline</option>
+                                        <option value="Wisdom">Wisdom</option>
+                                        <option value="Growth">Growth</option>
+                                    </select>
+                                </div>
+                                <button type="submit" class="btn-solid">Save Quote</button>
+                            </form>
+                        </div>
+                        <div class="desk-card quotes-saved-card">
+                            <div class="card-head">
+                                <h4>♥ Saved & Custom</h4>
+                                <span id="q-saved-count" class="badge">0</span>
+                            </div>
+                            <div id="q-saved-list" class="saved-quotes-list"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- VIEW: UNIFIED PLANNER -->
+            <section id="view-planner" class="desk-view">
+                <div class="planner-grid">
+                    <div class="desk-card planner-col">
+                        <div class="card-head">
+                            <h3>📋 Today's Tasks</h3>
+                            <span id="planner-todo-count" class="badge">0</span>
+                        </div>
+                        <form id="planner-todo-form" class="inline-form" autocomplete="off">
+                            <input type="text" id="planner-todo-input" placeholder="Add a task for today…" required maxlength="100">
+                            <button type="submit" class="btn-solid btn-sm">＋</button>
+                        </form>
+                        <div id="planner-todo-list" class="list-scroll"></div>
+
+                        <div class="planner-divider"></div>
+                        <div class="card-head">
+                            <h4>🚪 Before Leaving</h4>
+                            <button class="link-btn" id="planner-reset-cl">Reset checks</button>
+                        </div>
+                        <form id="planner-cl-form" class="inline-form" autocomplete="off">
+                            <input type="text" id="planner-cl-input" placeholder="Add essential item…" maxlength="50">
+                            <button type="submit" class="chip-btn">＋</button>
+                        </form>
+                        <div id="planner-cl-list" class="cl-chips-wrap"></div>
+                    </div>
+
+                    <div class="desk-card planner-col">
+                        <div class="card-head">
+                            <h3>🎯 Goals</h3>
+                            <button class="chip-btn primary-chip" id="planner-add-goal-btn">＋ Goal</button>
+                        </div>
+                        <div class="tier-filter" id="planner-goal-tiers">
+                            <button class="tf-btn active" data-tier="all">All</button>
+                            <button class="tf-btn" data-tier="daily">Daily</button>
+                            <button class="tf-btn" data-tier="weekly">Weekly</button>
+                            <button class="tf-btn" data-tier="monthly">Monthly</button>
+                            <button class="tf-btn" data-tier="yearly">Yearly</button>
+                        </div>
+                        <div id="planner-goals-list" class="list-scroll"></div>
+                    </div>
+
+                    <div class="planner-col-stack">
+                        <div class="desk-card">
+                            <div class="card-head">
+                                <h3>💸 Quick Expense</h3>
+                                <span id="planner-fin-month" class="badge">₹0 / mo</span>
+                            </div>
+                            <form id="planner-exp-form" class="stack-form" autocomplete="off">
+                                <div class="form-row">
+                                    <input type="number" id="planner-exp-amt" placeholder="₹ Amount" min="1" required>
+                                    <select id="planner-exp-cat">
+                                        <option value="food">🍕 Food</option>
+                                        <option value="transport">🚌 Transport</option>
+                                        <option value="stationery">📝 Stationery</option>
+                                        <option value="shopping">🛍️ Shopping</option>
+                                        <option value="education">📚 Education</option>
+                                        <option value="entertainment">🎬 Fun</option>
+                                        <option value="health">💊 Health</option>
+                                        <option value="other">📦 Other</option>
+                                    </select>
+                                </div>
+                                <div class="form-row">
+                                    <input type="text" id="planner-exp-desc" placeholder="What was it for?" maxlength="60" required>
+                                    <button type="submit" class="btn-solid btn-sm">Log</button>
+                                </div>
+                            </form>
+                            <div id="planner-recent-exp" class="mini-exp-list"></div>
+                        </div>
+
+                        <div class="desk-card planner-milestones-card">
+                            <div class="card-head">
+                                <h3>⏳ Milestones</h3>
+                                <button class="chip-btn" id="planner-add-ms-btn">＋</button>
+                            </div>
+                            <div id="planner-ms-list" class="list-scroll"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- CUSTOMIZE STUDIO DRAWER (Right Slide-Over) -->
+    <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+    <aside id="studio-drawer" class="side-drawer hidden" aria-label="Customize Desk Studio">
+        <div class="drawer-head">
+            <div>
+                <h3>✦ Desk Studio <span class="addon-count-pill">100+</span></h3>
+                <p>Personalize every pixel & addon live</p>
+            </div>
+            <button class="ctrl-icon" id="btn-close-studio">✕</button>
+        </div>
+        <div style="padding:8px 14px 0">
+            <input type="search" id="studio-search" class="studio-search" placeholder="Search themes, clock, addons, blur, weather…">
+        </div>
+        <div class="drawer-tabs" id="studio-tabs">
+            <button class="dtab active" data-stab="looks">Looks</button>
+            <button class="dtab" data-stab="clock">Clock</button>
+            <button class="dtab" data-stab="surface">Surface</button>
+            <button class="dtab" data-stab="addons">Addons</button>
+            <button class="dtab" data-stab="widgets">Widgets</button>
+            <button class="dtab" data-stab="presets">Presets</button>
+        </div>
+        <div class="drawer-body">
+            <!-- Looks Tab (16 Themes, 14 Accents, 8 Backdrops, 5 Fonts, Wallpaper & Color Grading) -->
+            <div class="stab-panel active" data-stab="looks">
+                <h4 class="drawer-label">16 Curated Themes</h4>
+                <div id="studio-theme-grid" class="theme-grid"></div>
+
+                <h4 class="drawer-label" style="margin-top:16px;">Accent Signature</h4>
+                <div id="studio-accent-row" class="accent-row"></div>
+
+                <h4 class="drawer-label" style="margin-top:16px;">8 Ambient Backdrops</h4>
+                <div class="backdrop-grid" id="studio-backdrop-grid">
+                    <button data-bg="mesh">Aurora</button>
+                    <button data-bg="dots">Dot Matrix</button>
+                    <button data-bg="grid">Arch Grid</button>
+                    <button data-bg="horizon">Horizon</button>
+                    <button data-bg="starfield">Starfield</button>
+                    <button data-bg="diagonal">Lines</button>
+                    <button data-bg="vignette">Vignette</button>
+                    <button data-bg="void">Pure Void</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:16px;">Typography Pack</h4>
+                <div class="backdrop-grid" id="studio-font-pack">
+                    <button data-fp="editorial">Editorial</button>
+                    <button data-fp="modern">Modern</button>
+                    <button data-fp="mono">Mono</button>
+                    <button data-fp="classic">Classic</button>
+                    <button data-fp="rounded">Rounded</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:16px;">Custom Photo Wallpaper</h4>
+                <div class="wall-controls">
+                    <label class="chip-btn" style="cursor:pointer;justify-content:center;flex:1">
+                        🖼️ Upload Photo
+                        <input type="file" id="opt-wallpaper-file" accept="image/*" hidden>
+                    </label>
+                    <button class="chip-btn" id="btn-clear-wallpaper">Clear</button>
+                </div>
+                <div class="slider-row" style="margin-top:8px;">
+                    <span style="font-size:0.72rem;color:var(--text-3);width:64px">Dim</span>
+                    <input type="range" id="opt-wall-dim" min="10" max="85" value="48">
+                    <span id="opt-wall-dim-val" class="mono" style="font-size:0.72rem;width:36px;text-align:right">48%</span>
+                </div>
+                <div class="slider-row" style="margin-top:6px;">
+                    <span style="font-size:0.72rem;color:var(--text-3);width:64px">Blur</span>
+                    <input type="range" id="opt-wall-blur" min="0" max="24" value="0">
+                    <span id="opt-wall-blur-val" class="mono" style="font-size:0.72rem;width:36px;text-align:right">0px</span>
+                </div>
+                <div class="slider-row" style="margin-top:6px;">
+                    <span style="font-size:0.72rem;color:var(--text-3);width:64px">Mono</span>
+                    <input type="range" id="opt-wall-gray" min="0" max="100" value="0">
+                    <span id="opt-wall-gray-val" class="mono" style="font-size:0.72rem;width:36px;text-align:right">0%</span>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:16px;">Color Grading & Screen Filters</h4>
+                <div class="slider-row"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Saturate</span><input type="range" id="opt-ui-sat" min="0" max="180" value="100"><span id="opt-ui-sat-val" class="mono" style="font-size:0.72rem;width:40px;text-align:right">100%</span></div>
+                <div class="slider-row" style="margin-top:5px"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Contrast</span><input type="range" id="opt-ui-con" min="75" max="135" value="100"><span id="opt-ui-con-val" class="mono" style="font-size:0.72rem;width:40px;text-align:right">100%</span></div>
+                <div class="slider-row" style="margin-top:5px"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Bright</span><input type="range" id="opt-ui-bri" min="60" max="130" value="100"><span id="opt-ui-bri-val" class="mono" style="font-size:0.72rem;width:40px;text-align:right">100%</span></div>
+                <div class="slider-row" style="margin-top:5px"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Sepia</span><input type="range" id="opt-ui-sepia" min="0" max="80" value="0"><span id="opt-ui-sepia-val" class="mono" style="font-size:0.72rem;width:40px;text-align:right">0%</span></div>
+                <div class="slider-row" style="margin-top:5px"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Hue Shift</span><input type="range" id="opt-ui-hue" min="0" max="360" value="0"><span id="opt-ui-hue-val" class="mono" style="font-size:0.72rem;width:40px;text-align:right">0°</span></div>
+                <div class="slider-row" style="margin-top:5px"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Dimmer</span><input type="range" id="opt-dimmer" min="0" max="65" value="0"><span id="opt-dimmer-val" class="mono" style="font-size:0.72rem;width:40px;text-align:right">0%</span></div>
+                <div class="slider-row" style="margin-top:5px"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Warm</span><input type="range" id="opt-warm" min="0" max="45" value="0"><span id="opt-warm-val" class="mono" style="font-size:0.72rem;width:40px;text-align:right">0%</span></div>
+            </div>
+
+            <!-- Clock & Analog Dial Lab -->
+            <div class="stab-panel" data-stab="clock">
+                <h4 class="drawer-label">Clock Mode</h4>
+                <div class="backdrop-grid" id="studio-clock-style">
+                    <button data-clock="editorial">Editorial</button>
+                    <button data-clock="analog">Real Analog</button>
+                    <button data-clock="flip">Flip</button>
+                    <button data-clock="digital">Mono</button>
+                    <button data-clock="word">Word Clock</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:16px;">Analog Dial Skin (5 Real Dials)</h4>
+                <div class="backdrop-grid" id="studio-analog-skin">
+                    <button data-as="swiss">Swiss</button>
+                    <button data-as="braun">Braun</button>
+                    <button data-as="roman">Roman</button>
+                    <button data-as="chrono">Chrono</button>
+                    <button data-as="nothing">Dot</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:16px;">Seconds Style (Digital / Editorial)</h4>
+                <div class="segmented" id="studio-sec-style">
+                    <button data-ss="badge">Pill</button>
+                    <button data-ss="ring">Ring</button>
+                    <button data-ss="inline">Inline</button>
+                    <button data-ss="off">Off</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:16px;">Clock Scale</h4>
+                <div class="slider-row">
+                    <input type="range" id="opt-clock-scale" min="75" max="135" value="100">
+                    <span id="opt-clock-scale-val" class="mono">100%</span>
+                </div>
+
+                <div class="setting-row" style="margin-top:10px"><div><strong>24-Hour Format</strong><small>19:30 instead of 7:30 PM</small></div><label class="switch"><input type="checkbox" id="opt-24h"><span></span></label></div>
+                <div class="setting-row"><div><strong>Leading Zero</strong><small>Show 07:05 instead of 7:05</small></div><label class="switch"><input type="checkbox" id="opt-leadzero"><span></span></label></div>
+                <div class="setting-row"><div><strong>Show Seconds</strong><small>Crisp tabular seconds display</small></div><label class="switch"><input type="checkbox" id="opt-seconds"><span></span></label></div>
+                <div class="setting-row"><div><strong>Smooth Analog Sweep</strong><small>Fluid 60fps sweeping second hand</small></div><label class="switch"><input type="checkbox" id="opt-smooth-sweep"><span></span></label></div>
+                <div class="setting-row"><div><strong>Blinking Colon</strong><small>Subtle live pulse between HH:MM</small></div><label class="switch"><input type="checkbox" id="opt-blink-colon"><span></span></label></div>
+                <div class="setting-row"><div><strong>Analog Hour Numerals</strong><small>Show numbers / Roman marks</small></div><label class="switch"><input type="checkbox" id="opt-an-nums"><span></span></label></div>
+                <div class="setting-row"><div><strong>Analog Minute Ticks</strong><small>Show 60 precision tick marks</small></div><label class="switch"><input type="checkbox" id="opt-an-ticks"><span></span></label></div>
+                <div class="setting-row"><div><strong>Watch Date Window</strong><small>Show day number inside dial</small></div><label class="switch"><input type="checkbox" id="opt-an-date"><span></span></label></div>
+                <div class="setting-row"><div><strong>Show Greeting</strong><small>Display serif Good Evening line</small></div><label class="switch"><input type="checkbox" id="opt-show-greeting"><span></span></label></div>
+                <div class="setting-row"><div><strong>Day Progress Bar</strong><small>Show % of day elapsed under clock</small></div><label class="switch"><input type="checkbox" id="opt-show-daybar"><span></span></label></div>
+                <div class="setting-row"><div><strong>Show Week Number</strong><small>Append ISO Wk# beside date</small></div><label class="switch"><input type="checkbox" id="opt-show-weeknum"><span></span></label></div>
+                <div class="setting-row"><div><strong>AM / PM Badge</strong><small>Show meridiem label (12h mode)</small></div><label class="switch"><input type="checkbox" id="opt-show-ampm"><span></span></label></div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">StandBy Nightstand Style</h4>
+                <div class="backdrop-grid" id="studio-standby-style">
+                    <button data-sb="gradient">Glow</button>
+                    <button data-sb="analog">Analog</button>
+                    <button data-sb="rednight">Red Night</button>
+                    <button data-sb="minimal">Minimal</button>
+                    <button data-sb="editorial">Editorial</button>
+                </div>
+            </div>
+
+            <!-- Surface & Layout Lab -->
+            <div class="stab-panel" data-stab="surface">
+                <h4 class="drawer-label">6 Card Surface Materials</h4>
+                <div class="backdrop-grid" id="studio-card-style">
+                    <button data-cs="glass">Glass</button>
+                    <button data-cs="matte">Matte</button>
+                    <button data-cs="ghost">Ghost</button>
+                    <button data-cs="edge">Edge</button>
+                    <button data-cs="elevated">Elevated</button>
+                    <button data-cs="neumorph">Soft 3D</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Geometry & Glass</h4>
+                <div class="slider-row"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Opacity</span><input type="range" id="opt-card-alpha" min="20" max="100" value="72"><span id="opt-card-alpha-val" class="mono" style="width:40px;text-align:right;font-size:0.72rem">72%</span></div>
+                <div class="slider-row" style="margin-top:5px"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Glass Blur</span><input type="range" id="opt-blur-px" min="0" max="28" value="16"><span id="opt-blur-px-val" class="mono" style="width:40px;text-align:right;font-size:0.72rem">16px</span></div>
+                <div class="slider-row" style="margin-top:5px"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Radius</span><input type="range" id="opt-radius" min="4" max="32" value="22"><span id="opt-radius-val" class="mono" style="width:40px;text-align:right;font-size:0.72rem">22px</span></div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Grid Density & Scale</h4>
+                <div class="segmented" id="studio-density">
+                    <button data-dn="compact">Compact</button>
+                    <button data-dn="balanced">Balanced</button>
+                    <button data-dn="airy">Airy</button>
+                </div>
+                <div class="segmented" id="studio-font-scale" style="margin-top:8px">
+                    <button data-scale="0.9">90%</button>
+                    <button data-scale="1">100%</button>
+                    <button data-scale="1.08">108%</button>
+                    <button data-scale="1.15">115%</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Navigation Rail Position & Style</h4>
+                <div class="segmented" id="studio-rail-pos">
+                    <button data-rp="left">Left</button>
+                    <button data-rp="right">Right</button>
+                    <button data-rp="hidden">Hide</button>
+                </div>
+                <div class="segmented" id="studio-rail-style" style="margin-top:8px">
+                    <button data-rs="pill">Pill</button>
+                    <button data-rs="edge">Edge</button>
+                    <button data-rs="compact">Icons</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Top Header Bar</h4>
+                <div class="segmented" id="studio-header-style">
+                    <button data-hs="full">Full</button>
+                    <button data-hs="minimal">Minimal</button>
+                    <button data-hs="hidden">Hidden</button>
+                </div>
+
+                <div class="setting-row" style="margin-top:10px"><div><strong>Low-FX Performance</strong><small>Extra smooth & cool on Exynos 7904</small></div><label class="switch"><input type="checkbox" id="opt-lowfx"><span></span></label></div>
+                <div class="setting-row"><div><strong>Hide Scrollbars</strong><small>Ultra-clean minimalist cards</small></div><label class="switch"><input type="checkbox" id="opt-hide-scroll"><span></span></label></div>
+                <div class="setting-row"><div><strong>Disable Hover Lift</strong><small>Calmer static desk feel</small></div><label class="switch"><input type="checkbox" id="opt-no-lift"><span></span></label></div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Power-User Custom CSS</h4>
+                <textarea id="opt-custom-css" class="custom-css-box" placeholder="/* e.g. .widget-card { border-width: 2px; } */"></textarea>
+                <button class="chip-btn" id="btn-apply-css" style="margin-top:6px">Apply Custom CSS</button>
+            </div>
+
+            <!-- Addons Power Pack Tab -->
+            <div class="stab-panel" data-stab="addons">
+                <p class="drawer-hint">High-leverage productivity controls built to maximize focus, rhythm, and daily execution.</p>
+
+                <h4 class="drawer-label">Focus Protocol (Sets Focus / Break Instantly)</h4>
+                <div class="backdrop-grid" id="studio-protocol-grid">
+                    <button data-proto="25,5,15">25 / 5</button>
+                    <button data-proto="50,10,20">50 / 10</button>
+                    <button data-proto="90,20,30">90 / 20</button>
+                    <button data-proto="45,15,25">45 / 15</button>
+                    <button data-proto="15,3,10">15 / 3</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Daily Deep-Work Quota</h4>
+                <div class="slider-row">
+                    <span style="font-size:0.72rem;color:var(--text-3);width:64px">Target</span>
+                    <input type="range" id="opt-daily-quota" min="60" max="480" step="30" value="240">
+                    <span id="opt-daily-quota-val" class="mono" style="font-size:0.72rem;width:44px;text-align:right">4.0h</span>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Custom Break Rhythm</h4>
+                <div class="form-row" style="margin-bottom:4px">
+                    <label style="font-size:0.72rem;color:var(--text-3)">Short (m)<input type="number" id="opt-short-min" class="drawer-input" min="1" max="30" value="5"></label>
+                    <label style="font-size:0.72rem;color:var(--text-3)">Long (m)<input type="number" id="opt-long-min" class="drawer-input" min="5" max="60" value="15"></label>
+                    <label style="font-size:0.72rem;color:var(--text-3)">Every<input type="number" id="opt-long-every" class="drawer-input" min="2" max="6" value="4"></label>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Waking Hours Window (Day Progress %)</h4>
+                <div class="form-row" style="margin-bottom:4px">
+                    <label style="font-size:0.72rem;color:var(--text-3)">Start Hr<input type="number" id="opt-wake-hr" class="drawer-input" min="0" max="12" value="6"></label>
+                    <label style="font-size:0.72rem;color:var(--text-3)">Sleep Hr<input type="number" id="opt-sleep-hr" class="drawer-input" min="18" max="24" value="23"></label>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Focus Automation & Sound</h4>
+                <div class="form-row" style="margin-bottom:8px">
+                    <label style="font-size:0.72rem;color:var(--text-3)">Auto-Sound on Focus
+                        <select id="opt-focus-sound" class="drawer-input">
+                            <option value="off">Off</option>
+                            <option value="rain">🌧️ Rain</option>
+                            <option value="brown">🟤 Brown Noise</option>
+                            <option value="pink">🌸 Pink Noise</option>
+                            <option value="ocean">🌊 Ocean Waves</option>
+                            <option value="fire">🔥 Fireplace</option>
+                            <option value="zen">🧘 Zen Drone</option>
+                        </select>
+                    </label>
+                    <label style="font-size:0.72rem;color:var(--text-3)">Done Alert Tone
+                        <select id="opt-chime-tone" class="drawer-input">
+                            <option value="chime">Triad Chime</option>
+                            <option value="bell">Soft Bell</option>
+                            <option value="pulse">Double Pulse</option>
+                            <option value="silent">Silent</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="form-row" style="margin-bottom:8px">
+                    <label style="font-size:0.72rem;color:var(--text-3)">Eye-Care (m)
+                        <select id="opt-eye-int" class="drawer-input">
+                            <option value="20">20 min</option>
+                            <option value="30">30 min</option>
+                            <option value="45">45 min</option>
+                        </select>
+                    </label>
+                    <label style="font-size:0.72rem;color:var(--text-3)">Water (m)
+                        <select id="opt-water-int" class="drawer-input">
+                            <option value="30">30 min</option>
+                            <option value="45">45 min</option>
+                            <option value="60" selected>60 min</option>
+                            <option value="90">90 min</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="form-row" style="margin-bottom:8px">
+                    <label style="font-size:0.72rem;color:var(--text-3)">Night Hour
+                        <select id="opt-night-hr" class="drawer-input">
+                            <option value="19">7:00 PM</option>
+                            <option value="20">8:00 PM</option>
+                            <option value="21" selected>9:00 PM</option>
+                            <option value="22">10:00 PM</option>
+                        </select>
+                    </label>
+                    <label style="font-size:0.72rem;color:var(--text-3)">Night Theme
+                        <select id="opt-night-theme" class="drawer-input">
+                            <option value="espresso">Espresso</option>
+                            <option value="oled">OLED Dark</option>
+                            <option value="nothing">Nothing</option>
+                        </select>
+                    </label>
+                </div>
+
+                <div class="setting-row"><div><strong>Pinned #1 MIT Banner</strong><small>Show today’s Most Important Task bar</small></div><label class="switch"><input type="checkbox" id="opt-show-mit"><span></span></label></div>
+                <div class="setting-row"><div><strong>Strict Focus Guard</strong><small>Nudge if leaving Focus while running</small></div><label class="switch"><input type="checkbox" id="opt-strict-focus"><span></span></label></div>
+                <div class="setting-row"><div><strong>Top Micro Day-Progress Bar</strong><small>Thin glowing line along top screen edge</small></div><label class="switch"><input type="checkbox" id="opt-top-bar"><span></span></label></div>
+                <div class="setting-row"><div><strong>Hourly Chime & Posture Bell</strong><small>Gentle bell every hour on the hour</small></div><label class="switch"><input type="checkbox" id="opt-hourly-chime"><span></span></label></div>
+                <div class="setting-row"><div><strong>20-20-20 Eye Care Nudge</strong><small>Remind to rest your eyes on interval</small></div><label class="switch"><input type="checkbox" id="opt-eye-care"><span></span></label></div>
+                <div class="setting-row"><div><strong>Hydration Smart Nudge</strong><small>Gentle water reminder on interval</small></div><label class="switch"><input type="checkbox" id="opt-water-nudge"><span></span></label></div>
+                <div class="setting-row"><div><strong>Auto Night Theme</strong><small>Switch automatically after Night Hour</small></div><label class="switch"><input type="checkbox" id="opt-auto-night"><span></span></label></div>
+                <div class="setting-row"><div><strong>UI Tactile Click Sounds</strong><small>Soft subtle audio click on interactions</small></div><label class="switch"><input type="checkbox" id="opt-ui-sound"><span></span></label></div>
+                <div class="setting-row"><div><strong>Goal & Focus Confetti</strong><small>Celebrate completed sessions & goals</small></div><label class="switch"><input type="checkbox" id="opt-confetti"><span></span></label></div>
+                <div class="setting-row"><div><strong>Auto-Start Break Timer</strong><small>Flow seamlessly after focus ends</small></div><label class="switch"><input type="checkbox" id="opt-auto-break"><span></span></label></div>
+                <div class="setting-row"><div><strong>Auto-Mute Sound on Break</strong><small>Quiet down ambience when resting</small></div><label class="switch"><input type="checkbox" id="opt-mute-break"><span></span></label></div>
+                <div class="setting-row"><div><strong>Always-On Wake Lock</strong><small>Prevent tablet screen from sleeping</small></div><label class="switch"><input type="checkbox" id="opt-wakelock"><span></span></label></div>
+                <div class="setting-row"><div><strong>Anti-Retention Shift</strong><small>Gentle drift in StandBy mode</small></div><label class="switch"><input type="checkbox" id="opt-drift"><span></span></label></div>
+                <div class="setting-row"><div><strong>Dynamic Island Pill</strong><small>Floating live pill for timer & audio</small></div><label class="switch"><input type="checkbox" id="opt-di"><span></span></label></div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Personal Name & Weather City</h4>
+                <div class="stack-form">
+                    <input type="text" id="opt-owner" class="drawer-input" placeholder="Your name (e.g. Akshat)" maxlength="30">
+                    <div class="inline-form" style="margin-bottom:0">
+                        <input type="text" id="opt-city" class="drawer-input" placeholder="City for weather (e.g. Delhi)" maxlength="40">
+                        <button class="chip-btn primary-chip" id="btn-save-city">Set</button>
+                    </div>
+                </div>
+
+                <div class="drawer-actions-grid">
+                    <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
+                    <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>
+                    <button class="chip-btn" id="btn-test-confetti">🎉 Test Confetti</button>
+                    <button class="chip-btn" id="btn-test-chime">🔔 Test Tone</button>
+                    <button class="chip-btn" id="btn-export-backup">💾 Backup Data</button>
+                    <button class="chip-btn" id="btn-import-backup">📂 Restore Data</button>
+                    <button class="chip-btn" id="btn-export-look">🎨 Export Style</button>
+                    <button class="chip-btn" id="btn-import-look">📥 Import Style</button>
+                    <button class="chip-btn" id="btn-open-classic" style="grid-column:span 2;justify-content:center">📱 Switch to Classic Thrive</button>
+                </div>
+                <input type="file" id="opt-import-look-file" accept=".json" hidden>
+            </div>
+
+            <!-- Widgets Tab (23 Live Widgets!) -->
+            <div class="stab-panel" data-stab="widgets">
+                <p class="drawer-hint">23 live desk widgets — toggle any on/off instantly, or tap <strong>Edit</strong> to drag, resize, and tint individual cards.</p>
+                <div id="studio-widget-toggles" class="studio-list"></div>
+            </div>
+
+            <!-- Presets Tab -->
+            <div class="stab-panel" data-stab="presets">
+                <p class="drawer-hint">One-tap desk setups combining curated widgets, clock styles, and layouts. Save your own custom setups too.</p>
+                <div id="studio-presets-list" class="studio-list"></div>
+                <form id="save-preset-form" class="inline-form" style="margin-top:14px;" autocomplete="off">
+                    <input type="text" id="new-preset-name" placeholder="Name your current setup…" required maxlength="24">
+                    <button type="submit" class="btn-solid btn-sm">Save</button>
+                </form>
+            </div>
+        </div>
+    </aside>
+
+    <!-- AMBIENT SOUND MIXER DRAWER -->
+    <aside id="sound-drawer" class="side-drawer hidden" aria-label="Ambient Sound Mixer">
+        <div class="drawer-head">
+            <div>
+                <h3>🎧 Ambient Mixer</h3>
+                <p>Synthesized offline — zero Wi-Fi needed</p>
+            </div>
+            <button class="ctrl-icon" id="btn-close-sound">✕</button>
+        </div>
+        <div class="drawer-body">
+            <div class="master-vol-card">
+                <div class="master-vol-row">
+                    <button class="chip-btn" id="btn-sound-mute">🔊 Mute</button>
+                    <span class="mono" id="master-vol-label">65%</span>
+                    <button class="chip-btn" id="btn-sound-stopall">Stop All</button>
+                </div>
+                <input type="range" id="master-vol-slider" min="0" max="100" value="65">
+            </div>
+            <div class="mix-presets" id="sound-mix-presets"></div>
+            <div id="sound-channels" class="sound-channels"></div>
+        </div>
+    </aside>
+
+    <!-- QUICK COMMAND PALETTE (Ctrl+K / Actions pill) -->
+    <div id="cmd-backdrop" class="cmd-backdrop hidden">
+        <div class="cmd-box" role="dialog" aria-label="Quick Actions">
+            <div class="cmd-input-row">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input type="text" id="cmd-input" placeholder="Type a command, theme, preset, or action…" autocomplete="off">
+                <button class="row-del" id="cmd-close" style="font-size:0.9rem">✕</button>
+            </div>
+            <div id="cmd-list" class="cmd-list"></div>
+        </div>
+    </div>
+
+    <!-- STANDBY NIGHTSTAND OVERLAY (4 Styles!) -->
+    <div id="standby-overlay" class="standby-overlay hidden" data-sb-style="gradient" role="dialog" aria-label="StandBy Nightstand Mode">
+        <div class="standby-inner" id="standby-inner">
+            <div class="standby-top-meta">
+                <span id="sb-date">Sunday, 27 December</span>
+                <span id="sb-battery" class="mono hidden"></span>
+                <span id="sb-weather" class="hidden"></span>
+            </div>
+            <div class="standby-clock-wrap">
+                <div id="sb-analog-box" class="hidden"></div>
+                <div id="sb-clock" class="standby-clock mono">18:40</div>
+                <div id="sb-seconds" class="standby-seconds mono">00</div>
+            </div>
+            <div id="sb-pomo-pill" class="standby-pomo hidden"></div>
+            <div id="sb-next-rem" class="standby-next hidden"></div>
+            <p id="sb-quote" class="standby-quote"></p>
+            <div class="standby-footer">
+                <button class="sb-btn" id="sb-style-cycle">✦ Style: Glow</button>
+                <button class="sb-btn" id="sb-dim-toggle">☾ Dim</button>
+                <button class="sb-btn" id="sb-exit">Exit StandBy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- LIGHTWEIGHT MODAL -->
+    <div id="tmodal-backdrop" class="tmodal-backdrop hidden">
+        <div class="tmodal desk-card" role="dialog" aria-modal="true">
+            <div class="card-head">
+                <h3 id="tmodal-title">Modal</h3>
+                <button class="ctrl-icon" id="tmodal-close">✕</button>
+            </div>
+            <div id="tmodal-body"></div>
+        </div>
+    </div>
+
+    <div id="desk-toasts" class="desk-toasts" aria-live="polite"></div>
+
+    <script src="js/db.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/tablet_games.js"></script>
+    <script src="js/tablet_addons.js"></script>
+    <script src="js/tablet.js"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+    </script>
+</body>
+</html>

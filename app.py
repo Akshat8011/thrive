@@ -60,6 +60,14 @@ def serve_index():
     response.headers['Pragma'] = 'no-cache'
     return response
 
+@app.route('/tablet')
+@app.route('/desk')
+def serve_tablet():
+    response = send_from_directory(basedir, 'tablet.html')
+    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    response.headers['Pragma'] = 'no-cache'
+    return response
+
 @app.route('/<path:path>')
 def serve_static(path):
     target = os.path.join(basedir, path)
