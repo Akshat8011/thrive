@@ -5,12 +5,49 @@
    ===================================================================== */
 
 const ThriveInstall = (() => {
-    const APP_VERSION = 'v25';
+    const APP_VERSION = 'v26';
     let _deferredPrompt = null;
     let _swReg = null;
     let _waitingWorker = null;
     let _updateBanner = null;
     let _modalEl = null;
+
+    async function fetchServerVersion() {
+        // Primary: /api/version (no-store single source of truth)
+        try {
+            const r = await fetch(`/api/version?_=${Date.now()}`, { cache: 'no-store' });
+            if (r.ok) {
+                const j = await r.json();
+                if (j && j.version && j.version !== 'unknown') return j.version;
+            }
+        } catch {}
+        // Fallback: parse CACHE_NAME directly from uncached sw.js
+        try {
+            const r = await fetch(`/sw.js?_=${Date.now()}`, { cache: 'no-store' });
+            if (r.ok) {
+                const txt = await r.text();
+                const m = txt.match(/CACHE_NAME\s*=\s*'thrive-(v\d+)'/);
+                if (m) return m[1];
+            }
+        } catch {}
+        return null;
+    }
+
+    async function purgeCachesAndReload() {
+        try {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+        } catch {}
+        try {
+            const reg = _swReg || await navigator.serviceWorker?.getRegistration();
+            if (reg) {
+                await reg.update();
+                if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            }
+        } catch {}
+        const sep = location.search ? '&' : '?';
+        location.replace(`${location.pathname}${location.search}${sep}u=${Date.now()}${location.hash}`);
+    }
 
     const isInstalled = () =>
         window.matchMedia('(display-mode: fullscreen)').matches ||
@@ -89,20 +126,29 @@ const ThriveInstall = (() => {
             setMsg('Browser handles updates automatically on reload.');
             return;
         }
-        setMsg('Checking for latest Thrive version…');
+        setMsg('Checking server for latest Thrive version…');
         try {
+            const serverVer = await fetchServerVersion();
             const reg = _swReg || await navigator.serviceWorker.getRegistration();
-            if (!reg) {
-                setMsg('Reload once online to enable instant auto-updates.');
+
+            // Force SW update check bypassing browser HTTP cache
+            if (reg) {
+                await reg.update();
+                if (reg.waiting) {
+                    setMsg(`New update (${serverVer || 'latest'}) ready! Installing…`);
+                    reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                    return;
+                }
+            }
+
+            // If server literally has a different/newer version than this running bundle, purge stale caches & reload!
+            if (serverVer && serverVer !== APP_VERSION) {
+                setMsg(`Update found: ${APP_VERSION} → ${serverVer}! Applying now…`);
+                await purgeCachesAndReload();
                 return;
             }
-            await reg.update();
-            if (reg.waiting) {
-                setMsg('Update found! Applying latest version…');
-                reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-                return;
-            }
-            if (reg.installing) {
+
+            if (reg && reg.installing) {
                 setMsg('Downloading latest update in background…');
                 reg.installing.addEventListener('statechange', () => {
                     if (reg.installing?.state === 'installed' && navigator.serviceWorker.controller) {
@@ -111,7 +157,8 @@ const ThriveInstall = (() => {
                 });
                 return;
             }
-            setMsg(`✓ You are on the latest version (${APP_VERSION}). Auto-updates active.`);
+
+            setMsg(`✓ You are on the latest version (${serverVer || APP_VERSION}). Auto-updates active.`);
         } catch {
             setMsg('Offline right now — updates will sync automatically once online.');
         }
@@ -229,9 +276,21 @@ const ThriveInstall = (() => {
                     }
                 });
             });
-            // Quietly check for fresh updates when returning to the app on a desk stand
+            // Quietly check real server version on launch and when returning to the app
+            const silentCheck = async () => {
+                reg.update().catch(() => {});
+                const sv = await fetchServerVersion();
+                if (sv && sv !== APP_VERSION) {
+                    showUpdateBanner(reg.waiting || null);
+                    if (_updateBanner) {
+                        _updateBanner.querySelector('span').textContent = `✨ Update ${sv} ready`;
+                        _updateBanner.querySelector('#pwa-apply-now').onclick = purgeCachesAndReload;
+                    }
+                }
+            };
+            silentCheck();
             document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') reg.update().catch(() => {});
+                if (document.visibilityState === 'visible') silentCheck();
             });
         }).catch(() => {});
     }

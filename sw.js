@@ -3,11 +3,16 @@
    while silently fetching fresh updates in the background.
    Cache-first for icons, images, and static assets.
 */
-const CACHE_NAME = 'thrive-v25';
+const CACHE_NAME = 'thrive-v26';
 
 self.addEventListener('message', (e) => {
-    if (e.data && e.data.type === 'SKIP_WAITING') {
+    if (!e.data) return;
+    if (e.data.type === 'SKIP_WAITING') {
         self.skipWaiting();
+    } else if (e.data.type === 'GET_VERSION' && e.ports && e.ports[0]) {
+        e.ports[0].postMessage({ version: CACHE_NAME.replace('thrive-', ''), cache: CACHE_NAME });
+    } else if (e.data.type === 'PURGE_ALL') {
+        e.waitUntil(caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k)))));
     }
 });
 
@@ -35,6 +40,8 @@ self.addEventListener('fetch', (e) => {
     const url = new URL(e.request.url);
     if (url.origin !== self.location.origin) return;
     if (url.pathname.startsWith('/api/')) return;
+    // Never cache sw.js or pwa_install.js inside CacheStorage
+    if (url.pathname === '/sw.js' || url.pathname === '/js/pwa_install.js') return;
 
     // App shell (HTML / CSS / JS) — STALE-WHILE-REVALIDATE for instant startup
     const isAppAsset =

@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 import json
 import gzip
@@ -93,12 +94,32 @@ def serve_tablet():
     response.headers['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=86400'
     return response
 
+@app.route('/api/version', methods=['GET'])
+def api_version():
+    ver = 'unknown'
+    try:
+        with open(os.path.join(basedir, 'sw.js'), 'r', encoding='utf-8') as f:
+            m = re.search(r"CACHE_NAME\s*=\s*'thrive-(v\d+)'", f.read())
+            if m:
+                ver = m.group(1)
+    except Exception:
+        pass
+    resp = jsonify({"version": ver, "cache": f"thrive-{ver}"})
+    resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    resp.headers['Pragma'] = 'no-cache'
+    return resp
+
 @app.route('/<path:path>')
 def serve_static(path):
     target = os.path.join(basedir, path)
     if os.path.exists(target):
         response = send_from_directory(basedir, path)
-        if path.endswith(('.js', '.css', '.html')):
+        if path in ('sw.js', 'js/pwa_install.js', 'manifest-tablet.json', 'manifest.json'):
+            # Critical: NEVER cache service worker or updater script so updates are detected instantly!
+            response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+            response.headers['Pragma'] = 'no-cache'
+            response.headers['Expires'] = '0'
+        elif path.endswith(('.js', '.css', '.html')):
             response.headers['Cache-Control'] = 'public, max-age=300, stale-while-revalidate=86400'
         elif path.endswith(('.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.json')):
             response.headers['Cache-Control'] = 'public, max-age=604800, immutable'
