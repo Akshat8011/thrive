@@ -3,7 +3,7 @@
    while silently fetching fresh updates in the background.
    Cache-first for icons, images, and static assets.
 */
-const CACHE_NAME = 'thrive-v24';
+const CACHE_NAME = 'thrive-v25';
 
 self.addEventListener('message', (e) => {
     if (e.data && e.data.type === 'SKIP_WAITING') {

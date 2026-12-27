@@ -28,7 +28,9 @@ const TabletAddons = (() => {
         { id: 'gruvbox',    name: 'Gruvbox Warm',   bg: '#1D2021', accent: '#FE8019', accent2: '#FABD2F' },
         { id: 'matcha',     name: 'Matcha Light',   bg: '#EEF3EA', accent: '#4D7C5D', accent2: '#B45309' },
         { id: 'abyss',      name: 'Ocean Abyss',    bg: '#040E1A', accent: '#38BDF8', accent2: '#2DD4BF' },
-        { id: 'sunset',     name: 'Sunset Gold',    bg: '#140A12', accent: '#FB923C', accent2: '#F43F5E' }
+        { id: 'sunset',     name: 'Sunset Gold',    bg: '#140A12', accent: '#FB923C', accent2: '#F43F5E' },
+        { id: 'linear',     name: 'Linear Slate',   bg: '#08090A', accent: '#5E6AD2', accent2: '#94A3B8' },
+        { id: 'moss',       name: 'Forest Moss',    bg: '#0B110D', accent: '#84CC16', accent2: '#EAB308' }
     ];
 
     const FONT_PACKS = [
@@ -430,11 +432,112 @@ const TabletAddons = (() => {
         });
     }
 
+    // 6. 7-Day Habit Streak Grid (4 custom daily habits)
+    const HABITGRID_KEY = 'thrive_desk_habitgrid_v1';
+    function renderHabitGridWidget(body, acts) {
+        const defaultHabits = [
+            { id: 'h1', name: 'Deep Study', log: {} },
+            { id: 'h2', name: 'Workout',    log: {} },
+            { id: 'h3', name: 'Read 20m',   log: {} },
+            { id: 'h4', name: 'Revise',     log: {} }
+        ];
+        const data = loadJSON(HABITGRID_KEY, defaultHabits);
+        const days = Array.from({ length: 7 }, (_, i) => {
+            const d = new Date(); d.setDate(d.getDate() - (6 - i));
+            return { key: `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`, lbl: d.toLocaleDateString('en-IN', { weekday: 'narrow' }) };
+        });
+        const todayDone = data.filter(h => h.log[days[6].key]).length;
+        acts.innerHTML = `<span class="badge">${todayDone}/${data.length} today</span>`;
+        body.innerHTML = `
+            <div class="hg-wrap">
+                <div class="hg-head"><span></span>${days.map(d => `<span>${d.lbl}</span>`).join('')}</div>
+                ${data.map((h, hi) => `
+                    <div class="hg-row">
+                        <input class="hg-name" value="${esc(h.name)}" data-hi="${hi}" maxlength="14">
+                        ${days.map(d => `<button class="hg-dot ${h.log[d.key] ? 'on' : ''}" data-hi="${hi}" data-dk="${d.key}" title="${esc(d.key)}"></button>`).join('')}
+                    </div>`).join('')}
+            </div>`;
+        body.querySelectorAll('.hg-name').forEach(inp => {
+            inp.onchange = () => { data[parseInt(inp.dataset.hi, 10)].name = inp.value.trim() || 'Habit'; saveJSON(HABITGRID_KEY, data); };
+        });
+        body.querySelectorAll('.hg-dot').forEach(btn => {
+            btn.onclick = () => {
+                const h = data[parseInt(btn.dataset.hi, 10)];
+                h.log[btn.dataset.dk] = !h.log[btn.dataset.dk];
+                saveJSON(HABITGRID_KEY, data);
+                renderHabitGridWidget(body, acts);
+            };
+        });
+    }
+
+    // 7. Focus Scratchpad with Word Count & Copy
+    const SCRATCH_KEY = 'thrive_desk_scratch_v1';
+    function renderScratchpadWidget(body, acts, toast) {
+        const text = localStorage.getItem(SCRATCH_KEY) || '';
+        acts.innerHTML = `<button class="link-btn" id="sc-copy">Copy</button><button class="link-btn" id="sc-clr">Clear</button>`;
+        const countWords = t => t.trim() ? t.trim().split(/\s+/).length : 0;
+        body.innerHTML = `<textarea class="sticky-textarea" placeholder="Brain dump, essay draft, or quick notes…">${esc(text)}</textarea><div class="sc-meta mono"><span id="sc-wc">${countWords(text)} words</span><span id="sc-cc">${text.length} chars</span></div>`;
+        const ta = body.querySelector('textarea');
+        ta.oninput = () => {
+            localStorage.setItem(SCRATCH_KEY, ta.value);
+            body.querySelector('#sc-wc').textContent = `${countWords(ta.value)} words`;
+            body.querySelector('#sc-cc').textContent = `${ta.value.length} chars`;
+        };
+        acts.querySelector('#sc-copy').onclick = () => { navigator.clipboard?.writeText(ta.value); toast?.('Copied scratchpad ⧉'); };
+        acts.querySelector('#sc-clr').onclick = () => { ta.value = ''; localStorage.setItem(SCRATCH_KEY, ''); body.querySelector('#sc-wc').textContent = '0 words'; body.querySelector('#sc-cc').textContent = '0 chars'; };
+    }
+
+    // 8. Instant Unit Converter
+    function renderConverterWidget(body) {
+        const UNITS = [
+            { id: 'km_mi',  lbl: 'km → mi',   fn: v => v * 0.621371 },
+            { id: 'c_f',    lbl: '°C → °F',   fn: v => v * 9 / 5 + 32 },
+            { id: 'kg_lb',  lbl: 'kg → lb',   fn: v => v * 2.20462 },
+            { id: 'm_ft',   lbl: 'm → ft',    fn: v => v * 3.28084 },
+            { id: 'min_hr', lbl: 'min → hr',  fn: v => v / 60 },
+            { id: 'inr_usd',lbl: '₹ → $ (~)', fn: v => v / 84 }
+        ];
+        body.innerHTML = `
+            <div class="cv-wrap">
+                <select id="cv-mode" class="compact-select">${UNITS.map(u => `<option value="${u.id}">${u.lbl}</option>`).join('')}</select>
+                <input type="number" id="cv-in" class="drawer-input mono" value="10" placeholder="Value">
+                <div class="cv-out mono" id="cv-out">6.21</div>
+            </div>`;
+        const calc = () => {
+            const u = UNITS.find(x => x.id === body.querySelector('#cv-mode').value) || UNITS[0];
+            const v = parseFloat(body.querySelector('#cv-in').value);
+            body.querySelector('#cv-out').textContent = Number.isFinite(v) ? (Math.round(u.fn(v) * 100) / 100) : '—';
+        };
+        body.querySelector('#cv-mode').onchange = calc;
+        body.querySelector('#cv-in').oninput = calc;
+        calc();
+    }
+
+    // 9. 3 Daily Wins & Gratitude Anchor
+    const WINS_KEY = 'thrive_desk_wins_v1';
+    function renderDailyWinsWidget(body, acts) {
+        const today = todayKey();
+        let data = loadJSON(WINS_KEY, { date: today, wins: ['', '', ''] });
+        if (data.date !== today) { data = { date: today, wins: ['', '', ''] }; saveJSON(WINS_KEY, data); }
+        const filled = data.wins.filter(w => w.trim()).length;
+        acts.innerHTML = `<span class="badge">${filled}/3 wins</span>`;
+        body.innerHTML = `<div class="wins-list">${data.wins.map((w, i) => `
+            <div class="win-row"><span>${i + 1}.</span><input type="text" data-wi="${i}" value="${esc(w)}" placeholder="Win #${i + 1} today…" maxlength="60"></div>`).join('')}</div>`;
+        body.querySelectorAll('input').forEach(inp => {
+            inp.oninput = () => {
+                data.wins[parseInt(inp.dataset.wi, 10)] = inp.value;
+                saveJSON(WINS_KEY, data);
+                acts.innerHTML = `<span class="badge">${data.wins.filter(w => w.trim()).length}/3 wins</span>`;
+            };
+        });
+    }
+
     return {
         EXTRA_THEMES, FONT_PACKS, ANALOG_SKINS,
         buildAnalogSVG, updateAnalogHands, formatWordClock, getWeekNumber,
         burstConfetti, playClickSound, startAddonLoop,
         renderTimeblockWidget, renderEisenhowerWidget, renderFlashcardsWidget,
-        renderCalcWidget, renderEnergyWidget
+        renderCalcWidget, renderEnergyWidget,
+        renderHabitGridWidget, renderScratchpadWidget, renderConverterWidget, renderDailyWinsWidget
     };
 })();

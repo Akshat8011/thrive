@@ -307,7 +307,7 @@
                     </div>
                     <div class="games-xp-strip">
                         <div class="xp-pill"><span id="games-today-count" class="mono">0</span><small>Played Today</small></div>
-                        <div class="xp-pill"><span id="games-total-xp" class="mono">0</span><small>Brain XP</small></div>
+                        <div class="xp-pill"><span id="games-total-xp" class="mono">0</span><small id="games-rank-label">Starter • 0%</small></div>
                         <div class="xp-pill"><span id="games-best-streak" class="mono">0</span><small>Day Streak</small></div>
                     </div>
                 </div>
@@ -791,7 +791,7 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v24</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v25</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>
                     <button class="chip-btn" id="btn-test-confetti">🎉 Test Confetti</button>
@@ -840,6 +840,12 @@
                     <button class="chip-btn" id="btn-sound-stopall">Stop All</button>
                 </div>
                 <input type="range" id="master-vol-slider" min="0" max="100" value="65">
+                <div class="segmented" id="sound-sleep-bar">
+                    <button data-slp="0" class="active">∞</button>
+                    <button data-slp="15">15m</button>
+                    <button data-slp="30">30m</button>
+                    <button data-slp="60">60m</button>
+                </div>
             </div>
             <div class="mix-presets" id="sound-mix-presets"></div>
             <div id="sound-channels" class="sound-channels"></div>

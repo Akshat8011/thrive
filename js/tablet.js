@@ -75,7 +75,11 @@ const ThriveDesk = (() => {
         { id: 'eisenhower', title: 'Priority Matrix',emoji: '🎛️', desc: '4-quadrant Do Now / Schedule / Quick / Later matrix',       defaultSize: 's' },
         { id: 'flashcards', title: 'Flashcards',     emoji: '🗂️', desc: 'Flip-to-reveal spaced revision deck with custom cards',     defaultSize: 's' },
         { id: 'calculator', title: 'Calculator',     emoji: '🧮', desc: 'Clean tactile desk calculator with expressions',            defaultSize: 's' },
-        { id: 'energy',     title: 'Mood & Energy',  emoji: '⚡', desc: 'Daily energy check-in with 7-day visual sparkline',         defaultSize: 's' }
+        { id: 'energy',     title: 'Mood & Energy',  emoji: '⚡', desc: 'Daily energy check-in with 7-day visual sparkline',         defaultSize: 's' },
+        { id: 'habitsgrid', title: 'Habit Streaks',  emoji: '🔥', desc: '7-day visual dot matrix for 4 custom daily habits',         defaultSize: 'w' },
+        { id: 'scratchpad', title: 'Brain Dump',     emoji: '🗒️', desc: 'Focused scratchpad with live word count, copy & clear',     defaultSize: 'w' },
+        { id: 'quickconvert',title:'Unit Converter', emoji: '📏', desc: 'Instant km/mi, °C/°F, kg/lb, m/ft, min/hr & ₹/$ converter', defaultSize: 's' },
+        { id: 'dailywin',   title: '3 Daily Wins',   emoji: '🏆', desc: 'End-of-day gratitude & momentum anchor',                    defaultSize: 's' }
     ];
 
     const SIZE_CYCLE = ['s', 'w', 'l', 't', 'f'];
@@ -136,6 +140,26 @@ const ThriveDesk = (() => {
             widgets: [
                 { id: 'clock', size: 'w', tint: 'clear' }, { id: 'quote', size: 'w' },
                 { id: 'notes', size: 'l' }, { id: 'soundboard', size: 'w' }, { id: 'breath', size: 's' }, { id: 'habits', size: 's' }
+            ]
+        },
+        {
+            id: 'brainlab', name: 'Brain Lab', desc: 'Mind games, flashcards, focus & streaks',
+            clockStyle: 'editorial',
+            theme: 'linear',
+            widgets: [
+                { id: 'clock', size: 'w', tint: 'clear' }, { id: 'pomodoro', size: 's', tint: 'accent' }, { id: 'quickconvert', size: 's' },
+                { id: 'games', size: 's' }, { id: 'flashcards', size: 's' }, { id: 'habitsgrid', size: 'w' },
+                { id: 'scratchpad', size: 'w' }, { id: 'dailywin', size: 's' }, { id: 'energy', size: 's' }
+            ]
+        },
+        {
+            id: 'ceo', name: 'CEO Desk', desc: 'High-output command & execution layout',
+            clockStyle: 'editorial',
+            theme: 'moss',
+            widgets: [
+                { id: 'clock', size: 'w', tint: 'clear' }, { id: 'weather', size: 's' }, { id: 'finance', size: 's' },
+                { id: 'habitsgrid', size: 'w' }, { id: 'eisenhower', size: 'w' },
+                { id: 'dock', size: 'w' }, { id: 'dailywin', size: 's' }, { id: 'timeblock', size: 's' }
             ]
         }
     ];
@@ -201,7 +225,9 @@ const ThriveDesk = (() => {
         { id: 'wind',     name: 'Soft Wind',   emoji: '🍃' },
         { id: 'fire',     name: 'Fireplace',   emoji: '🔥' },
         { id: 'crickets', name: 'Night Calm',  emoji: '🌙' },
-        { id: 'zen',      name: 'Zen Drone',   emoji: '🧘' }
+        { id: 'zen',      name: 'Zen Drone',   emoji: '🧘' },
+        { id: 'white',    name: 'White Noise', emoji: '⚪' },
+        { id: 'lofi',     name: 'Warm Pad',    emoji: '🎹' }
     ];
 
     const SOUND_MIX_PRESETS = [
@@ -609,6 +635,16 @@ const ThriveDesk = (() => {
                 const o = _audioCtx.createOscillator(), og = _audioCtx.createGain();
                 o.type = idx === 0 ? 'sine' : 'triangle'; o.frequency.value = f; og.gain.value = idx === 0 ? 0.14 : 0.05;
                 o.connect(og).connect(g); o.start(); nodes.push(o);
+            });
+        } else if (id === 'white') {
+            makeNoise('white', 'lowpass', 3200);
+        } else if (id === 'lofi') {
+            // Soft warm ambient maj7 chord pad
+            [174.61, 220.0, 261.63, 329.63].forEach((f, idx) => {
+                const o = _audioCtx.createOscillator(), og = _audioCtx.createGain();
+                const flt = _audioCtx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 520;
+                o.type = 'triangle'; o.frequency.value = f; og.gain.value = idx === 0 ? 0.09 : 0.045;
+                o.connect(flt).connect(og).connect(g); o.start(); nodes.push(o);
             });
         }
         g.gain.linearRampToValueAtTime(vol, _audioCtx.currentTime + 0.6);
@@ -1077,7 +1113,11 @@ const ThriveDesk = (() => {
             eisenhower: (b, a) => TabletAddons?.renderEisenhowerWidget(b, a),
             flashcards: (b, a) => TabletAddons?.renderFlashcardsWidget(b, a, openModal, closeModal, toast),
             calculator: (b) => TabletAddons?.renderCalcWidget(b),
-            energy: (b, a) => TabletAddons?.renderEnergyWidget(b, a)
+            energy: (b, a) => TabletAddons?.renderEnergyWidget(b, a),
+            habitsgrid: (b, a) => TabletAddons?.renderHabitGridWidget(b, a),
+            scratchpad: (b, a) => TabletAddons?.renderScratchpadWidget(b, a, toast),
+            quickconvert: (b) => TabletAddons?.renderConverterWidget(b),
+            dailywin: (b, a) => TabletAddons?.renderDailyWinsWidget(b, a)
         };
         map[id]?.(body, acts);
     }
@@ -1547,7 +1587,8 @@ const ThriveDesk = (() => {
             { label: '🌧 Toggle Rain Ambience', group: 'Sound', run: () => toggleSoundChannel('rain') },
             { label: '🟤 Toggle Brown Noise', group: 'Sound', run: () => toggleSoundChannel('brown') },
             { label: '🔇 Stop All Ambient Sounds', group: 'Sound', run: stopAllSounds },
-            { label: '🧠 Open Mind Games Arcade', group: 'View', run: () => switchView('games') },
+            { label: '🧠 Open Mind Games Arcade (12 Games)', group: 'View', run: () => switchView('games') },
+            { label: '🎲 Launch Random Brain Game', group: 'Game', run: () => { switchView('games'); const c = TabletGames.CATALOG; TabletGames.launch(c[Math.floor(Math.random()*c.length)].id); } },
             { label: '📅 Open Calendar', group: 'View', run: () => switchView('calendar') },
             { label: '📋 Open Daily Planner', group: 'View', run: () => switchView('planner') },
             { label: '✨ Open Quotes Studio', group: 'View', run: () => switchView('quotes') },
@@ -2022,6 +2063,20 @@ const ThriveDesk = (() => {
             if (_masterGain) _masterGain.gain.setTargetAtTime(_muted ? 0 : _masterVol, _audioCtx.currentTime, 0.05);
         };
         document.getElementById('btn-sound-stopall').onclick = stopAllSounds;
+        let _sleepTimer = null;
+        document.querySelectorAll('#sound-sleep-bar button').forEach(b => {
+            b.onclick = () => {
+                document.querySelectorAll('#sound-sleep-bar button').forEach(x => x.classList.toggle('active', x === b));
+                if (_sleepTimer) { clearTimeout(_sleepTimer); _sleepTimer = null; }
+                const mins = parseInt(b.dataset.slp, 10);
+                if (mins > 0) {
+                    _sleepTimer = setTimeout(() => { stopAllSounds(); toast('🌙 Sleep timer stopped audio'); }, mins * 60000);
+                    toast(`Sleep timer: ${mins}m`);
+                } else {
+                    toast('Sleep timer off');
+                }
+            };
+        });
         const mpWrap = document.getElementById('sound-mix-presets');
         SOUND_MIX_PRESETS.forEach(p => {
             const b = document.createElement('button'); b.className = 'chip-btn'; b.textContent = p.name;
