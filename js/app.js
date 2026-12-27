@@ -20,24 +20,34 @@ const ThriveApp = (() => {
         wireModalClose();
         updateTopDate();
 
-        // Splash → App
-        setTimeout(() => {
-            const splash = document.getElementById('splash-screen');
-            splash.classList.add('fade-out');
-            document.getElementById('app-shell').classList.remove('hidden');
-            setTimeout(() => splash.remove(), 600);
-        }, 1200);
+        // Splash → App (instant reveal — no artificial 1.8s freeze!)
+        const splash = document.getElementById('splash-screen');
+        document.getElementById('app-shell').classList.remove('hidden');
+        if (splash) {
+            setTimeout(() => {
+                splash.classList.add('fade-out');
+                setTimeout(() => splash.remove(), 260);
+            }, 140);
+        }
 
-        // Init modules
+        // Init Dashboard immediately; defer secondary modules to idle frames
         if (typeof DashboardModule !== 'undefined') DashboardModule.init();
-        if (typeof CreativeModule !== 'undefined') CreativeModule.init();
-        if (typeof FinanceModule !== 'undefined') FinanceModule.init();
-        if (typeof BuyModule !== 'undefined') BuyModule.init();
-        if (typeof PomodoroModule !== 'undefined') PomodoroModule.init();
-        if (typeof ChecklistModule !== 'undefined') ChecklistModule.init();
-        if (typeof RemindersModule !== 'undefined') RemindersModule.init();
-        if (typeof CalendarModule !== 'undefined') CalendarModule.init();
-        if (typeof StudyModule !== 'undefined') StudyModule.init();
+        const deferInit = (fn) => {
+            if ('requestIdleCallback' in window) requestIdleCallback(fn, { timeout: 600 });
+            else setTimeout(fn, 60);
+        };
+        deferInit(() => {
+            if (typeof CreativeModule !== 'undefined') CreativeModule.init();
+            if (typeof FinanceModule !== 'undefined') FinanceModule.init();
+            if (typeof BuyModule !== 'undefined') BuyModule.init();
+            if (typeof PomodoroModule !== 'undefined') PomodoroModule.init();
+        });
+        deferInit(() => {
+            if (typeof ChecklistModule !== 'undefined') ChecklistModule.init();
+            if (typeof RemindersModule !== 'undefined') RemindersModule.init();
+            if (typeof CalendarModule !== 'undefined') CalendarModule.init();
+            if (typeof StudyModule !== 'undefined') StudyModule.init();
+        });
 
         Utils.requestNotifPermission();
         setupPushNotifications();

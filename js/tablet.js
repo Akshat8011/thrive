@@ -370,13 +370,20 @@ const ThriveDesk = (() => {
         root.style.setProperty('--card-radius', `${_prefs.radius ?? 22}px`);
         root.style.setProperty('--clock-scale', ((_prefs.clockScale ?? 100) / 100).toFixed(2));
         root.style.setProperty('--wall-dim', ((_prefs.wallDim ?? 48) / 100).toFixed(2));
-        root.style.setProperty('--wall-blur', `${_prefs.wallBlur ?? 0}px`);
-        root.style.setProperty('--wall-gray', `${_prefs.wallGray ?? 0}%`);
-        root.style.setProperty('--ui-sat', `${_prefs.uiSat ?? 100}%`);
-        root.style.setProperty('--ui-con', `${_prefs.uiCon ?? 100}%`);
-        root.style.setProperty('--ui-bri', `${_prefs.uiBri ?? 100}%`);
-        root.style.setProperty('--ui-sepia', `${_prefs.uiSepia ?? 0}%`);
-        root.style.setProperty('--ui-hue', `${_prefs.uiHue ?? 0}deg`);
+        // Apply full-screen shell filter ONLY when a user changes a grading slider from neutral
+        const shell = document.getElementById('desk-shell');
+        if (shell) {
+            const sat = _prefs.uiSat ?? 100, con = _prefs.uiCon ?? 100, bri = _prefs.uiBri ?? 100,
+                  sep = _prefs.uiSepia ?? 0, hue = _prefs.uiHue ?? 0;
+            const isNeutral = sat === 100 && con === 100 && bri === 100 && sep === 0 && hue === 0;
+            shell.style.filter = isNeutral ? '' : `saturate(${sat}%) contrast(${con}%) brightness(${bri}%) sepia(${sep}%) hue-rotate(${hue}deg)`;
+        }
+        // Apply wallpaper blur/gray inline only when non-zero
+        const wpEl = document.getElementById('desk-wallpaper');
+        if (wpEl) {
+            const wb = _prefs.wallBlur ?? 0, wg = _prefs.wallGray ?? 0;
+            wpEl.style.filter = (wb === 0 && wg === 0) ? '' : `blur(${wb}px) grayscale(${wg}%)`;
+        }
         root.style.setProperty('--dim-opacity', (_prefs.dimmer || 0) / 100);
         root.style.setProperty('--warm-opacity', (_prefs.warm || 0) / 100);
 
@@ -897,54 +904,69 @@ const ThriveDesk = (() => {
         const curM = d.getHours() * 60 + d.getMinutes();
         return Math.max(0, Math.min(100, Math.round(((curM - startM) / (endM - startM)) * 100)));
     }
-    function tickClock() {
+    let _lastTickMinute = -1;
+    function tickClock(force = false) {
+        if (document.hidden && !force) return;
         const d = new Date(), p = formatClockParts(d);
-        const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-        set('topbar-mini-clock', `${p.hh}:${p.mm}${p.ampm && _prefs.showAmpm !== false ? ' ' + p.ampm : ''}`);
+        const curMinKey = d.getFullYear() * 1e6 + d.getMonth() * 1e4 + d.getDate() * 100 + d.getHours() * 60 + d.getMinutes();
+        const minChanged = force || curMinKey !== _lastTickMinute;
+        const set = (id, v) => { const el = document.getElementById(id); if (el && el.textContent !== v) el.textContent = v; };
 
-        const grEl = document.getElementById('w-clock-greeting');
-        if (grEl) { grEl.textContent = getGreeting(); grEl.classList.toggle('hidden', _prefs.showGreeting === false); }
-
-        const wk = (_prefs.showWeekNum && typeof TabletAddons !== 'undefined') ? ` • W${TabletAddons.getWeekNumber(d)}` : '';
-        set('w-clock-date', d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) + wk);
-
-        const dp = dayProgressPct(d);
-        const dpBar = document.getElementById('w-day-prog-fill'); if (dpBar) dpBar.style.width = `${dp}%`;
-        set('w-day-prog-lbl', `${dp}% of day`);
+        if (minChanged) {
+            _lastTickMinute = curMinKey;
+            set('topbar-mini-clock', `${p.hh}:${p.mm}${p.ampm && _prefs.showAmpm !== false ? ' ' + p.ampm : ''}`);
+            const grEl = document.getElementById('w-clock-greeting');
+            if (grEl) { const gt = getGreeting(); if (grEl.textContent !== gt) grEl.textContent = gt; grEl.classList.toggle('hidden', _prefs.showGreeting === false); }
+            const wk = (_prefs.showWeekNum && typeof TabletAddons !== 'undefined') ? ` • W${TabletAddons.getWeekNumber(d)}` : '';
+            set('w-clock-date', d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) + wk);
+            const dp = dayProgressPct(d);
+            const dpBar = document.getElementById('w-day-prog-fill'); if (dpBar) dpBar.style.width = `${dp}%`;
+            set('w-day-prog-lbl', `${dp}% of day`);
+            document.querySelectorAll('[data-tz]').forEach(el => {
+                try { el.textContent = d.toLocaleTimeString('en-US', { timeZone: el.dataset.tz, hour: '2-digit', minute: '2-digit', hour12: !_prefs.use24h }); } catch {}
+            });
+        }
 
         const style = _prefs.clockStyle;
         if (style === 'flip') {
-            set('flip-hh', p.hh); set('flip-mm', p.mm); set('flip-ss', p.ss);
+            if (minChanged) { set('flip-hh', p.hh); set('flip-mm', p.mm); }
+            if (_prefs.showSeconds !== false) set('flip-ss', p.ss);
         } else if (style === 'analog') {
-            if (typeof TabletAddons !== 'undefined') TabletAddons.updateAnalogHands('ra', d, _prefs.smoothSweep);
-            set('ra-dig-readout', `${p.hh}:${p.mm}${_prefs.showSeconds ? ':' + p.ss : ''}${p.ampm && _prefs.showAmpm !== false ? ' ' + p.ampm : ''}`);
+            if (typeof TabletAddons !== 'undefined' && !_prefs.smoothSweep) TabletAddons.updateAnalogHands('ra', d, false);
+            if (minChanged || _prefs.showSeconds !== false) {
+                set('ra-dig-readout', `${p.hh}:${p.mm}${_prefs.showSeconds ? ':' + p.ss : ''}${p.ampm && _prefs.showAmpm !== false ? ' ' + p.ampm : ''}`);
+            }
         } else if (style === 'word') {
-            if (typeof TabletAddons !== 'undefined') set('w-word-text', TabletAddons.formatWordClock(d));
-            set('w-word-exact', `${p.hh}:${p.mm}${_prefs.showSeconds ? ':' + p.ss : ''}${p.ampm ? ' ' + p.ampm : ''}`);
+            if (minChanged && typeof TabletAddons !== 'undefined') set('w-word-text', TabletAddons.formatWordClock(d));
+            if (minChanged || _prefs.showSeconds !== false) set('w-word-exact', `${p.hh}:${p.mm}${_prefs.showSeconds ? ':' + p.ss : ''}${p.ampm ? ' ' + p.ampm : ''}`);
         } else {
-            set('w-dig-h', p.hh);
-            set('w-dig-m', p.mm);
-            set('w-dig-sec', p.ss);
-            set('w-dig-sec-inline', `:${p.ss}`);
-            set('w-dig-sec-ring-txt', p.ss);
-            const ringFg = document.getElementById('w-sec-ring-fg');
-            if (ringFg) ringFg.setAttribute('stroke-dashoffset', (113.1 * (1 - d.getSeconds() / 60)).toFixed(2));
-            const ap = document.getElementById('w-dig-ampm');
-            if (ap) { ap.textContent = p.ampm; ap.classList.toggle('hidden', !p.ampm || _prefs.showAmpm === false); }
+            if (minChanged) {
+                set('w-dig-h', p.hh);
+                set('w-dig-m', p.mm);
+                const ap = document.getElementById('w-dig-ampm');
+                if (ap) { ap.textContent = p.ampm; ap.classList.toggle('hidden', !p.ampm || _prefs.showAmpm === false); }
+            }
+            if (_prefs.showSeconds !== false && _prefs.secStyle !== 'off') {
+                set('w-dig-sec', p.ss);
+                set('w-dig-sec-inline', `:${p.ss}`);
+                set('w-dig-sec-ring-txt', p.ss);
+                const ringFg = document.getElementById('w-sec-ring-fg');
+                if (ringFg) ringFg.setAttribute('stroke-dashoffset', (113.1 * (1 - d.getSeconds() / 60)).toFixed(2));
+            }
         }
 
-        document.querySelectorAll('[data-tz]').forEach(el => {
-            try { el.textContent = d.toLocaleTimeString('en-US', { timeZone: el.dataset.tz, hour: '2-digit', minute: '2-digit', hour12: !_prefs.use24h }); } catch {}
-        });
         if (_standbyOpen) {
             if (_prefs.standbyStyle === 'analog' && typeof TabletAddons !== 'undefined') {
-                TabletAddons.updateAnalogHands('sba', d, _prefs.smoothSweep);
+                if (!_prefs.smoothSweep) TabletAddons.updateAnalogHands('sba', d, false);
             } else {
-                set('sb-clock', `${p.hh}:${p.mm}`); set('sb-seconds', p.ss);
+                if (minChanged) set('sb-clock', `${p.hh}:${p.mm}`);
+                set('sb-seconds', p.ss);
             }
-            set('sb-date', d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }));
-            if (_prefs.drift && d.getSeconds() === 0) {
-                document.getElementById('standby-inner').style.transform = `translate(${Math.round((Math.random()-0.5)*14)}px, ${Math.round((Math.random()-0.5)*10)}px)`;
+            if (minChanged) {
+                set('sb-date', d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }));
+                if (_prefs.drift) {
+                    document.getElementById('standby-inner').style.transform = `translate(${Math.round((Math.random()-0.5)*14)}px, ${Math.round((Math.random()-0.5)*10)}px)`;
+                }
             }
         }
     }
@@ -953,9 +975,10 @@ const ThriveDesk = (() => {
     function renderWidgetGrid() {
         const grid = document.getElementById('widget-grid'), empty = document.getElementById('widget-empty-state');
         if (!grid) return;
-        grid.innerHTML = ''; grid.classList.toggle('editing', _editMode);
-        if (!_prefs.widgets.length) { empty.classList.remove('hidden'); return; }
+        grid.classList.toggle('editing', _editMode);
+        if (!_prefs.widgets.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
         empty.classList.add('hidden');
+        const frag = document.createDocumentFragment();
 
         _prefs.widgets.forEach((w, idx) => {
             const def = WIDGET_DEFS.find(d => d.id === w.id); if (!def) return;
@@ -1028,10 +1051,11 @@ const ThriveDesk = (() => {
                 });
             }
 
-            grid.appendChild(card);
-            hydrateWidget(w.id);
+            frag.appendChild(card);
         });
-        tickClock();
+        grid.replaceChildren(frag);
+        _prefs.widgets.forEach(w => hydrateWidget(w.id));
+        tickClock(true);
     }
 
     function hydrateWidget(id) {
@@ -1682,7 +1706,16 @@ const ThriveDesk = (() => {
             else document.exitFullscreen?.().catch(() => {});
         };
         document.getElementById('btn-wakelock').onclick = () => { applyWakeLock(!_prefs.wakeLock); toast(_prefs.wakeLock ? 'Screen stays awake ☀️' : 'Normal sleep restored'); };
-        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && _prefs.wakeLock) applyWakeLock(true); });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                tickClock(true);
+                if (_prefs.wakeLock) applyWakeLock(true);
+                if (_prefs.smoothSweep) startSweepLoop();
+            } else if (_sweepRaf) {
+                cancelAnimationFrame(_sweepRaf);
+                _sweepRaf = null;
+            }
+        });
 
         document.getElementById('btn-edit-layout').onclick = () => setEditMode(!_editMode);
         document.getElementById('btn-done-edit').onclick = () => { setEditMode(false); toast('Layout saved ✓'); };
@@ -2066,28 +2099,43 @@ const ThriveDesk = (() => {
     }
 
     async function init() {
+        // Auto-enable Low-FX smoothly on low-RAM tablets (<= 3 GB RAM like Tab A 10.1 2019) on first launch
+        if (!localStorage.getItem(PREF_KEY) && navigator.deviceMemory && navigator.deviceMemory <= 3) {
+            _prefs.lowFx = true;
+            _prefs.blurPx = 0;
+        }
         applyPreferences();
         renderStudioThemes();
         renderStudioAccents();
         renderPresetChips();
         wireEvents();
-        await seedIfEmpty();
-        await loadPomodoroStats();
         renderWidgetGrid();
         updateQuoteDisplays();
-        restartQuoteAuto();
-        initBattery();
-        fetchWeather(_prefs.city);
-        if (_prefs.wakeLock) applyWakeLock(true);
-        if (typeof TabletGames !== 'undefined') TabletGames.init();
-        tickClock(); setInterval(tickClock, 1000);
+        tickClock(true);
+        setInterval(tickClock, 1000);
         startSweepLoop();
-        if (typeof TabletAddons !== 'undefined') {
-            TabletAddons.startAddonLoop(() => _prefs, toast, playChime, tid => {
-                _prefs.theme = tid; _prefs.accent = null; _prefs.accent2 = null;
-                savePrefs(); applyPreferences(); renderStudioThemes();
+        if (typeof TabletGames !== 'undefined') TabletGames.init();
+        // Hydrate DB-backed stats, weather, battery & addons without blocking first paint!
+        (async () => {
+            await seedIfEmpty();
+            await loadPomodoroStats();
+            _prefs.widgets.forEach(w => {
+                if (['todos','goals','calendar','agenda','milestones','finance'].includes(w.id)) hydrateWidget(w.id);
             });
-        }
+        })();
+        const defer = fn => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 900 }) : setTimeout(fn, 180));
+        defer(() => {
+            restartQuoteAuto();
+            initBattery();
+            fetchWeather(_prefs.city);
+            if (_prefs.wakeLock) applyWakeLock(true);
+            if (typeof TabletAddons !== 'undefined') {
+                TabletAddons.startAddonLoop(() => _prefs, toast, playChime, tid => {
+                    _prefs.theme = tid; _prefs.accent = null; _prefs.accent2 = null;
+                    savePrefs(); applyPreferences(); renderStudioThemes();
+                });
+            }
+        });
         const h = (location.hash || '').replace('#', '');
         if (h === 'standby') openStandBy();
         else if (['desk','focus','calendar','games','quotes','planner'].includes(h)) switchView(h);

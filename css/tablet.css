@@ -509,7 +509,8 @@ button { background: none; border: none; cursor: pointer; }
     padding: var(--card-pad, 16px 18px);
     box-shadow: var(--surface-shadow);
     min-width: 0; overflow: hidden;
-    transition: border-color 0.18s, transform 0.18s, background 0.18s;
+    contain: layout style paint;
+    transition: border-color 0.14s, background 0.14s;
 }
 .widget-card:hover { border-color: var(--border-strong); }
 
@@ -1103,9 +1104,9 @@ button { background: none; border: none; cursor: pointer; }
     --grid-cols: 12;
 }
 
-/* Global Filter Hook on App Shell */
+/* Global Filter Hook — applied dynamically via JS ONLY when user changes a filter slider */
 .desk-shell {
-    filter: saturate(var(--ui-sat)) contrast(var(--ui-con)) brightness(var(--ui-bri)) sepia(var(--ui-sepia)) hue-rotate(var(--ui-hue));
+    /* zero GPU offscreen framebuffer overhead by default! */
 }
 
 /* Wallpaper Blur + Grayscale */
@@ -1366,6 +1367,26 @@ button { background: none; border: none; cursor: pointer; }
 .ebar { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; }
 .ebar i { width: 100%; border-radius: 5px 5px 2px 2px; background: linear-gradient(180deg, var(--accent), var(--accent-2)); transition: height 0.25s; }
 .ebar span { font-size: 0.6rem; color: var(--text-3); }
+
+/* Turbo GPU defaults on touch tablets (Samsung Tab A 10.1 Mali-G71 MP2) */
+@media (hover: none), (pointer: coarse) {
+    :root, [data-card-style="glass"], [data-card-style="ghost"], [data-card-style="edge"] {
+        --surface-blur: none;
+    }
+    .desk-rail, .side-drawer, .dynamic-island, .drawer-backdrop, .cmd-backdrop, .tmodal-backdrop, .focus-left, .game-card, .desk-card, .widget-card {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+    }
+    .desk-rail, .side-drawer { background: var(--bg-elev-solid); }
+    .widget-card, .desk-card, .focus-left, .game-card {
+        background: rgba(var(--bg-rgb), 0.90);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22), inset 0 1px 0 var(--highlight);
+    }
+    .widget-card[data-tint="clear"] { background: transparent !important; box-shadow: none !important; }
+}
+.desk-view:not(.active) { display: none !important; content-visibility: hidden; }
+.desk-card { contain: layout style; }
+.desk-wallpaper { will-change: opacity; }
 
 /* ===== MIT (#1 MOST IMPORTANT TASK) BANNER & BRIEF ===== */
 .mit-banner {

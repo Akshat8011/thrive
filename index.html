@@ -789,29 +789,30 @@
 
     <div id="toast-container" class="toast-container"></div>
 
-    <script src="js/db.js"></script>
-    <script src="js/utils.js"></script>
-    <script src="js/app.js"></script>
-    <script src="js/dashboard.js"></script>
-    <script src="js/creative.js"></script>
-    <script src="js/finance.js"></script>
-    <script src="js/buy.js"></script>
-    <script src="js/pomodoro.js"></script>
-    <script src="js/focusMusic.js"></script>
-    <script src="js/checklist.js"></script>
-    <script src="js/reminders.js"></script>
-    <script src="js/calendar.js"></script>
-    <script src="js/study.js"></script>
-    <script src="js/vitaEngine.js"></script>
+    <script src="js/db.js" defer></script>
+    <script src="js/utils.js" defer></script>
+    <script src="js/app.js" defer></script>
+    <script src="js/dashboard.js" defer></script>
+    <script src="js/creative.js" defer></script>
+    <script src="js/finance.js" defer></script>
+    <script src="js/buy.js" defer></script>
+    <script src="js/pomodoro.js" defer></script>
+    <script src="js/focusMusic.js" defer></script>
+    <script src="js/checklist.js" defer></script>
+    <script src="js/reminders.js" defer></script>
+    <script src="js/calendar.js" defer></script>
+    <script src="js/study.js" defer></script>
+    <script src="js/vitaEngine.js" defer></script>
     <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw.js').then(reg => {
-                console.log('[Thrive] SW registered:', reg.scope);
-            }).catch(err => console.warn('[Thrive] SW failed:', err));
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch(() => {});
+            });
         }
-        // Initialize Vita after a short delay to let the app shell load
         document.addEventListener('DOMContentLoaded', () => {
-            setTimeout(() => VitaEngine.init(), 1200);
+            const bootVita = () => { if (typeof VitaEngine !== 'undefined') VitaEngine.init(); };
+            if ('requestIdleCallback' in window) requestIdleCallback(bootVita, { timeout: 2200 });
+            else setTimeout(bootVita, 1400);
         });
     </script>
 </body>

@@ -44,7 +44,14 @@ const StudyModule = (() => {
     /* ===== COUNTDOWN ===== */
     function startCountdown() {
         updateCountdown();
-        _countdownInterval = setInterval(updateCountdown, 1000);
+        if (_countdownInterval) clearInterval(_countdownInterval);
+        _countdownInterval = setInterval(() => {
+            // Skip DOM work when tab is hidden or Study page isn't active
+            if (document.hidden) return;
+            const pg = document.getElementById('page-study');
+            if (!pg || !pg.classList.contains('active')) return;
+            updateCountdown();
+        }, 1000);
     }
 
     function updateCountdown() {

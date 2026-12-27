@@ -204,15 +204,16 @@ const TabletAddons = (() => {
         setTimeout(() => wrap.remove(), 1400);
     }
 
-    /* ===== UI CLICK SOUND ===== */
+    /* ===== UI CLICK SOUND (reuses single AudioContext — zero leak/stall!) ===== */
+    let _clickCtx = null;
     function playClickSound() {
         try {
-            const ctx = new (window.AudioContext || window.webkitAudioContext)();
-            const o = ctx.createOscillator(), g = ctx.createGain();
-            o.frequency.value = 640; g.gain.setValueAtTime(0.04, ctx.currentTime);
-            g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.045);
-            o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.05);
-            setTimeout(() => ctx.close(), 120);
+            if (!_clickCtx) _clickCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (_clickCtx.state === 'suspended') _clickCtx.resume();
+            const o = _clickCtx.createOscillator(), g = _clickCtx.createGain();
+            o.frequency.value = 640; g.gain.setValueAtTime(0.035, _clickCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, _clickCtx.currentTime + 0.04);
+            o.connect(g).connect(_clickCtx.destination); o.start(); o.stop(_clickCtx.currentTime + 0.045);
         } catch {}
     }
 
@@ -221,6 +222,7 @@ const TabletAddons = (() => {
     function startAddonLoop(getPrefs, toast, playChime, applyThemeId) {
         if (_addonTimer) clearInterval(_addonTimer);
         _addonTimer = setInterval(() => {
+            if (document.hidden) return;
             const p = getPrefs();
             const now = new Date();
             const totalMin = now.getHours() * 60 + now.getMinutes();

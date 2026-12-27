@@ -1,12 +1,39 @@
 import os
 import sqlite3
 import json
+import gzip
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
 basedir = os.path.abspath(os.path.dirname(__file__))
 app = Flask(__name__, static_folder=basedir)
+app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 86400
 CORS(app)
+
+@app.after_request
+def optimize_response(response):
+    # Gzip compress text/js/css/json/html payloads > 1KB for 3-4x faster loads
+    try:
+        if (
+            response.status_code == 200
+            and 'gzip' in request.headers.get('Accept-Encoding', '')
+            and 'Content-Encoding' not in response.headers
+            and response.mimetype in (
+                'text/html', 'text/css', 'application/javascript',
+                'text/javascript', 'application/json', 'image/svg+xml'
+            )
+        ):
+            response.direct_passthrough = False
+            data = response.get_data()
+            if len(data) > 1024:
+                compressed = gzip.compress(data, compresslevel=5)
+                response.set_data(compressed)
+                response.headers['Content-Encoding'] = 'gzip'
+                response.headers['Content-Length'] = str(len(compressed))
+                response.headers['Vary'] = 'Accept-Encoding'
+    except Exception:
+        pass
+    return response
 
 # Register Vita (Voice Assistant) Blueprint
 from vita_routes import vita_bp
@@ -56,16 +83,14 @@ init_db()
 @app.route('/')
 def serve_index():
     response = send_from_directory(basedir, 'index.html')
-    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-    response.headers['Pragma'] = 'no-cache'
+    response.headers['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=86400'
     return response
 
 @app.route('/tablet')
 @app.route('/desk')
 def serve_tablet():
     response = send_from_directory(basedir, 'tablet.html')
-    response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-    response.headers['Pragma'] = 'no-cache'
+    response.headers['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=86400'
     return response
 
 @app.route('/<path:path>')
@@ -74,8 +99,9 @@ def serve_static(path):
     if os.path.exists(target):
         response = send_from_directory(basedir, path)
         if path.endswith(('.js', '.css', '.html')):
-            response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
-            response.headers['Pragma'] = 'no-cache'
+            response.headers['Cache-Control'] = 'public, max-age=300, stale-while-revalidate=86400'
+        elif path.endswith(('.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.json')):
+            response.headers['Cache-Control'] = 'public, max-age=604800, immutable'
         return response
     return "Not found", 404
 

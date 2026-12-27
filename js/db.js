@@ -8,6 +8,15 @@ const ThriveDB = (() => {
     const DB_NAME = 'ThriveLifeOS';
     const DB_VERSION = 6;
     let _db = null;
+    // Fast in-memory read cache (invalidated automatically on every write)
+    const _allCache = new Map();
+    const _keyCache = new Map();
+    function _invalidate(storeName) {
+        _allCache.delete(storeName);
+        for (const k of _keyCache.keys()) {
+            if (k.startsWith(storeName + '::')) _keyCache.delete(k);
+        }
+    }
 
     const STORES = [
         {
@@ -214,22 +223,31 @@ const ThriveDB = (() => {
         return new Promise((resolve, reject) => {
             const tx = db.transaction(storeName, 'readwrite');
             tx.objectStore(storeName).put(data);
-            tx.oncomplete = () => resolve(data);
+            tx.oncomplete = () => { _invalidate(storeName); resolve(data); };
             tx.onerror = (e) => reject(e.target.error);
         });
     }
 
     async function get(storeName, key) {
+        const ck = `${storeName}::${String(key)}`;
+        if (_keyCache.has(ck)) return _keyCache.get(ck);
         const db = await open();
         return new Promise((resolve, reject) => {
             const tx = db.transaction(storeName, 'readonly');
             const req = tx.objectStore(storeName).get(key);
-            req.onsuccess = () => resolve(req.result || null);
+            req.onsuccess = () => {
+                const res = req.result || null;
+                _keyCache.set(ck, res);
+                resolve(res);
+            };
             req.onerror = (e) => reject(e.target.error);
         });
     }
 
     async function getAll(storeName, indexName, value) {
+        if (!indexName && value === undefined && _allCache.has(storeName)) {
+            return _allCache.get(storeName).slice();
+        }
         const db = await open();
         return new Promise((resolve, reject) => {
             const tx = db.transaction(storeName, 'readonly');
@@ -240,7 +258,11 @@ const ThriveDB = (() => {
             } else {
                 req = store.getAll();
             }
-            req.onsuccess = () => resolve(req.result || []);
+            req.onsuccess = () => {
+                const res = req.result || [];
+                if (!indexName && value === undefined) _allCache.set(storeName, res);
+                resolve(res.slice());
+            };
             req.onerror = (e) => reject(e.target.error);
         });
     }
@@ -250,7 +272,7 @@ const ThriveDB = (() => {
         return new Promise((resolve, reject) => {
             const tx = db.transaction(storeName, 'readwrite');
             tx.objectStore(storeName).delete(key);
-            tx.oncomplete = () => resolve();
+            tx.oncomplete = () => { _invalidate(storeName); resolve(); };
             tx.onerror = (e) => reject(e.target.error);
         });
     }
@@ -260,7 +282,7 @@ const ThriveDB = (() => {
         return new Promise((resolve, reject) => {
             const tx = db.transaction(storeName, 'readwrite');
             tx.objectStore(storeName).clear();
-            tx.oncomplete = () => resolve();
+            tx.oncomplete = () => { _invalidate(storeName); resolve(); };
             tx.onerror = (e) => reject(e.target.error);
         });
     }
@@ -298,7 +320,7 @@ const ThriveDB = (() => {
             const tx = db.transaction(storeName, 'readwrite');
             const store = tx.objectStore(storeName);
             items.forEach(item => store.put(item));
-            tx.oncomplete = () => resolve();
+            tx.oncomplete = () => { _invalidate(storeName); resolve(); };
             tx.onerror = (e) => reject(e.target.error);
         });
     }

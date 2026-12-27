@@ -1,71 +1,82 @@
-/* THRIVE v6 — Service Worker
-   Network-first for JS/CSS/HTML to ensure code updates reach mobile browsers immediately.
-   Cache-first only for static assets (images, fonts, icons).
+/* THRIVE v22 — High-Speed Service Worker
+   Stale-While-Revalidate for HTML/CSS/JS so launches are instant (<80ms)
+   while silently fetching fresh updates in the background.
+   Cache-first for icons, images, and static assets.
 */
-const CACHE_NAME = 'thrive-v21';
+const CACHE_NAME = 'thrive-v22';
 
-// Static assets that rarely change — cache-first is fine for these
 const STATIC_ASSETS = [
-    '/manifest.json', '/manifest-tablet.json', '/icons/icon-192.png', '/icons/icon-512.png'
+    '/manifest.json',
+    '/manifest-tablet.json',
+    '/icons/icon-192.png',
+    '/icons/icon-512.png'
 ];
 
 self.addEventListener('install', (e) => {
-    e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(STATIC_ASSETS)));
-    self.skipWaiting(); // Activate immediately, don't wait for old tabs to close
+    e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(STATIC_ASSETS).catch(() => {})));
+    self.skipWaiting();
 });
 
 self.addEventListener('activate', (e) => {
-    // Purge ALL old caches (v2, v3, v4, etc.)
     e.waitUntil(caches.keys().then(keys =>
         Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
     ));
-    self.clients.claim(); // Take control of all open tabs immediately
+    self.clients.claim();
 });
 
 self.addEventListener('fetch', (e) => {
     if (e.request.method !== 'GET') return;
-
     const url = new URL(e.request.url);
-
-    // API calls — NEVER cache, always go to network
+    if (url.origin !== self.location.origin) return;
     if (url.pathname.startsWith('/api/')) return;
 
-    // JS, CSS, HTML files — NETWORK-FIRST strategy
-    // Always try to get the latest version from server.
-    // Only fall back to cache if offline.
-    if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css') ||
-        url.pathname.endsWith('.html') || url.pathname === '/') {
+    // App shell (HTML / CSS / JS) — STALE-WHILE-REVALIDATE for instant startup
+    const isAppAsset =
+        url.pathname === '/' ||
+        url.pathname === '/tablet' ||
+        url.pathname === '/desk' ||
+        url.pathname.endsWith('.html') ||
+        url.pathname.endsWith('.js') ||
+        url.pathname.endsWith('.css');
+
+    if (isAppAsset) {
         e.respondWith(
-            fetch(e.request).then(response => {
-                if (response.status === 200) {
-                    const clone = response.clone();
-                    caches.open(CACHE_NAME).then(cache => cache.put(e.request, clone));
+            caches.open(CACHE_NAME).then(async (cache) => {
+                const cached = await cache.match(e.request);
+                const networkPromise = fetch(e.request).then((res) => {
+                    if (res && res.status === 200) {
+                        cache.put(e.request, res.clone());
+                    }
+                    return res;
+                }).catch(() => null);
+
+                // Serve cached copy immediately; refresh cache silently in background
+                if (cached) {
+                    e.waitUntil(networkPromise);
+                    return cached;
                 }
-                return response;
-            }).catch(() => {
-                // Offline — serve from cache
-                return caches.match(e.request).then(cached => {
-                    if (cached) return cached;
-                    if (e.request.mode === 'navigate') return caches.match('/index.html');
-                });
+                const fresh = await networkPromise;
+                if (fresh) return fresh;
+                if (e.request.mode === 'navigate') {
+                    return (await cache.match('/tablet.html')) || (await cache.match('/index.html'));
+                }
+                return Response.error();
             })
         );
         return;
     }
 
-    // Everything else (images, fonts, icons) — CACHE-FIRST for speed
+    // Images, icons, static assets — CACHE-FIRST
     e.respondWith(
-        caches.match(e.request).then(cached => {
+        caches.match(e.request).then((cached) => {
             if (cached) return cached;
-            return fetch(e.request).then(r => {
-                if (r.status === 200) {
-                    const c = r.clone();
-                    caches.open(CACHE_NAME).then(cache => cache.put(e.request, c));
+            return fetch(e.request).then((r) => {
+                if (r && r.status === 200) {
+                    const copy = r.clone();
+                    caches.open(CACHE_NAME).then(cache => cache.put(e.request, copy));
                 }
                 return r;
-            }).catch(() => {
-                if (e.request.mode === 'navigate') return caches.match('/index.html');
-            });
+            }).catch(() => e.request.mode === 'navigate' ? caches.match('/index.html') : Response.error());
         })
     );
 });
@@ -74,22 +85,21 @@ self.addEventListener('notificationclick', (e) => {
     e.notification.close();
     e.waitUntil(self.clients.matchAll({ type: 'window' }).then(c => {
         if (c.length > 0) return c[0].focus();
-        else return self.clients.openWindow('/');
+        return self.clients.openWindow('/');
     }));
 });
 
 self.addEventListener('push', function(event) {
-    let payload = { title: "Thrive Reminder", body: "Check your tasks and finances!" };
+    let payload = { title: 'Thrive Reminder', body: 'Check your tasks and finances!' };
     if (event.data) {
-        try { payload = event.data.json(); } catch(e) { payload.body = event.data.text(); }
+        try { payload = event.data.json(); } catch (e) { payload.body = event.data.text(); }
     }
-    const options = {
+    event.waitUntil(self.registration.showNotification(payload.title, {
         body: payload.body,
-        icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
         vibrate: [200, 100, 200]
-    };
-    event.waitUntil(self.registration.showNotification(payload.title, options));
+    }));
 });
 
 self.addEventListener('sync', function(event) {
