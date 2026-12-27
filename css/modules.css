@@ -293,11 +293,12 @@
 .ring-bg { fill: none; stroke: var(--bg-input); stroke-width: 14; }
 .ring-fill { fill: none; stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
 
-.pomo-center { position: absolute; text-align: center; display: flex; flex-direction: column; align-items: center; }
-.pomo-subject-label { font-size: 0.75rem; color: var(--accent-purple); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+.pomo-center { position: absolute; inset: 32px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; z-index: 2; }
+.pomo-subject-label { font-size: 0.72rem; color: var(--accent-purple); font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px; max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pomo-time {
-    font-family: var(--font-display); font-weight: 800; font-size: 4.5rem; line-height: 1;
-    color: var(--text-primary); letter-spacing: -1px; margin-bottom: 4px;
+    font-family: var(--font-display); font-weight: 800; font-size: clamp(2.6rem, 9vw, 3.6rem); line-height: 1;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary); letter-spacing: -1px; margin-bottom: 2px;
 }
 .pomo-label { font-size: 0.9rem; color: var(--text-secondary); font-weight: 500; }
 .pomo-session-counter { font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }

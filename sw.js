@@ -3,7 +3,7 @@
    while silently fetching fresh updates in the background.
    Cache-first for icons, images, and static assets.
 */
-const CACHE_NAME = 'thrive-v22';
+const CACHE_NAME = 'thrive-v23';
 
 const STATIC_ASSETS = [
     '/manifest.json',

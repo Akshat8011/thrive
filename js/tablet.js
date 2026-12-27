@@ -85,6 +85,7 @@ const ThriveDesk = (() => {
     const BUILTIN_PRESETS = [
         {
             id: 'signature', name: 'Signature', desc: 'Refined hero layout with breathing room',
+            clockStyle: 'editorial',
             widgets: [
                 { id: 'clock', size: 'w', tint: 'clear' }, { id: 'weather', size: 's' }, { id: 'pomodoro', size: 's', tint: 'accent' },
                 { id: 'quote', size: 'w' }, { id: 'todos', size: 's' }, { id: 'goals', size: 's' },
@@ -93,6 +94,7 @@ const ThriveDesk = (() => {
         },
         {
             id: 'study', name: 'Deep Study', desc: 'Distraction-free focus & notes cockpit',
+            clockStyle: 'editorial',
             widgets: [
                 { id: 'clock', size: 'w', tint: 'clear' }, { id: 'pomodoro', size: 'w', tint: 'accent' },
                 { id: 'goals', size: 's' }, { id: 'todos', size: 's' }, { id: 'soundboard', size: 's' }, { id: 'notes', size: 's' },
@@ -101,6 +103,7 @@ const ThriveDesk = (() => {
         },
         {
             id: 'aesthetic', name: 'Minimalist', desc: 'Pure desk elegance — clock, weather & quote',
+            clockStyle: 'editorial',
             widgets: [
                 { id: 'clock', size: 'l', tint: 'clear' }, { id: 'weather', size: 's' }, { id: 'calendar', size: 's' },
                 { id: 'quote', size: 'w' },
@@ -109,6 +112,7 @@ const ThriveDesk = (() => {
         },
         {
             id: 'command', name: 'Full Command', desc: 'Everything at a glance on 10.1"',
+            clockStyle: 'editorial',
             widgets: [
                 { id: 'clock', size: 'w' }, { id: 'pomodoro', size: 's' }, { id: 'weather', size: 's' },
                 { id: 'todos', size: 's' }, { id: 'goals', size: 's' }, { id: 'calendar', size: 's' }, { id: 'soundboard', size: 's' },
@@ -127,6 +131,7 @@ const ThriveDesk = (() => {
         },
         {
             id: 'writer', name: 'Night Writer', desc: 'Calm notes, quote, soundscapes & breath',
+            clockStyle: 'word',
             theme: 'espresso',
             widgets: [
                 { id: 'clock', size: 'w', tint: 'clear' }, { id: 'quote', size: 'w' },
@@ -1449,7 +1454,7 @@ const ThriveDesk = (() => {
         for (let d = 1; d <= dim; d++) {
             const ds = `${_calYear}-${String(_calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, hol = holMap.get(ds);
             const cell = document.createElement('div'); cell.className = 'tcal-cell' + (ds===today?' today':'') + (ds===_calSelected?' selected':'');
-            cell.innerHTML = `<span class="tcal-num">${d}</span><div>${hol?`<div class="tcal-hol-label">${esc(hol.name)}</div>`:''}<div class="tcal-tags">${remSet.has(ds)?'<i class="dot dot-reminder"></i>':''}${todoSet.has(ds)?'<i class="dot dot-todo"></i>':''}${goalSet.has(ds)?'<i class="dot dot-goal"></i>':''}${hol?'<i class="dot dot-holiday"></i>':''}</div></div>`;
+            cell.innerHTML = `<span class="tcal-num">${d}</span><div class="tcal-bottom">${hol?`<span class="tcal-hol-label" title="${esc(hol.name)}">${esc(hol.name)}</span>`:''}<div class="tcal-tags">${remSet.has(ds)?'<i class="dot dot-reminder"></i>':''}${todoSet.has(ds)?'<i class="dot dot-todo"></i>':''}${goalSet.has(ds)?'<i class="dot dot-goal"></i>':''}${hol?'<i class="dot dot-holiday"></i>':''}</div></div>`;
             cell.onclick = () => { _calSelected = ds; renderCalendarView(); }; grid.appendChild(cell);
         }
         const pad = ((first + dim) % 7 === 0) ? 0 : 7 - ((first + dim) % 7);
@@ -1671,8 +1676,20 @@ const ThriveDesk = (() => {
         if (view === 'planner') renderPlannerView();
     }
 
-    function openStandBy() { _standbyOpen = true; document.getElementById('standby-overlay').classList.remove('hidden'); updateQuoteDisplays(); updateStandbyWeather(); tickClock(); }
-    function closeStandBy() { _standbyOpen = false; document.getElementById('standby-overlay').classList.add('hidden'); }
+    function openStandBy() {
+        _standbyOpen = true;
+        document.getElementById('standby-overlay').classList.remove('hidden');
+        document.body.classList.add('standby-open');
+        applyPreferences();
+        updateQuoteDisplays();
+        updateStandbyWeather();
+        tickClock(true);
+    }
+    function closeStandBy() {
+        _standbyOpen = false;
+        document.body.classList.remove('standby-open');
+        document.getElementById('standby-overlay').classList.add('hidden');
+    }
 
     /* ===== EVENTS ===== */
     function wireEvents() {
@@ -1698,7 +1715,7 @@ const ThriveDesk = (() => {
         document.getElementById('sb-style-cycle').onclick = () => {
             const idx = STANDBY_STYLES.findIndex(s => s.id === _prefs.standbyStyle);
             _prefs.standbyStyle = STANDBY_STYLES[(idx + 1) % STANDBY_STYLES.length].id;
-            savePrefs(); applyPreferences();
+            savePrefs(); applyPreferences(); tickClock(true);
         };
 
         document.getElementById('btn-fullscreen').onclick = () => {

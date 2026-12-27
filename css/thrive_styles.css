@@ -17,6 +17,7 @@
     --accent-gold: #FFB347;
     --accent-cyan: #06D6A0;
     --accent-pink: #EC4899;
+    --accent-purple: #8B5CF6;
 
     /* Semantic */
     --success: #06D6A0;
@@ -346,7 +347,7 @@ select {
     height: 100%;
     overflow-y: auto;
     padding: var(--space-lg);
-    padding-bottom: calc(var(--nav-height) + var(--space-xl) + var(--safe-bottom));
+    padding-bottom: calc(var(--nav-height) + var(--space-2xl) + 16px + var(--safe-bottom));
     -webkit-overflow-scrolling: touch;
 }
 
@@ -709,16 +710,17 @@ select {
     box-shadow: 0 16px 48px rgba(0,0,0,0.04), inset 0 0 0 1px var(--border);
 }
 [data-theme="dark"] .focus-timer-container { box-shadow: 0 16px 48px rgba(0,0,0,0.35), inset 0 0 0 1px var(--border); }
-.focus-ring { width: 300px; height: 300px; position: absolute; transform: rotate(-90deg); }
+.focus-ring { width: 100%; height: 100%; position: absolute; inset: 0; transform: rotate(-90deg); pointer-events: none; }
 .focus-ring-bg { fill: none; stroke: var(--bg-input); stroke-width: 14; }
 .focus-ring-fill { fill: none; stroke: var(--accent-purple); stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
-[data-theme="dark"] .focus-ring-fill { stroke: var(--danger); filter: drop-shadow(0 0 6px rgba(239,68,68,0.35)); }
-.focus-center { display: flex; flex-direction: column; align-items: center; }
+[data-theme="dark"] .focus-ring-fill { stroke: var(--danger); }
+.focus-center { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 76%; }
 .focus-time {
-    font-family: var(--font-display); font-weight: 800; font-size: 4.5rem;
-    color: var(--text-primary); line-height: 1; letter-spacing: -2px;
+    font-family: var(--font-display); font-weight: 800; font-size: clamp(2.6rem, 9vw, 3.6rem);
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary); line-height: 1; letter-spacing: -1.5px;
 }
-.focus-label { font-size: 0.95rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 2px; margin-top: 6px; }
+.focus-label { font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px; margin-top: 6px; }
 
 /* --- Controls --- */
 .focus-overlay-controls { display: flex; gap: var(--space-sm); margin-top: var(--space-2xl); flex-wrap: wrap; justify-content: center; }

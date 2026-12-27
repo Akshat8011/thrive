@@ -96,7 +96,7 @@ const TabletAddons = (() => {
             : '';
 
         const dateWin = showDate
-            ? `<g transform="translate(132, 91)">
+            ? `<g transform="translate(116, 91)">
                  <rect x="0" y="0" width="22" height="18" rx="4" fill="var(--input-bg)" stroke="var(--border-strong)" stroke-width="1"/>
                  <text x="11" y="12.5" text-anchor="middle" font-family="var(--font-mono)" font-size="9.5" font-weight="700" fill="var(--text)" id="${idPrefix}-date">${dayNum}</text>
                </g>`
