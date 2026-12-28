@@ -402,6 +402,7 @@
                         <div class="quote-hero-top">
                             <div class="quote-cats" id="quote-cats"></div>
                             <div class="quote-cycle-wrap">
+                                <span id="q-total-badge" class="badge mono">150</span>
                                 <label for="quote-interval">Auto:</label>
                                 <select id="quote-interval" class="compact-select">
                                     <option value="0">Manual</option>
@@ -411,6 +412,12 @@
                                     <option value="300">5 min</option>
                                 </select>
                             </div>
+                        </div>
+
+                        <div class="quote-toolbar-row">
+                            <input type="search" id="q-search" class="studio-search" placeholder="Search 150+ quotes by word or author…" aria-label="Search quotes">
+                            <button class="chip-btn" id="q-shuffle" title="Shuffle random quote">🔀 Shuffle</button>
+                            <button class="chip-btn" id="q-lock-cat" title="Lock Desk & Focus quotes to active category">🔒 Lock Desk</button>
                         </div>
 
                         <div class="quote-hero-body" id="quote-hero-body">
@@ -439,10 +446,14 @@
                                     <select id="cq-cat">
                                         <option value="Personal">Personal</option>
                                         <option value="Focus">Focus</option>
+                                        <option value="Deep Work">Deep Work</option>
                                         <option value="Stoic">Stoic</option>
                                         <option value="Discipline">Discipline</option>
+                                        <option value="Engineering">Engineering</option>
+                                        <option value="Study">Study</option>
+                                        <option value="Resilience">Resilience</option>
                                         <option value="Wisdom">Wisdom</option>
-                                        <option value="Growth">Growth</option>
+                                        <option value="Creativity">Creativity</option>
                                     </select>
                                 </div>
                                 <button type="submit" class="btn-solid">Save Quote</button>
@@ -563,15 +574,28 @@
             <button class="dtab" data-stab="presets">Presets</button>
         </div>
         <div class="drawer-body">
-            <!-- Looks Tab (16 Themes, 14 Accents, 8 Backdrops, 5 Fonts, Wallpaper & Color Grading) -->
+            <!-- Looks Tab (26 Themes, 18 Accents, 14 Backdrops, 7 Fonts, Mood Combos, Wallpaper & Color Grading) -->
             <div class="stab-panel active" data-stab="looks">
-                <h4 class="drawer-label">16 Curated Themes</h4>
+                <div class="looks-top-row">
+                    <h4 class="drawer-label" style="margin:0">1-Tap Mood Combos</h4>
+                    <button class="chip-btn" id="btn-surprise-look" title="Generate a fresh curated look">🎲 Surprise</button>
+                </div>
+                <div id="studio-look-combos" class="combos-grid"></div>
+
+                <div class="looks-top-row" style="margin-top:16px">
+                    <h4 class="drawer-label" style="margin:0" id="studio-theme-heading">26 Curated Themes</h4>
+                    <div class="mini-filter-pills" id="studio-theme-filter">
+                        <button data-tf="all" class="active">All</button>
+                        <button data-tf="dark">Dark</button>
+                        <button data-tf="light">Light</button>
+                    </div>
+                </div>
                 <div id="studio-theme-grid" class="theme-grid"></div>
 
-                <h4 class="drawer-label" style="margin-top:16px;">Accent Signature</h4>
+                <h4 class="drawer-label" style="margin-top:16px;">Accent Signature (18 Duos)</h4>
                 <div id="studio-accent-row" class="accent-row"></div>
 
-                <h4 class="drawer-label" style="margin-top:16px;">8 Ambient Backdrops</h4>
+                <h4 class="drawer-label" style="margin-top:16px;">14 Ambient Backdrops</h4>
                 <div class="backdrop-grid" id="studio-backdrop-grid">
                     <button data-bg="mesh">Aurora</button>
                     <button data-bg="dots">Dot Matrix</button>
@@ -581,15 +605,23 @@
                     <button data-bg="diagonal">Lines</button>
                     <button data-bg="vignette">Vignette</button>
                     <button data-bg="void">Pure Void</button>
+                    <button data-bg="topo">Contour</button>
+                    <button data-bg="softglow">Soft Glow</button>
+                    <button data-bg="papergrain">Paper</button>
+                    <button data-bg="blueprint">Blueprint</button>
+                    <button data-bg="prism">Prism</button>
+                    <button data-bg="horizongrid">Synth Grid</button>
                 </div>
 
-                <h4 class="drawer-label" style="margin-top:16px;">Typography Pack</h4>
+                <h4 class="drawer-label" style="margin-top:16px;">7 Typography Packs</h4>
                 <div class="backdrop-grid" id="studio-font-pack">
                     <button data-fp="editorial">Editorial</button>
                     <button data-fp="modern">Modern</button>
                     <button data-fp="mono">Mono</button>
                     <button data-fp="classic">Classic</button>
                     <button data-fp="rounded">Rounded</button>
+                    <button data-fp="display">Display</button>
+                    <button data-fp="serifcalm">Serif Calm</button>
                 </div>
 
                 <h4 class="drawer-label" style="margin-top:16px;">Custom Photo Wallpaper</h4>
@@ -637,13 +669,15 @@
                     <button data-clock="word">Word Clock</button>
                 </div>
 
-                <h4 class="drawer-label" style="margin-top:16px;">Analog Dial Skin (5 Real Dials)</h4>
+                <h4 class="drawer-label" style="margin-top:16px;">Analog Dial Skin (7 Real Dials)</h4>
                 <div class="backdrop-grid" id="studio-analog-skin">
                     <button data-as="swiss">Swiss</button>
                     <button data-as="braun">Braun</button>
                     <button data-as="roman">Roman</button>
                     <button data-as="chrono">Chrono</button>
                     <button data-as="nothing">Dot</button>
+                    <button data-as="diver">Diver</button>
+                    <button data-as="bauhaus">Bauhaus</button>
                 </div>
 
                 <h4 class="drawer-label" style="margin-top:16px;">Seconds Style (Digital / Editorial)</h4>
@@ -673,19 +707,31 @@
                 <div class="setting-row"><div><strong>Show Week Number</strong><small>Append ISO Wk# beside date</small></div><label class="switch"><input type="checkbox" id="opt-show-weeknum"><span></span></label></div>
                 <div class="setting-row"><div><strong>AM / PM Badge</strong><small>Show meridiem label (12h mode)</small></div><label class="switch"><input type="checkbox" id="opt-show-ampm"><span></span></label></div>
 
-                <h4 class="drawer-label" style="margin-top:14px;">StandBy Nightstand Style</h4>
+                <h4 class="drawer-label" style="margin-top:14px;">Date Format & Clock Alignment</h4>
+                <div class="segmented" id="studio-date-fmt">
+                    <button data-df="full">Full</button>
+                    <button data-df="short">Short</button>
+                    <button data-df="iso">ISO</button>
+                </div>
+                <div class="segmented" id="studio-clock-align" style="margin-top:8px">
+                    <button data-ca="left">Left</button>
+                    <button data-ca="center">Center</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">StandBy Nightstand Style (6 Styles)</h4>
                 <div class="backdrop-grid" id="studio-standby-style">
                     <button data-sb="gradient">Glow</button>
                     <button data-sb="analog">Analog</button>
                     <button data-sb="rednight">Red Night</button>
                     <button data-sb="minimal">Minimal</button>
                     <button data-sb="editorial">Editorial</button>
+                    <button data-sb="flip">Flip</button>
                 </div>
             </div>
 
             <!-- Surface & Layout Lab -->
             <div class="stab-panel" data-stab="surface">
-                <h4 class="drawer-label">6 Card Surface Materials</h4>
+                <h4 class="drawer-label">8 Card Surface Materials</h4>
                 <div class="backdrop-grid" id="studio-card-style">
                     <button data-cs="glass">Glass</button>
                     <button data-cs="matte">Matte</button>
@@ -693,12 +739,37 @@
                     <button data-cs="edge">Edge</button>
                     <button data-cs="elevated">Elevated</button>
                     <button data-cs="neumorph">Soft 3D</button>
+                    <button data-cs="frost">Frost</button>
+                    <button data-cs="outlined">Wire</button>
                 </div>
 
-                <h4 class="drawer-label" style="margin-top:14px;">Geometry & Glass</h4>
+                <h4 class="drawer-label" style="margin-top:14px;">Geometry, Depth & Grid Spacing</h4>
                 <div class="slider-row"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Opacity</span><input type="range" id="opt-card-alpha" min="20" max="100" value="72"><span id="opt-card-alpha-val" class="mono" style="width:40px;text-align:right;font-size:0.72rem">72%</span></div>
                 <div class="slider-row" style="margin-top:5px"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Glass Blur</span><input type="range" id="opt-blur-px" min="0" max="28" value="16"><span id="opt-blur-px-val" class="mono" style="width:40px;text-align:right;font-size:0.72rem">16px</span></div>
                 <div class="slider-row" style="margin-top:5px"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Radius</span><input type="range" id="opt-radius" min="4" max="32" value="22"><span id="opt-radius-val" class="mono" style="width:40px;text-align:right;font-size:0.72rem">22px</span></div>
+                <div class="slider-row" style="margin-top:5px"><span style="font-size:0.72rem;color:var(--text-3);width:64px">Grid Gap</span><input type="range" id="opt-grid-gap" min="6" max="26" value="15"><span id="opt-grid-gap-val" class="mono" style="width:40px;text-align:right;font-size:0.72rem">15px</span></div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Borders, Shadows & Headers</h4>
+                <div class="segmented" id="studio-border-w">
+                    <button data-bw="hair">Hair</button>
+                    <button data-bw="norm">Normal</button>
+                    <button data-bw="bold">Bold</button>
+                </div>
+                <div class="segmented" id="studio-shadow-d" style="margin-top:8px">
+                    <button data-sd="none">Flat</button>
+                    <button data-sd="soft">Soft</button>
+                    <button data-sd="deep">Deep</button>
+                </div>
+                <div class="segmented" id="studio-whead" style="margin-top:8px">
+                    <button data-wh="full">Full Head</button>
+                    <button data-wh="minimal">Minimal</button>
+                    <button data-wh="hidden">No Head</button>
+                </div>
+                <div class="segmented" id="studio-motion" style="margin-top:8px">
+                    <button data-mo="instant">Instant</button>
+                    <button data-mo="snappy">Snappy</button>
+                    <button data-mo="smooth">Smooth</button>
+                </div>
 
                 <h4 class="drawer-label" style="margin-top:14px;">Grid Density & Scale</h4>
                 <div class="segmented" id="studio-density">
@@ -735,6 +806,8 @@
                 <div class="setting-row" style="margin-top:10px"><div><strong>Low-FX Performance</strong><small>Extra smooth & cool on Exynos 7904</small></div><label class="switch"><input type="checkbox" id="opt-lowfx"><span></span></label></div>
                 <div class="setting-row"><div><strong>Hide Scrollbars</strong><small>Ultra-clean minimalist cards</small></div><label class="switch"><input type="checkbox" id="opt-hide-scroll"><span></span></label></div>
                 <div class="setting-row"><div><strong>Disable Hover Lift</strong><small>Calmer static desk feel</small></div><label class="switch"><input type="checkbox" id="opt-no-lift"><span></span></label></div>
+                <div class="setting-row"><div><strong>Tap Haptics</strong><small>Subtle vibration on key tablet taps</small></div><label class="switch"><input type="checkbox" id="opt-haptics"><span></span></label></div>
+                <button class="chip-btn" id="btn-reset-looks" style="width:100%;justify-content:center;margin-top:8px">↺ Reset Visual Styling to Default</button>
 
                 <h4 class="drawer-label" style="margin-top:14px;">Power-User Custom CSS</h4>
                 <textarea id="opt-custom-css" class="custom-css-box" placeholder="/* e.g. .widget-card { border-width: 2px; } */"></textarea>
@@ -843,6 +916,7 @@
                 <div class="setting-row"><div><strong>UI Tactile Click Sounds</strong><small>Soft subtle audio click on interactions</small></div><label class="switch"><input type="checkbox" id="opt-ui-sound"><span></span></label></div>
                 <div class="setting-row"><div><strong>Goal & Focus Confetti</strong><small>Celebrate completed sessions & goals</small></div><label class="switch"><input type="checkbox" id="opt-confetti"><span></span></label></div>
                 <div class="setting-row"><div><strong>Auto-Start Break Timer</strong><small>Flow seamlessly after focus ends</small></div><label class="switch"><input type="checkbox" id="opt-auto-break"><span></span></label></div>
+                <div class="setting-row"><div><strong>Auto-Start Next Focus</strong><small>Loop into focus after break finishes</small></div><label class="switch"><input type="checkbox" id="opt-auto-focus"><span></span></label></div>
                 <div class="setting-row"><div><strong>Auto-Mute Sound on Break</strong><small>Quiet down ambience when resting</small></div><label class="switch"><input type="checkbox" id="opt-mute-break"><span></span></label></div>
                 <div class="setting-row"><div><strong>Always-On Wake Lock</strong><small>Prevent tablet screen from sleeping</small></div><label class="switch"><input type="checkbox" id="opt-wakelock"><span></span></label></div>
                 <div class="setting-row"><div><strong>Anti-Retention Shift</strong><small>Gentle drift in StandBy mode</small></div><label class="switch"><input type="checkbox" id="opt-drift"><span></span></label></div>
@@ -861,8 +935,9 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v30</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v32</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
+                    <button class="chip-btn" id="btn-evening-review">🌙 Evening Review</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>
                     <button class="chip-btn" id="btn-test-confetti">🎉 Test Confetti</button>
                     <button class="chip-btn" id="btn-test-chime">🔔 Test Tone</button>
@@ -876,9 +951,10 @@
                 <input type="file" id="opt-import-look-file" accept=".json" hidden>
             </div>
 
-            <!-- Widgets Tab (23 Live Widgets!) -->
+            <!-- Widgets Tab (35 Live Widgets!) -->
             <div class="stab-panel" data-stab="widgets">
-                <p class="drawer-hint">23 live desk widgets — toggle any on/off instantly, or tap <strong>Edit</strong> to drag, resize, and tint individual cards.</p>
+                <p class="drawer-hint" id="studio-widgets-hint">35 live desk widgets — toggle any on/off instantly, or tap <strong>Edit</strong> to drag, resize, and tint cards.</p>
+                <input type="search" id="studio-widget-search" class="studio-search" placeholder="Filter widgets (inbox, pacer, rituals, clock…)" style="margin-bottom:10px">
                 <div id="studio-widget-toggles" class="studio-list"></div>
             </div>
 

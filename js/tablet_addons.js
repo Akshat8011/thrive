@@ -19,28 +19,45 @@ const TabletAddons = (() => {
         return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     }
 
-    /* ===== EXTRA THEMES (combined with base 8 = 16 themes!) ===== */
+    /* ===== EXTRA THEMES (combined with base 8 = 26 themes!) ===== */
     const EXTRA_THEMES = [
-        { id: 'catppuccin', name: 'Catppuccin',     bg: '#1E1E2E', accent: '#CBA6F7', accent2: '#F38BA8' },
-        { id: 'dracula',    name: 'Dracula',        bg: '#282A36', accent: '#BD93F9', accent2: '#FF79C6' },
-        { id: 'nord',       name: 'Nord Frost',     bg: '#242933', accent: '#88C0D0', accent2: '#81A1C1' },
-        { id: 'solarized',  name: 'Solarized Dark', bg: '#002B36', accent: '#2AA198', accent2: '#B58900' },
-        { id: 'gruvbox',    name: 'Gruvbox Warm',   bg: '#1D2021', accent: '#FE8019', accent2: '#FABD2F' },
-        { id: 'matcha',     name: 'Matcha Light',   bg: '#EEF3EA', accent: '#4D7C5D', accent2: '#B45309' },
-        { id: 'abyss',      name: 'Ocean Abyss',    bg: '#040E1A', accent: '#38BDF8', accent2: '#2DD4BF' },
-        { id: 'sunset',     name: 'Sunset Gold',    bg: '#140A12', accent: '#FB923C', accent2: '#F43F5E' },
-        { id: 'linear',     name: 'Linear Slate',   bg: '#08090A', accent: '#5E6AD2', accent2: '#94A3B8' },
-        { id: 'moss',       name: 'Forest Moss',    bg: '#0B110D', accent: '#84CC16', accent2: '#EAB308' },
-        { id: 'cream',      name: 'Tokyo Cream',    bg: '#F7F4EE', accent: '#4F46E5', accent2: '#EA580C' },
-        { id: 'graphite',   name: 'Graphite Pro',   bg: '#141517', accent: '#2DD4BF', accent2: '#60A5FA' }
+        { id: 'catppuccin',   name: 'Catppuccin',     bg: '#1E1E2E', accent: '#CBA6F7', accent2: '#F38BA8', light: false },
+        { id: 'dracula',      name: 'Dracula',        bg: '#282A36', accent: '#BD93F9', accent2: '#FF79C6', light: false },
+        { id: 'nord',         name: 'Nord Frost',     bg: '#242933', accent: '#88C0D0', accent2: '#81A1C1', light: false },
+        { id: 'solarized',    name: 'Solarized Dark', bg: '#002B36', accent: '#2AA198', accent2: '#B58900', light: false },
+        { id: 'gruvbox',      name: 'Gruvbox Warm',   bg: '#1D2021', accent: '#FE8019', accent2: '#FABD2F', light: false },
+        { id: 'matcha',       name: 'Matcha Light',   bg: '#EEF3EA', accent: '#4D7C5D', accent2: '#B45309', light: true  },
+        { id: 'abyss',        name: 'Ocean Abyss',    bg: '#040E1A', accent: '#38BDF8', accent2: '#2DD4BF', light: false },
+        { id: 'sunset',       name: 'Sunset Gold',    bg: '#140A12', accent: '#FB923C', accent2: '#F43F5E', light: false },
+        { id: 'linear',       name: 'Linear Slate',   bg: '#08090A', accent: '#5E6AD2', accent2: '#94A3B8', light: false },
+        { id: 'moss',         name: 'Forest Moss',    bg: '#0B110D', accent: '#84CC16', accent2: '#EAB308', light: false },
+        { id: 'cream',        name: 'Tokyo Cream',    bg: '#F7F4EE', accent: '#4F46E5', accent2: '#EA580C', light: true  },
+        { id: 'graphite',     name: 'Graphite Pro',   bg: '#141517', accent: '#2DD4BF', accent2: '#60A5FA', light: false },
+        { id: 'rosepine',     name: 'Rosé Pine',      bg: '#191724', accent: '#EBBCBA', accent2: '#C4A7E7', light: false },
+        { id: 'tokyostorm',   name: 'Tokyo Storm',    bg: '#1A1B26', accent: '#7AA2F7', accent2: '#BB9AF7', light: false },
+        { id: 'sagepaper',    name: 'Sage Paper',     bg: '#EFF3EE', accent: '#2E6F5E', accent2: '#C27D38', light: true  },
+        { id: 'coppernoir',   name: 'Copper Noir',    bg: '#0D0B0A', accent: '#D98A4E', accent2: '#F2C18D', light: false },
+        { id: 'cobaltlab',    name: 'Cobalt Lab',     bg: '#0A1628', accent: '#4DA3FF', accent2: '#34D399', light: false },
+        { id: 'lavendermist', name: 'Lavender Mist',  bg: '#F3F1F8', accent: '#6D4AFF', accent2: '#EC4899', light: true  }
+    ];
+
+    const LOOK_COMBOS = [
+        { id: 'studio-dark', label: 'Studio Dark',  theme: 'linear',     cardStyle: 'glass',    backdrop: 'grid',       fontPack: 'editorial', clockStyle: 'editorial', analogSkin: 'swiss',   borderW: 'hair', shadowD: 'soft' },
+        { id: 'kyoto-calm',  label: 'Kyoto Calm',   theme: 'kyoto',      cardStyle: 'matte',    backdrop: 'papergrain', fontPack: 'serifcalm', clockStyle: 'analog',    analogSkin: 'roman',   borderW: 'hair', shadowD: 'soft' },
+        { id: 'night-coder', label: 'Night Coder',  theme: 'tokyostorm', cardStyle: 'edge',     backdrop: 'blueprint',  fontPack: 'mono',      clockStyle: 'digital',   analogSkin: 'chrono',  borderW: 'norm', shadowD: 'none' },
+        { id: 'braun-warm',  label: 'Braun Warm',   theme: 'coppernoir', cardStyle: 'elevated', backdrop: 'softglow',   fontPack: 'modern',    clockStyle: 'analog',    analogSkin: 'braun',   borderW: 'norm', shadowD: 'deep' },
+        { id: 'sage-eink',   label: 'Sage E-Ink',   theme: 'sagepaper',  cardStyle: 'matte',    backdrop: 'papergrain', fontPack: 'classic',   clockStyle: 'word',      analogSkin: 'bauhaus', borderW: 'hair', shadowD: 'none' },
+        { id: 'oled-zero',   label: 'OLED Zero',    theme: 'oled',       cardStyle: 'ghost',    backdrop: 'void',       fontPack: 'display',   clockStyle: 'flip',      analogSkin: 'nothing', borderW: 'hair', shadowD: 'none' }
     ];
 
     const FONT_PACKS = [
-        { id: 'editorial', label: 'Editorial',  display: "'Outfit', sans-serif",        body: "'Inter', sans-serif",        serif: "'Instrument Serif', Georgia, serif" },
-        { id: 'modern',    label: 'Modern',     display: "'Inter', sans-serif",         body: "'Inter', sans-serif",        serif: "'Inter', sans-serif" },
-        { id: 'mono',      label: 'Mono Tech',  display: "'JetBrains Mono', monospace", body: "'JetBrains Mono', monospace",serif: "'JetBrains Mono', monospace" },
-        { id: 'classic',   label: 'Classic',    display: "Georgia, serif",              body: "system-ui, sans-serif",      serif: "Georgia, serif" },
-        { id: 'rounded',   label: 'Soft Round', display: "'Outfit', system-ui, sans-serif", body: "'Outfit', sans-serif",   serif: "'Instrument Serif', Georgia, serif" }
+        { id: 'editorial', label: 'Editorial',   display: "'Outfit', sans-serif",              body: "'Inter', sans-serif",              serif: "'Instrument Serif', Georgia, serif" },
+        { id: 'modern',    label: 'Modern',      display: "'Inter', sans-serif",               body: "'Inter', sans-serif",              serif: "'Inter', sans-serif" },
+        { id: 'mono',      label: 'Mono Tech',   display: "'JetBrains Mono', monospace",       body: "'JetBrains Mono', monospace",      serif: "'JetBrains Mono', monospace" },
+        { id: 'classic',   label: 'Classic',     display: "Georgia, serif",                    body: "system-ui, sans-serif",            serif: "Georgia, serif" },
+        { id: 'rounded',   label: 'Soft Round',  display: "'Outfit', system-ui, sans-serif",   body: "'Outfit', sans-serif",             serif: "'Instrument Serif', Georgia, serif" },
+        { id: 'display',   label: 'Bold Display',display: "'Outfit', sans-serif",              body: "'Inter', sans-serif",              serif: "'Outfit', sans-serif" },
+        { id: 'serifcalm', label: 'Serif Calm',  display: "'Instrument Serif', Georgia, serif",body: "'Inter', sans-serif",              serif: "'Instrument Serif', Georgia, serif" }
     ];
 
     const ANALOG_SKINS = [
@@ -48,7 +65,148 @@ const TabletAddons = (() => {
         { id: 'braun',   label: 'Braun' },
         { id: 'roman',   label: 'Roman' },
         { id: 'chrono',  label: 'Chrono' },
-        { id: 'nothing', label: 'Dot' }
+        { id: 'nothing', label: 'Dot' },
+        { id: 'diver',   label: 'Diver' },
+        { id: 'bauhaus', label: 'Bauhaus' }
+    ];
+
+    /* ===== 120 CURATED QUOTES (combined with base 30 = 150 total!) ===== */
+    const EXTRA_QUOTES = [
+        // Focus (15)
+        { text: 'Where attention goes, energy flows and results follow.', author: 'Tony Robbins', cat: 'Focus' },
+        { text: 'The successful warrior is the average person, with laser-like focus.', author: 'Bruce Lee', cat: 'Focus' },
+        { text: 'Concentration is the secret of strength in every craft.', author: 'Ralph Waldo Emerson', cat: 'Focus' },
+        { text: 'Multitasking is merely the opportunity to screw up more than one thing at a time.', author: 'Steve Uzzell', cat: 'Focus' },
+        { text: 'What you choose to ignore defines what you are able to build.', author: 'Naval Ravikant', cat: 'Focus' },
+        { text: 'Protect your first two hours of the day like they are solid gold.', author: 'Unknown', cat: 'Focus' },
+        { text: 'Lack of direction, not lack of time, is the problem. We all have twenty-four hour days.', author: 'Zig Ziglar', cat: 'Focus' },
+        { text: 'Energy flows where the quiet mind commits.', author: 'Unknown', cat: 'Focus' },
+        { text: 'To do two things at once is to do neither.', author: 'Publilius Syrus', cat: 'Focus' },
+        { text: 'Beware the barrenness of a busy life.', author: 'Socrates', cat: 'Focus' },
+        { text: 'Saying no to the trivial gives your best work room to breathe.', author: 'Greg McKeown', cat: 'Focus' },
+        { text: 'Turn off notifications; turn on your mind.', author: 'Unknown', cat: 'Focus' },
+        { text: 'The art of being wise is the art of knowing what to overlook.', author: 'William James', cat: 'Focus' },
+        { text: 'One single-minded morning can erase a whole week of hesitation.', author: 'Unknown', cat: 'Focus' },
+        { text: 'Your attention is the rarest currency you will ever spend.', author: 'Unknown', cat: 'Focus' },
+
+        // Deep Work (15)
+        { text: 'Clarity about what matters provides clarity about what does not.', author: 'Cal Newport', cat: 'Deep Work' },
+        { text: 'Three hours of deep work outproduces a full day of shallow busywork.', author: 'Cal Newport', cat: 'Deep Work' },
+        { text: 'Boredom is the doorway to concentration; stop reaching for the screen.', author: 'Unknown', cat: 'Deep Work' },
+        { text: 'To produce at your peak level you need to work for extended periods with full concentration.', author: 'Cal Newport', cat: 'Deep Work' },
+        { text: 'Solitude is the school of genius.', author: 'Edward Gibbon', cat: 'Deep Work' },
+        { text: 'Shut the door, silence the phone, solve the hard problem first.', author: 'Unknown', cat: 'Deep Work' },
+        { text: 'Great work grows quietly inside uninterrupted blocks of time.', author: 'Paul Graham', cat: 'Deep Work' },
+        { text: 'Schedule your focus block before the world schedules your distractions.', author: 'Unknown', cat: 'Deep Work' },
+        { text: 'Mastery demands depth, not speed through a hundred open tabs.', author: 'Unknown', cat: 'Deep Work' },
+        { text: 'Leave a session slightly energized, eager to pick up the exact next line tomorrow.', author: 'Ernest Hemingway', cat: 'Deep Work' },
+        { text: 'The hardest part of deep work is always the first seven minutes.', author: 'Unknown', cat: 'Deep Work' },
+        { text: 'When you sit down to think, actually think — do not merely react.', author: 'Naval Ravikant', cat: 'Deep Work' },
+        { text: 'Uninterrupted attention compounds faster than almost any skill.', author: 'Unknown', cat: 'Deep Work' },
+        { text: 'Write down the distraction on paper and stay inside the flow.', author: 'Unknown', cat: 'Deep Work' },
+        { text: 'A single quiet desk can change the entire trajectory of a year.', author: 'Unknown', cat: 'Deep Work' },
+
+        // Stoic (15)
+        { text: 'We suffer more often in imagination than in reality.', author: 'Seneca', cat: 'Stoic' },
+        { text: 'Waste no more time arguing about what a good person should be. Be one.', author: 'Marcus Aurelius', cat: 'Stoic' },
+        { text: 'First say to yourself what you would be; and then do what you have to do.', author: 'Epictetus', cat: 'Stoic' },
+        { text: 'If it is not right, do not do it; if it is not true, do not say it.', author: 'Marcus Aurelius', cat: 'Stoic' },
+        { text: 'Begin at once to live, and count each separate day as a separate life.', author: 'Seneca', cat: 'Stoic' },
+        { text: 'Wealth consists not in having great possessions, but in having few wants.', author: 'Epictetus', cat: 'Stoic' },
+        { text: 'The soul becomes dyed with the color of its thoughts.', author: 'Marcus Aurelius', cat: 'Stoic' },
+        { text: 'Difficulties strengthen the mind, as labor does the body.', author: 'Seneca', cat: 'Stoic' },
+        { text: 'Control your perceptions, direct your actions, accept what lies beyond you.', author: 'Marcus Aurelius', cat: 'Stoic' },
+        { text: 'No great thing is created suddenly.', author: 'Epictetus', cat: 'Stoic' },
+        { text: 'How much more grievous are the consequences of anger than the causes of it.', author: 'Marcus Aurelius', cat: 'Stoic' },
+        { text: 'He who fears death will never do anything worth of a living person.', author: 'Seneca', cat: 'Stoic' },
+        { text: 'It is not events that disturb us, but our judgments about them.', author: 'Epictetus', cat: 'Stoic' },
+        { text: 'Make the best use of what is in your power, and take the rest as it happens.', author: 'Epictetus', cat: 'Stoic' },
+        { text: 'Quiet steadiness outlasts loud panic every single time.', author: 'Unknown', cat: 'Stoic' },
+
+        // Discipline (15)
+        { text: 'Motivation gets you started; discipline keeps you building when it rains.', author: 'Unknown', cat: 'Discipline' },
+        { text: 'You do not rise to the level of your goals. You fall to the level of your systems.', author: 'James Clear', cat: 'Discipline' },
+        { text: 'Every action you take is a vote for the type of person you wish to become.', author: 'James Clear', cat: 'Discipline' },
+        { text: 'Amateurs sit and wait for inspiration; the rest of us just get up and go to work.', author: 'Stephen King', cat: 'Discipline' },
+        { text: 'Hard choices, easy life. Easy choices, hard life.', author: 'Jerzy Gregorek', cat: 'Discipline' },
+        { text: 'Win the morning, win the day.', author: 'Tim Ferriss', cat: 'Discipline' },
+        { text: 'Show up on the days you least feel like showing up — those are the compound days.', author: 'Unknown', cat: 'Discipline' },
+        { text: 'Suffer the pain of discipline or suffer the pain of regret.', author: 'Jim Rohn', cat: 'Discipline' },
+        { text: 'Consistency beats intensity when measured in years.', author: 'Naval Ravikant', cat: 'Discipline' },
+        { text: 'Never miss twice.', author: 'James Clear', cat: 'Discipline' },
+        { text: 'Order in your desk creates order in your decisions.', author: 'Unknown', cat: 'Discipline' },
+        { text: 'A year from now you may wish you had started today.', author: 'Karen Lamb', cat: 'Discipline' },
+        { text: 'Small promises kept to yourself build unshakeable self-respect.', author: 'Unknown', cat: 'Discipline' },
+        { text: 'The standard you walk past is the standard you accept.', author: 'David Morrison', cat: 'Discipline' },
+        { text: 'Respect your calendar as deeply as you respect your ambitions.', author: 'Unknown', cat: 'Discipline' },
+
+        // Engineering & Craft (15)
+        { text: 'Simplicity is prerequisite for reliability.', author: 'Edsger W. Dijkstra', cat: 'Engineering' },
+        { text: 'Make it work, make it right, make it fast.', author: 'Kent Beck', cat: 'Engineering' },
+        { text: 'First, solve the problem. Then, write the code.', author: 'John Johnson', cat: 'Engineering' },
+        { text: 'Premature optimization is the root of all evil.', author: 'Donald Knuth', cat: 'Engineering' },
+        { text: 'Any fool can write code that a computer can understand. Good programmers write code humans understand.', author: 'Martin Fowler', cat: 'Engineering' },
+        { text: 'Science is about knowing; engineering is about doing.', author: 'Henry Petroski', cat: 'Engineering' },
+        { text: 'Details are not the details. They make the design.', author: 'Charles Eames', cat: 'Engineering' },
+        { text: 'Good design is as little design as possible.', author: 'Dieter Rams', cat: 'Engineering' },
+        { text: 'Measure twice, cut once; verify in reality, never assume.', author: 'Unknown', cat: 'Engineering' },
+        { text: 'Perfection is achieved not when there is nothing more to add, but nothing left to take away.', author: 'Antoine de Saint-Exupéry', cat: 'Engineering' },
+        { text: 'Understand the fundamentals first; tools change, physics does not.', author: 'Unknown', cat: 'Engineering' },
+        { text: 'A complex system that works is invariably found to have evolved from a simple system that worked.', author: 'John Gall', cat: 'Engineering' },
+        { text: 'Debug with patience: the machine is only obeying the exact instructions it received.', author: 'Unknown', cat: 'Engineering' },
+        { text: 'Ship small, learn fast, tighten the craft every week.', author: 'Unknown', cat: 'Engineering' },
+        { text: 'Build things so clean you would be proud to open the hood for anyone.', author: 'Unknown', cat: 'Engineering' },
+
+        // Study & Mastery (15)
+        { text: 'If you cannot explain it simply, you do not understand it well enough.', author: 'Richard Feynman', cat: 'Study' },
+        { text: 'The first principle is that you must not fool yourself — and you are the easiest person to fool.', author: 'Richard Feynman', cat: 'Study' },
+        { text: 'Live as if you were to die tomorrow. Learn as if you were to live forever.', author: 'Mahatma Gandhi', cat: 'Study' },
+        { text: 'Practice does not make perfect. Only deliberate practice makes permanent.', author: 'Vince Lombardi', cat: 'Study' },
+        { text: 'Test yourself early; struggling to recall teaches ten times more than rereading.', author: 'Unknown', cat: 'Study' },
+        { text: 'An investment in knowledge pays the best interest.', author: 'Benjamin Franklin', cat: 'Study' },
+        { text: 'Study to understand the derivation, not just to memorize the box.', author: 'Unknown', cat: 'Study' },
+        { text: 'Mistakes during practice are free lessons paid for before the exam.', author: 'Unknown', cat: 'Study' },
+        { text: 'Master the basics with obsessive patience — every tough problem hides simple parts.', author: 'Unknown', cat: 'Study' },
+        { text: 'Read a hundred pages slowly rather than a thousand pages blindly.', author: 'Unknown', cat: 'Study' },
+        { text: 'Sleep is the save button for everything you studied today.', author: 'Unknown', cat: 'Study' },
+        { text: 'Questions open doors that passive highlighting keeps locked.', author: 'Unknown', cat: 'Study' },
+        { text: 'Confusion is the honest beginning of real comprehension.', author: 'Unknown', cat: 'Study' },
+        { text: 'Genius is one percent inspiration and ninety-nine percent perspiration.', author: 'Thomas Edison', cat: 'Study' },
+        { text: 'Repetition spaced over days turns fragile notes into rock-solid intuition.', author: 'Unknown', cat: 'Study' },
+
+        // Resilience (15)
+        { text: 'Out of difficulties grow miracles.', author: 'Jean de La Bruyère', cat: 'Resilience' },
+        { text: 'He who conquers himself is the mightiest warrior.', author: 'Confucius', cat: 'Resilience' },
+        { text: 'It does not matter how slowly you go as long as you do not stop.', author: 'Confucius', cat: 'Resilience' },
+        { text: 'Smooth seas do not make skillful sailors.', author: 'African Proverb', cat: 'Resilience' },
+        { text: 'Energy and persistence conquer all things.', author: 'Benjamin Franklin', cat: 'Resilience' },
+        { text: 'Rock bottom became the solid foundation on which I rebuilt my life.', author: 'J.K. Rowling', cat: 'Resilience' },
+        { text: 'When you feel like quitting, rest — then remember why you began.', author: 'Unknown', cat: 'Resilience' },
+        { text: 'Courage does not always roar; sometimes it is the quiet voice saying I will try again tomorrow.', author: 'Mary Anne Radmacher', cat: 'Resilience' },
+        { text: 'Tough chapters forge the calmest minds.', author: 'Unknown', cat: 'Resilience' },
+        { text: 'Bad days still count when you keep the streak alive with ten honest minutes.', author: 'Unknown', cat: 'Resilience' },
+        { text: 'Stand firm through uncertainty; clarity arrives while moving forward.', author: 'Unknown', cat: 'Resilience' },
+        { text: 'Do not judge the harvest by the seed you buried today.', author: 'Robert Louis Stevenson', cat: 'Resilience' },
+        { text: 'Strength grows in the moments you think you cannot go on, yet keep going.', author: 'Unknown', cat: 'Resilience' },
+        { text: 'Every setback carries exact data for a smarter second attempt.', author: 'Unknown', cat: 'Resilience' },
+        { text: 'Endurance turns impossible distances into ordinary milestones.', author: 'Unknown', cat: 'Resilience' },
+
+        // Wisdom & Creativity (15)
+        { text: 'Knowing others is intelligence; knowing yourself is true wisdom.', author: 'Lao Tzu', cat: 'Wisdom' },
+        { text: 'Be present above all else.', author: 'Naval Ravikant', cat: 'Wisdom' },
+        { text: 'Plans are nothing; planning is everything.', author: 'Dwight D. Eisenhower', cat: 'Wisdom' },
+        { text: 'A day well spent brings happy sleep.', author: 'Leonardo da Vinci', cat: 'Wisdom' },
+        { text: 'Take care of the minutes and the hours will take care of themselves.', author: 'Lord Chesterfield', cat: 'Wisdom' },
+        { text: 'The way to get started is to quit talking and begin doing.', author: 'Walt Disney', cat: 'Wisdom' },
+        { text: 'Creativity is just connecting things.', author: 'Steve Jobs', cat: 'Creativity' },
+        { text: 'Constraints are not limits; they are the architecture of originality.', author: 'Unknown', cat: 'Creativity' },
+        { text: 'Have no fear of perfection — you will never reach it.', author: 'Salvador Dalí', cat: 'Creativity' },
+        { text: 'Stay hungry, stay foolish.', author: 'Steve Jobs', cat: 'Creativity' },
+        { text: 'Write drunk on curiosity; edit sober with discipline.', author: 'Unknown', cat: 'Creativity' },
+        { text: 'Done is better than perfect sitting in a drafts folder.', author: 'Sheryl Sandberg', cat: 'Creativity' },
+        { text: 'Make something people genuinely love to use every single morning.', author: 'Unknown', cat: 'Creativity' },
+        { text: 'Curiosity turns ordinary rooms into laboratories.', author: 'Unknown', cat: 'Creativity' },
+        { text: 'Imagination is more important than knowledge.', author: 'Albert Einstein', cat: 'Creativity' }
     ];
 
     /* ===== REAL ANALOG CLOCK SVG RENDERER (5 Dial Skins!) ===== */
@@ -73,6 +231,13 @@ const TabletAddons = (() => {
                 if (skin === 'nothing' && !isHr) continue;
                 if (skin === 'nothing' && isHr) {
                     ticks += `<circle cx="100" cy="14" r="${i % 15 === 0 ? 3.4 : 2}" fill="${i === 0 ? 'var(--accent)' : 'var(--text)'}" transform="rotate(${i * 6} 100 100)"/>`;
+                } else if (skin === 'diver' && isHr) {
+                    ticks += i === 0
+                        ? `<polygon points="100,10 92,26 108,26" fill="var(--accent)"/>`
+                        : `<rect x="96.5" y="12" width="7" height="${i % 15 === 0 ? 15 : 10}" rx="2" fill="var(--text)" transform="rotate(${i * 6} 100 100)"/>`;
+                } else if (skin === 'bauhaus' && isHr) {
+                    const bCol = i === 0 ? '#E11D48' : i === 15 ? '#F59E0B' : i === 30 ? '#3B82F6' : i === 45 ? '#10B981' : 'var(--text-2)';
+                    ticks += `<circle cx="100" cy="16" r="${i % 15 === 0 ? 4.5 : 2.2}" fill="${bCol}" transform="rotate(${i * 6} 100 100)"/>`;
                 } else {
                     ticks += `<line x1="100" y1="${y1}" x2="100" y2="${y2}" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" transform="rotate(${i * 6} 100 100)"/>`;
                 }
@@ -80,8 +245,8 @@ const TabletAddons = (() => {
         }
 
         let numerals = '';
-        if (showNums && skin !== 'nothing') {
-            const set = skin === 'roman' ? [12, 3, 6, 9] : skin === 'swiss' ? [12, 3, 6, 9] : [12,1,2,3,4,5,6,7,8,9,10,11];
+        if (showNums && skin !== 'nothing' && skin !== 'diver') {
+            const set = skin === 'roman' || skin === 'bauhaus' ? [12, 3, 6, 9] : skin === 'swiss' ? [12, 3, 6, 9] : [12,1,2,3,4,5,6,7,8,9,10,11];
             const rad = skin === 'braun' ? 68 : 66;
             set.forEach(n => {
                 const ang = ((n % 12) * 30 - 90) * Math.PI / 180;
@@ -627,13 +792,168 @@ const TabletAddons = (() => {
             </div>`;
     }
 
+    // 14. Quick Capture / Parking Lot Inbox (park distractions during deep work!)
+    const CAPTURE_KEY = 'thrive_desk_capture_v1';
+    function renderCaptureWidget(body, acts, promoteTodo, toast) {
+        const items = loadJSON(CAPTURE_KEY, []);
+        acts.innerHTML = `<span class="badge">${items.length}</span>`;
+        body.innerHTML = `
+            <form class="inline-form compact-form" id="cap-form" autocomplete="off">
+                <input type="text" id="cap-inp" placeholder="Park a thought…" maxlength="90">
+                <button type="submit" class="btn-solid btn-xs">＋</button>
+            </form>
+            <div class="list-scroll cap-list">
+                ${items.length ? items.map((x, i) => `
+                    <div class="cap-row">
+                        <span class="cap-txt">${esc(x)}</span>
+                        <button class="cap-act" data-prom="${i}" title="Move to Today's Tasks">→</button>
+                        <button class="row-del" data-del="${i}" title="Dismiss">×</button>
+                    </div>`).join('') : '<div class="flog-empty">Park ideas here so your focus stays unbroken.</div>'}
+            </div>`;
+        body.querySelector('#cap-form').onsubmit = e => {
+            e.preventDefault();
+            const val = body.querySelector('#cap-inp').value.trim();
+            if (!val) return;
+            items.unshift(val);
+            saveJSON(CAPTURE_KEY, items.slice(0, 30));
+            renderCaptureWidget(body, acts, promoteTodo, toast);
+            if (toast) toast('Parked in inbox');
+        };
+        body.querySelectorAll('[data-prom]').forEach(b => b.onclick = async () => {
+            const i = parseInt(b.dataset.prom, 10);
+            const txt = items[i];
+            items.splice(i, 1); saveJSON(CAPTURE_KEY, items);
+            if (promoteTodo && txt) await promoteTodo(txt);
+            renderCaptureWidget(body, acts, promoteTodo, toast);
+        });
+        body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+            items.splice(parseInt(b.dataset.del, 10), 1); saveJSON(CAPTURE_KEY, items);
+            renderCaptureWidget(body, acts, promoteTodo, toast);
+        });
+    }
+
+    // 15. Exam / Sprint Daily Pacer
+    const PACER_KEY = 'thrive_desk_pacer_v1';
+    function renderPacingWidget(body, acts, openModal, closeModal) {
+        const def = { title: 'Syllabus Sprint', total: 40, done: 12, unit: 'hrs', deadline: (() => { const d = new Date(Date.now() + 14 * 86400000); return d.toISOString().slice(0, 10); })() };
+        const st = { ...def, ...loadJSON(PACER_KEY, {}) };
+        const now = new Date(); now.setHours(0,0,0,0);
+        const end = new Date(st.deadline + 'T00:00:00');
+        const daysLeft = Math.max(1, Math.ceil((end - now) / 86400000));
+        const rem = Math.max(0, st.total - st.done);
+        const pace = (rem / daysLeft).toFixed(1);
+        const pct = Math.min(100, Math.round((st.done / Math.max(1, st.total)) * 100));
+        acts.innerHTML = `<button class="link-btn" id="pc-edit">Edit</button>`;
+        acts.querySelector('#pc-edit').onclick = () => openModal('Configure Sprint Pacer', `
+            <form class="stack-form" id="pc-form">
+                <input type="text" id="pc-title" value="${esc(st.title)}" placeholder="Goal name" required maxlength="30">
+                <div class="form-row">
+                    <label style="font-size:0.72rem">Done<input type="number" id="pc-done" value="${st.done}" min="0" step="0.5"></label>
+                    <label style="font-size:0.72rem">Total<input type="number" id="pc-tot" value="${st.total}" min="1" step="0.5"></label>
+                    <label style="font-size:0.72rem">Unit<input type="text" id="pc-unit" value="${esc(st.unit)}" maxlength="6"></label>
+                </div>
+                <label style="font-size:0.72rem">Deadline<input type="date" id="pc-date" value="${esc(st.deadline)}"></label>
+                <button type="submit" class="btn-solid">Save Pacer</button>
+            </form>`, b => {
+            b.querySelector('#pc-form').onsubmit = e => {
+                e.preventDefault();
+                saveJSON(PACER_KEY, {
+                    title: b.querySelector('#pc-title').value.trim() || 'Sprint',
+                    done: parseFloat(b.querySelector('#pc-done').value) || 0,
+                    total: Math.max(1, parseFloat(b.querySelector('#pc-tot').value) || 1),
+                    unit: b.querySelector('#pc-unit').value.trim() || 'u',
+                    deadline: b.querySelector('#pc-date').value || def.deadline
+                });
+                closeModal(); renderPacingWidget(body, acts, openModal, closeModal);
+            };
+        });
+        body.innerHTML = `
+            <div class="pacer-wrap">
+                <div class="pacer-head"><strong>${esc(st.title)}</strong><span class="mono">${pct}%</span></div>
+                <div class="prog-track"><i style="width:${pct}%"></i></div>
+                <div class="pacer-stats">
+                    <div><strong class="mono">${pace} ${esc(st.unit)}</strong><small>Needed / day</small></div>
+                    <div><strong class="mono">${daysLeft}d</strong><small>Remaining</small></div>
+                </div>
+                <div class="pacer-btns">
+                    <button class="chip-btn" id="pc-minus">-1</button>
+                    <span class="mono" style="font-size:0.74rem;color:var(--text-2)">${st.done} / ${st.total} ${esc(st.unit)}</span>
+                    <button class="chip-btn primary-chip" id="pc-plus">+1</button>
+                </div>
+            </div>`;
+        body.querySelector('#pc-plus').onclick = () => { st.done = Math.min(st.total, +(st.done + 1).toFixed(1)); saveJSON(PACER_KEY, st); renderPacingWidget(body, acts, openModal, closeModal); };
+        body.querySelector('#pc-minus').onclick = () => { st.done = Math.max(0, +(st.done - 1).toFixed(1)); saveJSON(PACER_KEY, st); renderPacingWidget(body, acts, openModal, closeModal); };
+    }
+
+    // 16. Smart Time-of-Day Rituals (Morning / Afternoon / Evening auto-switch!)
+    const ROUTINE_KEY = 'thrive_desk_routines_v1';
+    function renderRoutinesWidget(body, acts) {
+        const today = todayKey();
+        const hr = new Date().getHours();
+        const autoPhase = hr < 12 ? 'morning' : hr < 18 ? 'afternoon' : 'evening';
+        const saved = loadJSON(ROUTINE_KEY, null);
+        const data = saved && saved.date === today ? saved : {
+            date: today,
+            morning: [{ t: 'Hydrate & sunlight', d: false }, { t: 'Review #1 MIT', d: false }, { t: 'Zero-tab first block', d: false }],
+            afternoon: [{ t: 'Deep work sprint', d: false }, { t: 'Walk / eye break', d: false }, { t: 'Inbox zero sweep', d: false }],
+            evening: [{ t: 'Log 3 daily wins', d: false }, { t: 'Plan tomorrow MIT', d: false }, { t: 'Screen-dim wind down', d: false }]
+        };
+        let active = body.dataset.phase || autoPhase;
+        const list = data[active] || data.morning;
+        const doneCnt = list.filter(x => x.d).length;
+        acts.innerHTML = `<div class="rt-tabs">${[['morning','AM'],['afternoon','PM'],['evening','Eve']].map(([k,lbl]) => `<button class="rt-tab ${active===k?'active':''}" data-p="${k}">${lbl}</button>`).join('')}</div>`;
+        acts.querySelectorAll('.rt-tab').forEach(b => b.onclick = () => { body.dataset.phase = b.dataset.p; renderRoutinesWidget(body, acts); });
+        body.innerHTML = `<div class="rt-list">${list.map((it, i) => `
+            <button type="button" class="rt-item ${it.d?'done':''}" data-i="${i}">
+                <span class="rt-chk">${it.d ? '✓' : ''}</span>
+                <span>${esc(it.t)}</span>
+            </button>`).join('')}</div>
+            <div class="rt-foot mono">${active.toUpperCase()} • ${doneCnt}/${list.length}</div>`;
+        body.querySelectorAll('.rt-item').forEach(b => b.onclick = () => {
+            const i = parseInt(b.dataset.i, 10);
+            list[i].d = !list[i].d;
+            saveJSON(ROUTINE_KEY, data);
+            renderRoutinesWidget(body, acts);
+        });
+    }
+
+    // 17. Unified Daily Scorecard (0–100 executive ring!)
+    function renderMetricsWidget(body, acts, getScoreData) {
+        const d = getScoreData ? getScoreData() : { focusPct: 0, taskPct: 0, waterPct: 0, gamesDone: 0 };
+        const gPts = Math.min(100, (d.gamesDone || 0) * 34);
+        const score = Math.round(d.focusPct * 0.45 + d.taskPct * 0.25 + d.waterPct * 0.20 + gPts * 0.10);
+        const circ = 201.06;
+        const offset = (circ * (1 - Math.min(100, score) / 100)).toFixed(2);
+        const tier = score >= 85 ? 'Peak' : score >= 60 ? 'Strong' : score >= 35 ? 'Building' : 'Warmup';
+        acts.innerHTML = `<span class="badge">${tier}</span>`;
+        body.innerHTML = `
+            <div class="metrics-wrap">
+                <div class="metrics-ring">
+                    <svg viewBox="0 0 80 80" width="76" height="76">
+                        <g transform="rotate(-90 40 40)">
+                            <circle cx="40" cy="40" r="32" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="7"/>
+                            <circle cx="40" cy="40" r="32" fill="none" stroke="${score >= 70 ? '#10B981' : '#8B7CFF'}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/>
+                        </g>
+                    </svg>
+                    <span class="mono">${score}</span>
+                </div>
+                <div class="metrics-bars">
+                    <div><span>Focus</span><b>${d.focusPct}%</b></div>
+                    <div><span>Tasks</span><b>${d.taskPct}%</b></div>
+                    <div><span>Water</span><b>${d.waterPct}%</b></div>
+                    <div><span>Games</span><b>${d.gamesDone}</b></div>
+                </div>
+            </div>`;
+    }
+
     return {
-        EXTRA_THEMES, FONT_PACKS, ANALOG_SKINS,
+        EXTRA_THEMES, LOOK_COMBOS, FONT_PACKS, ANALOG_SKINS, EXTRA_QUOTES,
         buildAnalogSVG, updateAnalogHands, formatWordClock, getWeekNumber,
         burstConfetti, playClickSound, startAddonLoop,
         renderTimeblockWidget, renderEisenhowerWidget, renderFlashcardsWidget,
         renderCalcWidget, renderEnergyWidget,
         renderHabitGridWidget, renderScratchpadWidget, renderConverterWidget, renderDailyWinsWidget,
-        renderTypingPacerWidget, renderWeekPlanWidget, renderCheatSheetWidget, renderRhythmGaugeWidget
+        renderTypingPacerWidget, renderWeekPlanWidget, renderCheatSheetWidget, renderRhythmGaugeWidget,
+        renderCaptureWidget, renderPacingWidget, renderRoutinesWidget, renderMetricsWidget
     };
 })();

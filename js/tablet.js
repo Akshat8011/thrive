@@ -41,7 +41,11 @@ const ThriveDesk = (() => {
         { c: '#F97316', c2: '#EAB308' },
         { c: '#38BDF8', c2: '#818CF8' },
         { c: '#FB7185', c2: '#F43F5E' },
-        { c: '#94A3B8', c2: '#F8FAFC' }
+        { c: '#94A3B8', c2: '#F8FAFC' },
+        { c: '#EBBCBA', c2: '#C4A7E7' },
+        { c: '#7AA2F7', c2: '#34D399' },
+        { c: '#D98A4E', c2: '#F2C18D' },
+        { c: '#6D4AFF', c2: '#EC4899' }
     ];
 
     const STANDBY_STYLES = [
@@ -49,7 +53,8 @@ const ThriveDesk = (() => {
         { id: 'analog',    label: 'Analog' },
         { id: 'rednight',  label: 'Red Night' },
         { id: 'minimal',   label: 'Minimal' },
-        { id: 'editorial', label: 'Editorial' }
+        { id: 'editorial', label: 'Editorial' },
+        { id: 'flip',      label: 'Flip' }
     ];
 
     const WIDGET_DEFS = [
@@ -83,7 +88,11 @@ const ThriveDesk = (() => {
         { id: 'pacer',      title: 'Typing Sprint',  emoji: '⌨️', desc: '30-second WPM focus warmup with personal best',             defaultSize: 'w' },
         { id: 'weekplan',   title: 'Week Board',     emoji: '🗓️', desc: '7-day mini focus board highlighting today',                 defaultSize: 's' },
         { id: 'cheatsheet', title: 'Cheat Sheets',   emoji: '📌', desc: 'Quick reference cards (Shortcuts, EE Formulas, Rules)',     defaultSize: 's' },
-        { id: 'rhythmgauge',title: 'Day Rhythm',     emoji: '🌅', desc: 'Wake-to-sleep timeline gauge with hours left today',        defaultSize: 's' }
+        { id: 'rhythmgauge',title: 'Day Rhythm',     emoji: '🌅', desc: 'Wake-to-sleep timeline gauge with hours left today',        defaultSize: 's' },
+        { id: 'capture',    title: 'Quick Inbox',    emoji: '📥', desc: 'Park distracting thoughts mid-focus & promote to tasks',    defaultSize: 's' },
+        { id: 'pacing',     title: 'Sprint Pacer',   emoji: '📈', desc: 'Deadline pace calculator (units/day left)',                 defaultSize: 's' },
+        { id: 'routines',   title: 'Rituals',        emoji: '🌓', desc: 'Smart AM / PM / Evening checklist synced to clock hour',    defaultSize: 's' },
+        { id: 'metrics',    title: 'Daily Score',    emoji: '🏅', desc: 'Unified 0–100 productivity gauge across focus, tasks & water', defaultSize: 's' }
     ];
 
     const SIZE_CYCLE = ['s', 'w', 'l', 't', 'f'];
@@ -184,6 +193,26 @@ const ThriveDesk = (() => {
                 { id: 'clock', size: 'w', tint: 'clear' }, { id: 'rhythmgauge', size: 's' }, { id: 'weather', size: 's' },
                 { id: 'habits', size: 's' }, { id: 'breath', size: 's' }, { id: 'energy', size: 's' }, { id: 'dailywin', size: 's' },
                 { id: 'pacer', size: 'w' }, { id: 'quote', size: 'w' }
+            ]
+        },
+        {
+            id: 'executive', name: 'Executive Flow', desc: 'Scorecard, inbox capture, daily rituals & deep focus',
+            clockStyle: 'editorial',
+            theme: 'cobaltlab',
+            widgets: [
+                { id: 'clock', size: 'w', tint: 'clear' }, { id: 'metrics', size: 's', tint: 'accent' }, { id: 'pomodoro', size: 's' },
+                { id: 'capture', size: 's' }, { id: 'routines', size: 's' }, { id: 'todos', size: 's' }, { id: 'pacing', size: 's' },
+                { id: 'quote', size: 'w' }, { id: 'soundboard', size: 's' }, { id: 'calendar', size: 's' }
+            ]
+        },
+        {
+            id: 'scholar', name: 'Night Scholar', desc: 'Rosé Pine analog calm with pacer, inbox & study stack',
+            clockStyle: 'analog',
+            theme: 'rosepine',
+            widgets: [
+                { id: 'clock', size: 'l', tint: 'clear' }, { id: 'pomodoro', size: 's', tint: 'accent' }, { id: 'pacing', size: 's' },
+                { id: 'capture', size: 's' }, { id: 'flashcards', size: 's' },
+                { id: 'quote', size: 'w' }, { id: 'soundboard', size: 's' }, { id: 'rhythmgauge', size: 's' }
             ]
         }
     ];
@@ -290,6 +319,9 @@ const ThriveDesk = (() => {
     let _qCat = 'All';
     let _qIndex = 0;
     let _qAutoTimer = null;
+    let _qSearch = '';
+    let _themeFilter = 'all';
+    let _scoreCache = { focusPct: 0, taskPct: 0, waterPct: 0, gamesDone: 0 };
 
     let _pomo = {
         mode: 'focus', focusMin: 25, totalSec: 25 * 60, remaining: 25 * 60,
@@ -343,8 +375,10 @@ const ThriveDesk = (() => {
             topProgressBar: true, hourlyChime: false, eyeCare: false, waterNudge: false,
             eyeInt: 20, waterInt: 60, nightHour: 21, nightTheme: 'espresso',
             autoNight: false, uiSound: false, confetti: true,
-            autoBreak: false, muteBreak: false, dynamicIsland: true,
+            autoBreak: false, autoFocus: false, muteBreak: false, dynamicIsland: true,
             tabTitleTimer: true, customMantra: '',
+            gridGap: 15, borderW: 'norm', shadowD: 'soft', whead: 'full', motion: 'snappy', haptics: true,
+            dateFmt: 'full', clockAlign: 'left', lockedQuoteCat: '',
             showMit: false, mitText: '', mitDone: false, strictFocus: false,
             dailyQuotaMin: 240, shortBreakMin: 5, longBreakMin: 15, longEvery: 4,
             wakeHr: 6, sleepHr: 23, focusSound: 'off', chimeTone: 'chime',
@@ -426,6 +460,12 @@ const ThriveDesk = (() => {
         root.style.setProperty('--card-alpha', ((_prefs.cardAlpha ?? 72) / 100).toFixed(2));
         root.style.setProperty('--blur-px', `${_prefs.blurPx ?? 16}px`);
         root.style.setProperty('--card-radius', `${_prefs.radius ?? 22}px`);
+        root.style.setProperty('--grid-gap', `${_prefs.gridGap ?? 15}px`);
+        root.setAttribute('data-border-w', _prefs.borderW || 'norm');
+        root.setAttribute('data-shadow-d', _prefs.shadowD || 'soft');
+        root.setAttribute('data-whead', _prefs.whead || 'full');
+        root.setAttribute('data-motion', _prefs.motion || 'snappy');
+        root.setAttribute('data-clock-align', _prefs.clockAlign || 'left');
         root.style.setProperty('--clock-scale', ((_prefs.clockScale ?? 100) / 100).toFixed(2));
         root.style.setProperty('--wall-dim', ((_prefs.wallDim ?? 48) / 100).toFixed(2));
         // Apply full-screen shell filter ONLY when a user changes a grading slider from neutral
@@ -783,29 +823,48 @@ const ThriveDesk = (() => {
         }).catch(() => {});
     }
 
-    /* ===== QUOTES ===== */
-    function allQuotes() { return [..._quoteState.custom, ...BASE_QUOTES]; }
+    /* ===== QUOTES (150+ Curated Library + Search, Shuffle & Category Lock) ===== */
+    function allQuotes() {
+        const extra = (typeof TabletAddons !== 'undefined' && Array.isArray(TabletAddons.EXTRA_QUOTES)) ? TabletAddons.EXTRA_QUOTES : [];
+        return [..._quoteState.custom, ...BASE_QUOTES, ...extra];
+    }
     function filteredQuotes() {
-        const list = allQuotes();
-        if (_qCat === 'All') return list;
-        if (_qCat === 'Favorites') return list.filter(q => _quoteState.favs.includes(q.text));
-        return list.filter(q => q.cat === _qCat);
+        let list = allQuotes();
+        if (_qCat === 'Favorites') list = list.filter(q => _quoteState.favs.includes(q.text));
+        else if (_qCat !== 'All') list = list.filter(q => q.cat === _qCat);
+        const term = (_qSearch || '').trim().toLowerCase();
+        if (term) list = list.filter(q => (q.text || '').toLowerCase().includes(term) || (q.author || '').toLowerCase().includes(term) || (q.cat || '').toLowerCase().includes(term));
+        return list;
     }
     function getCurrentDeskQuote() {
         if (_quoteState.pinned) return _quoteState.pinned;
-        const list = allQuotes(), doy = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
+        let list = allQuotes();
+        if (_prefs.lockedQuoteCat) {
+            const sub = list.filter(q => q.cat === _prefs.lockedQuoteCat);
+            if (sub.length) list = sub;
+        }
+        const doy = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
         return list[(doy + _qIndex) % list.length] || BASE_QUOTES[0];
     }
     function renderQuotesView() {
-        const cats = ['All', 'Favorites', 'Focus', 'Stoic', 'Discipline', 'Wisdom', 'Growth', 'Personal'];
+        const cats = ['All', 'Favorites', 'Focus', 'Deep Work', 'Stoic', 'Discipline', 'Engineering', 'Study', 'Resilience', 'Wisdom', 'Creativity', 'Personal'];
         const cw = document.getElementById('quote-cats');
         if (cw) { cw.innerHTML = ''; cats.forEach(c => { const b = document.createElement('button'); b.className = 'qcat-btn' + (_qCat === c ? ' active' : ''); b.textContent = c; b.onclick = () => { _qCat = c; _qIndex = 0; renderQuotesView(); }; cw.appendChild(b); }); }
-        const list = filteredQuotes(), q = list.length ? list[_qIndex % list.length] : BASE_QUOTES[0];
+        const badge = document.getElementById('q-total-badge');
+        const list = filteredQuotes();
+        if (badge) badge.textContent = `${list.length} / ${allQuotes().length}`;
+        const q = list.length ? list[_qIndex % list.length] : { text: 'No matching quotes found — clear your search or add your own.', author: 'Thrive Desk', cat: 'Search' };
         document.getElementById('qhero-text').textContent = q.text;
         document.getElementById('qhero-author').textContent = `— ${q.author || 'Unknown'}`;
         document.getElementById('qhero-cat').textContent = q.cat || 'Wisdom';
         const fav = document.getElementById('q-fav'), isFav = _quoteState.favs.includes(q.text);
         fav.textContent = isFav ? '♥ Saved' : '♡ Favorite'; fav.classList.toggle('active', isFav);
+        const lockBtn = document.getElementById('q-lock-cat');
+        if (lockBtn) {
+            const lockedHere = _prefs.lockedQuoteCat && _prefs.lockedQuoteCat === _qCat;
+            lockBtn.classList.toggle('active', Boolean(_prefs.lockedQuoteCat));
+            lockBtn.textContent = _prefs.lockedQuoteCat ? (lockedHere ? `🔓 Unlock (${_prefs.lockedQuoteCat})` : `🔒 ${_prefs.lockedQuoteCat}`) : '🔒 Lock Desk';
+        }
 
         const sw = document.getElementById('q-saved-list'), favItems = allQuotes().filter(x => _quoteState.favs.includes(x.text));
         document.getElementById('q-saved-count').textContent = favItems.length;
@@ -901,7 +960,11 @@ const ThriveDesk = (() => {
             if (_prefs.muteBreak) stopAllSounds();
             setPomoMode(isLong ? 'long' : 'short', isLong ? (_prefs.longBreakMin || 15) : (_prefs.shortBreakMin || 5));
             if (_prefs.autoBreak) startPomo();
-        } else { toast('☕ Break done — ready!'); setPomoMode('focus', _pomo.focusMin); }
+        } else {
+            toast('☕ Break done — ready!');
+            setPomoMode('focus', _pomo.focusMin);
+            if (_prefs.autoFocus) startPomo();
+        }
         renderGarden();
     }
     function buildFocusTicks() {
@@ -1118,7 +1181,12 @@ const ThriveDesk = (() => {
             const grEl = document.getElementById('w-clock-greeting');
             if (grEl) { const gt = getGreeting(); if (grEl.textContent !== gt) grEl.textContent = gt; grEl.classList.toggle('hidden', _prefs.showGreeting === false); }
             const wk = (_prefs.showWeekNum && typeof TabletAddons !== 'undefined') ? ` • W${TabletAddons.getWeekNumber(d)}` : '';
-            set('w-clock-date', d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' }) + wk);
+            const fmtD = _prefs.dateFmt === 'iso'
+                ? `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+                : _prefs.dateFmt === 'short'
+                ? d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+                : d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+            set('w-clock-date', fmtD + wk);
             const dp = dayProgressPct(d);
             const dpBar = document.getElementById('w-day-prog-fill'); if (dpBar) dpBar.style.width = `${dp}%`;
             set('w-day-prog-lbl', `${dp}% of day`);
@@ -1280,7 +1348,28 @@ const ThriveDesk = (() => {
             pacer: (b, a) => TabletAddons?.renderTypingPacerWidget(b, a),
             weekplan: (b, a) => TabletAddons?.renderWeekPlanWidget(b, a),
             cheatsheet: (b, a) => TabletAddons?.renderCheatSheetWidget(b, a),
-            rhythmgauge: (b, a) => TabletAddons?.renderRhythmGaugeWidget(b, a, () => _prefs)
+            rhythmgauge: (b, a) => TabletAddons?.renderRhythmGaugeWidget(b, a, () => _prefs),
+            capture: (b, a) => TabletAddons?.renderCaptureWidget(b, a, async txt => {
+                await dbPut('todos', { id: 'td_' + Date.now(), text: txt, title: txt, done: false, createdAt: Date.now() });
+                hydrateWidget('todos'); toast('Moved to Tasks');
+            }, toast),
+            pacing: (b, a) => TabletAddons?.renderPacingWidget(b, a, openModal, closeModal),
+            routines: (b, a) => TabletAddons?.renderRoutinesWidget(b, a),
+            metrics: (b, a) => {
+                const quota = Math.max(30, parseInt(_prefs.dailyQuotaMin || 240, 10));
+                _scoreCache.focusPct = Math.min(100, Math.round((_pomo.minsToday / quota) * 100));
+                _scoreCache.waterPct = Math.min(100, Math.round(((_habits.water || 0) / 8) * 100));
+                _scoreCache.gamesDone = parseInt(document.getElementById('games-today-count')?.textContent || '0', 10) || 0;
+                TabletAddons?.renderMetricsWidget(b, a, () => _scoreCache);
+                dbGetAll('todos').then(all => {
+                    const tot = all.length, done = all.filter(t => t.done).length;
+                    const tPct = tot ? Math.round((done / tot) * 100) : 0;
+                    if (tPct !== _scoreCache.taskPct) {
+                        _scoreCache.taskPct = tPct;
+                        TabletAddons?.renderMetricsWidget(b, a, () => _scoreCache);
+                    }
+                }).catch(() => {});
+            }
         };
         map[id]?.(body, acts);
     }
@@ -1809,9 +1898,12 @@ const ThriveDesk = (() => {
         document.querySelectorAll('#studio-clock-style button').forEach(b => b.classList.toggle('active', b.dataset.clock === _prefs.clockStyle));
         startSweepLoop(); toast(`Preset: ${p.name}`);
     }
-    function renderStudioWidgetToggles() {
+    function renderStudioWidgetToggles(filter = '') {
         const wrap = document.getElementById('studio-widget-toggles'); if (!wrap) return; wrap.innerHTML = '';
-        WIDGET_DEFS.forEach(def => {
+        const hint = document.getElementById('studio-widgets-hint');
+        if (hint) hint.innerHTML = `${WIDGET_DEFS.length} live desk widgets — toggle any on/off instantly, or tap <strong>Edit</strong> to drag, resize, and tint cards.`;
+        const q = (filter || '').trim().toLowerCase();
+        WIDGET_DEFS.filter(def => !q || def.title.toLowerCase().includes(q) || def.desc.toLowerCase().includes(q)).forEach(def => {
             const on = _prefs.widgets.some(w => w.id === def.id);
             const row = document.createElement('div'); row.className = 'studio-item';
             row.innerHTML = `<div><strong>${def.emoji} ${def.title}</strong><small>${def.desc}</small></div><label class="switch"><input type="checkbox" ${on?'checked':''}><span></span></label>`;
@@ -1823,9 +1915,35 @@ const ThriveDesk = (() => {
             wrap.appendChild(row);
         });
     }
+    function renderLookCombos() {
+        const wrap = document.getElementById('studio-look-combos');
+        if (!wrap || typeof TabletAddons === 'undefined' || !TabletAddons.LOOK_COMBOS) return;
+        wrap.innerHTML = '';
+        TabletAddons.LOOK_COMBOS.forEach(c => {
+            const t = THEMES.find(x => x.id === c.theme) || THEMES[0];
+            const b = document.createElement('button'); b.className = 'combo-btn';
+            b.innerHTML = `<div class="combo-dots"><i style="background:${t.bg}"></i><i style="background:${t.accent}"></i><i style="background:${t.accent2}"></i></div><span>${c.label}</span>`;
+            b.onclick = () => {
+                _prefs.theme = c.theme; _prefs.accent = null; _prefs.accent2 = null;
+                _prefs.cardStyle = c.cardStyle; _prefs.backdrop = c.backdrop;
+                _prefs.fontPack = c.fontPack; _prefs.clockStyle = c.clockStyle;
+                _prefs.analogSkin = c.analogSkin; _prefs.borderW = c.borderW; _prefs.shadowD = c.shadowD;
+                savePrefs(); applyPreferences(); renderStudioThemes(); renderStudioAccents();
+                hydrateWidget('clock'); tickClock(true); startSweepLoop();
+                toast(`Look: ${c.label}`);
+            };
+            wrap.appendChild(b);
+        });
+    }
+    function isLightTheme(t) {
+        return Boolean(t.light) || ['kyoto','sand','matcha','cream','sagepaper','lavendermist'].includes(t.id);
+    }
     function renderStudioThemes() {
         const g = document.getElementById('studio-theme-grid'); if (!g) return; g.innerHTML = '';
-        THEMES.forEach(t => {
+        const list = THEMES.filter(t => _themeFilter === 'all' ? true : _themeFilter === 'light' ? isLightTheme(t) : !isLightTheme(t));
+        const hd = document.getElementById('studio-theme-heading');
+        if (hd) hd.textContent = `${THEMES.length} Curated Themes (${list.length} shown)`;
+        list.forEach(t => {
             const b = document.createElement('button'); b.className = 'theme-card' + (_prefs.theme === t.id ? ' active' : '');
             b.innerHTML = `<span class="theme-swatch" style="background:linear-gradient(135deg,${t.bg} 42%,${t.accent} 100%)"></span><span>${t.name}</span>`;
             b.onclick = () => { _prefs.theme = t.id; _prefs.accent = null; _prefs.accent2 = null; savePrefs(); applyPreferences(); renderStudioThemes(); renderStudioAccents(); };
@@ -1982,6 +2100,40 @@ const ThriveDesk = (() => {
         bindSeg('#studio-rail-pos', 'rp', 'railPos');
         bindSeg('#studio-rail-style', 'rs', 'railStyle');
         bindSeg('#studio-header-style', 'hs', 'headerStyle');
+        bindSeg('#studio-border-w', 'bw', 'borderW');
+        bindSeg('#studio-shadow-d', 'sd', 'shadowD');
+        bindSeg('#studio-whead', 'wh', 'whead');
+        bindSeg('#studio-motion', 'mo', 'motion');
+        bindSeg('#studio-date-fmt', 'df', 'dateFmt', () => tickClock(true));
+        bindSeg('#studio-clock-align', 'ca', 'clockAlign');
+        document.querySelectorAll('#studio-theme-filter button').forEach(b => {
+            b.onclick = () => {
+                _themeFilter = b.dataset.tf;
+                document.querySelectorAll('#studio-theme-filter button').forEach(x => x.classList.toggle('active', x === b));
+                renderStudioThemes();
+            };
+        });
+        document.getElementById('btn-surprise-look')?.addEventListener('click', () => {
+            const t = THEMES[Math.floor(Math.random() * THEMES.length)];
+            const bgs = ['mesh','dots','grid','horizon','starfield','topo','softglow','papergrain','blueprint','prism'];
+            const mats = ['glass','matte','edge','elevated','frost','outlined'];
+            _prefs.theme = t.id; _prefs.accent = null; _prefs.accent2 = null;
+            _prefs.backdrop = bgs[Math.floor(Math.random() * bgs.length)];
+            _prefs.cardStyle = mats[Math.floor(Math.random() * mats.length)];
+            savePrefs(); applyPreferences(); renderStudioThemes(); renderStudioAccents();
+            toast(`Surprise: ${t.name}`);
+        });
+        document.getElementById('btn-reset-looks')?.addEventListener('click', () => {
+            Object.assign(_prefs, {
+                theme: 'aurora', accent: null, accent2: null, backdrop: 'mesh', fontPack: 'editorial',
+                cardStyle: 'glass', cardAlpha: 72, blurPx: 16, radius: 22, gridGap: 15,
+                borderW: 'norm', shadowD: 'soft', whead: 'full', motion: 'snappy',
+                uiSat: 100, uiCon: 100, uiBri: 100, uiSepia: 0, uiHue: 0, dimmer: 0, warm: 0
+            });
+            savePrefs(); applyPreferences(); renderStudioThemes(); renderStudioAccents();
+            toast('Visual styling reset');
+        });
+        document.getElementById('studio-widget-search')?.addEventListener('input', e => renderStudioWidgetToggles(e.target.value));
 
         // Sliders
         const bindSlider = (id, lblId, key, suffix = '%') => {
@@ -1993,6 +2145,7 @@ const ThriveDesk = (() => {
         bindSlider('opt-card-alpha', 'opt-card-alpha-val', 'cardAlpha', '%');
         bindSlider('opt-blur-px', 'opt-blur-px-val', 'blurPx', 'px');
         bindSlider('opt-radius', 'opt-radius-val', 'radius', 'px');
+        bindSlider('opt-grid-gap', 'opt-grid-gap-val', 'gridGap', 'px');
         bindSlider('opt-clock-scale', 'opt-clock-scale-val', 'clockScale', '%');
         bindSlider('opt-wall-dim', 'opt-wall-dim-val', 'wallDim', '%');
         bindSlider('opt-wall-blur', 'opt-wall-blur-val', 'wallBlur', 'px');
@@ -2040,6 +2193,8 @@ const ThriveDesk = (() => {
         bindChk('opt-ui-sound', 'uiSound');
         bindChk('opt-confetti', 'confetti');
         bindChk('opt-auto-break', 'autoBreak');
+        bindChk('opt-auto-focus', 'autoFocus');
+        bindChk('opt-haptics', 'haptics');
         bindChk('opt-mute-break', 'muteBreak');
         bindChk('opt-wakelock', 'wakeLock', applyWakeLock);
         bindChk('opt-drift', 'drift');
@@ -2176,9 +2331,30 @@ const ThriveDesk = (() => {
         document.getElementById('btn-test-confetti').onclick = () => TabletAddons?.burstConfetti();
         document.getElementById('btn-test-chime').onclick = playChime;
 
-        // UI click sound hook
+        document.getElementById('btn-evening-review')?.addEventListener('click', async () => {
+            const todos = await dbGetAll('todos');
+            const doneTodos = todos.filter(t => t.done).length;
+            const quota = Math.max(30, _prefs.dailyQuotaMin || 240);
+            const qPct = Math.min(100, Math.round((_pomo.minsToday / quota) * 100));
+            const gamesToday = document.getElementById('games-today-count')?.textContent || '0';
+            closeDrawers();
+            openModal('🌙 Evening Review', `
+                <div class="brief-grid">
+                    <div class="brief-stat"><strong>${_pomo.minsToday}m</strong><small>Focused (${qPct}%)</small></div>
+                    <div class="brief-stat"><strong>${doneTodos}/${todos.length}</strong><small>Tasks Done</small></div>
+                    <div class="brief-stat"><strong>${_habits.water || 0}/8</strong><small>Water Glasses</small></div>
+                    <div class="brief-stat"><strong>${gamesToday}</strong><small>Brain Games</small></div>
+                </div>
+                <p style="font-size:0.84rem;color:var(--text-2);text-align:center;line-height:1.45">
+                    ${qPct >= 100 ? 'Outstanding work — you hit your daily focus quota!' : 'Every honest minute compounds. Park tomorrow’s #1 MIT and rest well.'}
+                </p>
+            `);
+        });
+        // UI click sound + optional subtle tablet haptic feedback
         document.addEventListener('click', e => {
-            if (_prefs.uiSound && e.target.closest('button')) TabletAddons?.playClickSound();
+            if (!e.target.closest('button')) return;
+            if (_prefs.uiSound) TabletAddons?.playClickSound();
+            if (_prefs.haptics && navigator.vibrate) try { navigator.vibrate(6); } catch {}
         }, { passive: true });
 
         // Live Studio Search (filters visible rows and auto-switches to matching tab!)
@@ -2341,6 +2517,24 @@ const ThriveDesk = (() => {
         // Quotes
         document.getElementById('q-next').onclick = () => { _qIndex++; renderQuotesView(); updateQuoteDisplays(); };
         document.getElementById('q-prev').onclick = () => { _qIndex = Math.max(0, _qIndex - 1); renderQuotesView(); };
+        document.getElementById('q-search')?.addEventListener('input', e => { _qSearch = e.target.value; _qIndex = 0; renderQuotesView(); });
+        document.getElementById('q-shuffle')?.addEventListener('click', () => {
+            const list = filteredQuotes();
+            if (list.length > 1) _qIndex = Math.floor(Math.random() * list.length);
+            renderQuotesView(); updateQuoteDisplays();
+        });
+        document.getElementById('q-lock-cat')?.addEventListener('click', () => {
+            if (_prefs.lockedQuoteCat && (_qCat === 'All' || _qCat === 'Favorites' || _prefs.lockedQuoteCat === _qCat)) {
+                _prefs.lockedQuoteCat = '';
+                toast('Desk quotes unlocked');
+            } else if (_qCat !== 'All' && _qCat !== 'Favorites') {
+                _prefs.lockedQuoteCat = _qCat;
+                toast(`Desk quotes locked to ${_qCat}`);
+            } else {
+                toast('Pick a category first to lock');
+            }
+            savePrefs(); renderQuotesView(); updateQuoteDisplays();
+        });
         document.getElementById('quote-interval').onchange = restartQuoteAuto;
         document.getElementById('q-fav').onclick = () => {
             const q = filteredQuotes()[_qIndex % filteredQuotes().length]; if (!q) return;
@@ -2399,6 +2593,7 @@ const ThriveDesk = (() => {
         }
         applyPreferences();
         renderStudioThemes();
+        renderLookCombos();
         renderStudioAccents();
         renderPresetChips();
         wireEvents();
