@@ -294,7 +294,8 @@ const ThriveDesk = (() => {
     let _pomo = {
         mode: 'focus', focusMin: 25, totalSec: 25 * 60, remaining: 25 * 60,
         running: false, interval: null, session: 1, sessionsToday: 0,
-        minsToday: 0, streak: 0, fruitId: 'apple', fruitProgressMin: 0, collection: {}
+        minsToday: 0, streak: 0, fruitId: 'apple', fruitProgressMin: 0, collection: {},
+        todayLog: []
     };
 
     let _breathRunning = false, _breathTimer = null;
@@ -714,6 +715,11 @@ const ThriveDesk = (() => {
         const activeCount = Object.keys(_activeChannels).length;
         const dot = document.getElementById('sound-active-dot');
         if (dot) dot.classList.toggle('hidden', activeCount === 0);
+        const fcnt = document.getElementById('focus-sound-count');
+        if (fcnt) {
+            fcnt.textContent = `${activeCount} on`;
+            fcnt.classList.toggle('hidden', activeCount === 0);
+        }
         document.querySelectorAll('[data-sound-id]').forEach(b => b.classList.toggle('playing', Boolean(_activeChannels[b.dataset.soundId])));
         renderSoundDrawerChannels();
         updateDynamicIsland();
@@ -827,7 +833,8 @@ const ThriveDesk = (() => {
     /* ===== POMODORO & GARDEN ===== */
     async function loadPomodoroStats() {
         const all = await dbGetAll('pomodoro'), today = todayLocal();
-        const todays = all.filter(s => s.date === today);
+        const todays = all.filter(s => s.date === today).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+        _pomo.todayLog = todays;
         _pomo.sessionsToday = todays.length;
         _pomo.minsToday = todays.reduce((s, x) => s + (x.durationMin || Math.round((x.duration || 0) / 60)), 0);
         const dates = new Set(all.map(s => s.date));
@@ -875,7 +882,9 @@ const ThriveDesk = (() => {
         if (_pomo.mode === 'focus') {
             const elapsedMin = Math.max(1, Math.round((_pomo.totalSec - Math.max(0, _pomo.remaining)) / 60));
             const task = document.getElementById('focus-task-input')?.value?.trim() || 'Deep Focus';
-            await dbPut('pomodoro', { id: 'pd_' + Date.now(), date: todayLocal(), durationMin: elapsedMin, duration: elapsedMin * 60, task, completedAt: Date.now() });
+            const entry = { id: 'pd_' + Date.now(), date: todayLocal(), durationMin: elapsedMin, duration: elapsedMin * 60, task, completedAt: Date.now() };
+            await dbPut('pomodoro', entry);
+            _pomo.todayLog = [entry, ...(_pomo.todayLog || [])];
             _pomo.sessionsToday++; _pomo.minsToday += elapsedMin; _pomo.fruitProgressMin += elapsedMin;
             const fruit = FRUITS.find(f => f.id === _pomo.fruitId) || FRUITS[0];
             if (_pomo.fruitProgressMin >= fruit.stageTime) {
@@ -928,10 +937,27 @@ const ThriveDesk = (() => {
         const isPaused = !_pomo.running && _pomo.remaining < _pomo.totalSec;
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
         set('focus-big-time', ts);
-        document.getElementById('focus-arc-fill')?.setAttribute('stroke-dashoffset', (892.21 * (1 - pct)).toFixed(2));
+        const arcFill = document.getElementById('focus-arc-fill');
+        if (arcFill) {
+            arcFill.setAttribute('stroke-dashoffset', (892.21 * (1 - pct)).toFixed(2));
+            const stageEl = document.getElementById('focus-stage');
+            const themeAccent = stageEl ? getComputedStyle(stageEl).getPropertyValue('--accent').trim() : '';
+            const fallbackStroke = (_pomo.mode === 'short' || _pomo.mode === 'long') ? '#10B981' : (_prefs.accent || themeAccent || '#8B7CFF');
+            arcFill.setAttribute('stroke', fallbackStroke);
+        }
         document.getElementById('focus-arc-knob')?.setAttribute('transform', `rotate(${(pct * 360).toFixed(2)} 160 160)`);
         const stage = document.getElementById('focus-stage');
-        if (stage) stage.dataset.pomoMode = _pomo.mode;
+        if (stage) {
+            stage.dataset.pomoMode = _pomo.mode;
+            stage.dataset.dialStyle = _prefs.focusDialStyle || 'ring';
+        }
+        const btip = document.getElementById('focus-break-tip');
+        if (btip) btip.classList.toggle('hidden', _pomo.mode === 'focus');
+        const dsBtn = document.getElementById('focus-dial-style');
+        if (dsBtn) {
+            const st = _prefs.focusDialStyle || 'ring';
+            dsBtn.textContent = st === 'bold' ? 'Bold' : st === 'minimal' ? 'Min' : 'Ring';
+        }
         const fl = document.querySelector('.focus-left');
         if (fl) {
             fl.classList.toggle('running', _pomo.running);
@@ -979,15 +1005,42 @@ const ThriveDesk = (() => {
             qFill.style.width = `${qPct}%`;
             qFill.classList.toggle('is-complete', qPct >= 100);
         }
+        renderFocusLog();
         const rpill = document.getElementById('rail-pomo-pill'); if (rpill) { rpill.textContent = ts; rpill.classList.toggle('hidden', !_pomo.running); }
         const sbp = document.getElementById('sb-pomo-pill'); if (sbp) { sbp.textContent = `${_pomo.mode === 'focus' ? '⏱ Focus' : '☕ Break'} • ${ts}`; sbp.classList.toggle('hidden', !_pomo.running && _pomo.remaining === _pomo.totalSec); }
         set('mini-pomo-time', ts);
         document.getElementById('mini-pomo-arc')?.setAttribute('stroke-dashoffset', (263.89 * (1 - pct)).toFixed(2));
+        const miniArc = document.getElementById('mini-pomo-arc');
+        if (miniArc) miniArc.setAttribute('stroke', (_pomo.mode === 'short' || _pomo.mode === 'long') ? '#10B981' : (_prefs.accent || getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#8B7CFF'));
         set('mini-pomo-toggle', _pomo.running ? '⏸ Pause' : '▶ Start');
         if (_prefs.tabTitleTimer !== false) {
             document.title = _pomo.running ? `${ts} • Thrive Desk` : 'Thrive Desk — Studio Command OS';
         }
         updateDynamicIsland();
+    }
+    function renderFocusLog() {
+        const box = document.getElementById('focus-session-log');
+        const badge = document.getElementById('focus-log-badge');
+        const list = _pomo.todayLog || [];
+        if (badge) badge.textContent = String(list.length);
+        if (!box) return;
+        if (!list.length) {
+            box.innerHTML = '<div class="flog-empty">Complete a session to build today’s log.</div>';
+            return;
+        }
+        box.innerHTML = list.slice(0, 6).map(item => {
+            const mins = item.durationMin || Math.max(1, Math.round((item.duration || 0) / 60));
+            const t = item.completedAt ? new Date(item.completedAt) : null;
+            const tStr = t ? t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: !_prefs.use24h }) : '';
+            const task = item.task || 'Deep Focus';
+            return `<button type="button" class="flog-row" data-log-task="${esc(task)}" title="Tap to reuse label"><span class="flog-task">${esc(task)}</span><span class="flog-meta">${mins}m${tStr ? ' · ' + tStr : ''}</span></button>`;
+        }).join('');
+        box.querySelectorAll('.flog-row').forEach(btn => {
+            btn.onclick = () => {
+                const inp = document.getElementById('focus-task-input');
+                if (inp) { inp.value = btn.dataset.logTask; toast(`Label: ${btn.dataset.logTask}`); }
+            };
+        });
     }
     function renderGarden() {
         const sel = document.getElementById('garden-fruit-select');
@@ -1055,6 +1108,9 @@ const ThriveDesk = (() => {
         const curMinKey = d.getFullYear() * 1e6 + d.getMonth() * 1e4 + d.getDate() * 100 + d.getHours() * 60 + d.getMinutes();
         const minChanged = force || curMinKey !== _lastTickMinute;
         const set = (id, v) => { const el = document.getElementById(id); if (el && el.textContent !== v) el.textContent = v; };
+        if (_activeView === 'focus' || force) {
+            set('focus-live-clock', `${p.hh}:${p.mm}:${p.ss}${p.ampm ? ' ' + p.ampm : ''}`);
+        }
 
         if (minChanged) {
             _lastTickMinute = curMinKey;
@@ -1418,7 +1474,7 @@ const ThriveDesk = (() => {
         const qPct = Math.min(100, Math.round((_pomo.minsToday / quota) * 100));
         acts.innerHTML = `<span class="quota-chip" title="Daily Focus Quota">${qPct}% quota</span><button class="w-icon-btn" id="w-pomo-open">⤢</button>`;
         acts.querySelector('#w-pomo-open').onclick = () => switchView('focus');
-        body.innerHTML = `<div class="w-pomo-wrap"><div class="mini-pomo-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" id="mini-pomo-arc" class="ring-fg" stroke-dasharray="263.89" stroke-dashoffset="0"/></svg><span class="mini-pomo-time" id="mini-pomo-time">${fmtMMSS(_pomo.remaining)}</span></div><div class="mini-pomo-side"><div class="mini-pomo-presets">${[15,25,45,60].map(m => `<button class="mp-btn ${_pomo.focusMin===m?'active':''}" data-min="${m}">${m}m</button>`).join('')}</div><div class="mini-pomo-btns"><button class="btn-solid" id="mini-pomo-toggle">${_pomo.running?'⏸ Pause':'▶ Start'}</button><button class="w-icon-btn" style="height:36px;width:36px" id="mini-pomo-rst">↻</button></div></div></div>`;
+        body.innerHTML = `<div class="w-pomo-wrap"><div class="mini-pomo-ring"><svg viewBox="0 0 100 100" width="84" height="84"><g transform="rotate(-90 50 50)"><circle cx="50" cy="50" r="42" class="ring-bg"/><circle cx="50" cy="50" r="42" id="mini-pomo-arc" class="ring-fg" stroke="#8B7CFF" stroke-dasharray="263.89" stroke-dashoffset="263.89"/></g></svg><span class="mini-pomo-time" id="mini-pomo-time">${fmtMMSS(_pomo.remaining)}</span></div><div class="mini-pomo-side"><div class="mini-pomo-presets">${[15,25,45,60].map(m => `<button class="mp-btn ${_pomo.focusMin===m?'active':''}" data-min="${m}">${m}m</button>`).join('')}</div><div class="mini-pomo-btns"><button class="btn-solid" id="mini-pomo-toggle">${_pomo.running?'⏸ Pause':'▶ Start'}</button><button class="w-icon-btn" style="height:34px;width:34px;flex-shrink:0" id="mini-pomo-rst">↻</button></div></div></div>`;
         body.querySelectorAll('.mp-btn').forEach(b => b.onclick = () => setPomoMode('focus', parseInt(b.dataset.min, 10)));
         body.querySelector('#mini-pomo-toggle').onclick = togglePomo;
         body.querySelector('#mini-pomo-rst').onclick = resetPomo;
@@ -1819,7 +1875,8 @@ const ThriveDesk = (() => {
         document.getElementById('preset-chips').classList.toggle('hidden', view !== 'desk');
         document.getElementById('btn-edit-layout').classList.toggle('hidden', view !== 'desk');
         if (view === 'desk') renderWidgetGrid();
-        if (view === 'focus') { renderGarden(); updatePomoUI(); }
+        if (view === 'focus') { renderGarden(); updatePomoUI(); tickClock(true); }
+        document.body.classList.toggle('in-focus-view', view === 'focus');
         if (view === 'calendar') renderCalendarView();
         if (view === 'games' && typeof TabletGames !== 'undefined') TabletGames.renderLobby();
         if (view === 'quotes') renderQuotesView();
@@ -2225,6 +2282,43 @@ const ThriveDesk = (() => {
         document.getElementById('focus-toggle').onclick = togglePomo;
         document.getElementById('focus-reset').onclick = resetPomo;
         document.getElementById('focus-skip').onclick = completePomo;
+        document.getElementById('focus-extend')?.addEventListener('click', () => {
+            _pomo.remaining += 300;
+            _pomo.totalSec += 300;
+            updatePomoUI();
+            toast('Extended +5 minutes');
+        });
+        document.getElementById('focus-dial-style')?.addEventListener('click', () => {
+            const order = ['ring', 'bold', 'minimal'];
+            const cur = _prefs.focusDialStyle || 'ring';
+            _prefs.focusDialStyle = order[(order.indexOf(cur) + 1) % order.length];
+            savePrefs();
+            updatePomoUI();
+            toast(`Dial: ${_prefs.focusDialStyle.charAt(0).toUpperCase() + _prefs.focusDialStyle.slice(1)}`);
+        });
+        const fVol = document.getElementById('focus-sound-vol');
+        const fVolLbl = document.getElementById('focus-sound-vol-lbl');
+        if (fVol) {
+            fVol.value = Math.round(_masterVol * 100);
+            if (fVolLbl) fVolLbl.textContent = `${fVol.value}%`;
+            fVol.oninput = () => {
+                _masterVol = Math.max(0, Math.min(1, parseInt(fVol.value, 10) / 100));
+                if (fVolLbl) fVolLbl.textContent = `${fVol.value}%`;
+                if (_masterGain && _audioCtx && !_muted) _masterGain.gain.setTargetAtTime(_masterVol, _audioCtx.currentTime, 0.05);
+            };
+        }
+        const taskInp = document.getElementById('focus-task-input');
+        const syncIntentChips = () => {
+            const cur = (taskInp?.value || '').trim().toLowerCase();
+            document.querySelectorAll('.fintent-chip').forEach(c => c.classList.toggle('active', c.dataset.intent.toLowerCase() === cur));
+        };
+        document.querySelectorAll('.fintent-chip').forEach(c => {
+            c.onclick = () => {
+                if (taskInp) taskInp.value = c.dataset.intent;
+                syncIntentChips();
+            };
+        });
+        taskInp?.addEventListener('input', syncIntentChips);
         document.getElementById('focus-zen-toggle').onclick = () => {
             _focusZen = !_focusZen;
             document.getElementById('focus-stage').classList.toggle('zen', _focusZen);

@@ -169,7 +169,7 @@
 
             <!-- VIEW: FULL FOCUS / POMODORO -->
             <section id="view-focus" class="desk-view">
-                <div class="focus-stage" id="focus-stage" data-pomo-mode="focus">
+                <div class="focus-stage" id="focus-stage" data-pomo-mode="focus" data-dial-style="ring">
                     <div class="focus-left">
                         <div class="focus-topbar">
                             <div class="focus-mode-tabs" id="focus-mode-tabs" role="tablist" aria-label="Timer mode">
@@ -179,11 +179,13 @@
                                 <button class="fmode-tab" data-fmode="custom" role="tab" aria-selected="false">Custom</button>
                             </div>
                             <div class="focus-top-actions">
+                                <span id="focus-live-clock" class="focus-live-clock mono" title="Current time">--:--:--</span>
+                                <button class="focus-util-btn focus-style-btn" id="focus-dial-style" title="Switch Dial Style (Ring / Bold / Minimal)" aria-label="Switch Dial Style">Ring</button>
                                 <button class="focus-util-btn" id="focus-zen-toggle" title="Zen Fullscreen Timer" aria-label="Toggle Zen Mode" aria-pressed="false">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
                                 </button>
                                 <button class="focus-util-btn" id="focus-to-standby" title="Open in StandBy Mode" aria-label="Open in StandBy Mode">
-                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
                                 </button>
                             </div>
                         </div>
@@ -191,19 +193,15 @@
                         <div class="focus-dial-area">
                             <div class="focus-ring-wrap">
                                 <div class="focus-bezel" aria-hidden="true"></div>
-                                <svg viewBox="0 0 320 320" class="focus-svg" aria-hidden="true">
-                                    <defs>
-                                        <linearGradient id="focusArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                            <stop offset="0%" style="stop-color:var(--focus-accent, var(--accent))"/>
-                                            <stop offset="100%" style="stop-color:var(--focus-accent-2, var(--accent-2))"/>
-                                        </linearGradient>
-                                    </defs>
-                                    <g id="focus-dial-ticks" class="focus-dial-ticks"></g>
-                                    <circle cx="160" cy="160" r="142" class="focus-arc-bg"/>
-                                    <circle cx="160" cy="160" r="142" id="focus-arc-fill" class="focus-arc-fill" stroke="url(#focusArcGrad)" stroke-dasharray="892.21" stroke-dashoffset="0"/>
-                                    <circle cx="160" cy="160" r="122" class="focus-inner-ring"/>
-                                    <g id="focus-arc-knob" transform="rotate(0 160 160)">
-                                        <circle cx="302" cy="160" r="6" class="focus-knob-dot"/>
+                                <svg viewBox="0 0 320 320" width="320" height="320" class="focus-svg" aria-hidden="true">
+                                    <g id="focus-dial-rot" transform="rotate(-90 160 160)">
+                                        <g id="focus-dial-ticks" class="focus-dial-ticks"></g>
+                                        <circle cx="160" cy="160" r="142" class="focus-arc-bg"/>
+                                        <circle cx="160" cy="160" r="142" id="focus-arc-fill" class="focus-arc-fill" stroke="#8B7CFF" stroke-dasharray="892.21" stroke-dashoffset="892.21"/>
+                                        <circle cx="160" cy="160" r="120" class="focus-inner-ring"/>
+                                        <g id="focus-arc-knob" transform="rotate(0 160 160)">
+                                            <circle cx="302" cy="160" r="6.5" class="focus-knob-dot"/>
+                                        </g>
                                     </g>
                                 </svg>
                                 <div class="focus-ring-center">
@@ -221,11 +219,23 @@
                             </div>
                         </div>
 
+                        <div id="focus-break-tip" class="focus-break-tip hidden">
+                            <strong>20-20-20 Break Care</strong> — Look 20 ft away, relax your shoulders, sip water.
+                        </div>
+
                         <div class="focus-bottom-dock">
                             <label class="focus-intention-bar" for="focus-task-input">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
                                 <input id="focus-task-input" class="focus-task-input" type="text" placeholder="What are you focusing on?" maxlength="60" autocomplete="off">
                             </label>
+
+                            <div class="focus-intent-chips" id="focus-intent-chips" role="group" aria-label="Quick focus labels">
+                                <button type="button" class="fintent-chip" data-intent="Deep Work">Deep Work</button>
+                                <button type="button" class="fintent-chip" data-intent="Study">Study</button>
+                                <button type="button" class="fintent-chip" data-intent="Coding">Coding</button>
+                                <button type="button" class="fintent-chip" data-intent="Reading">Reading</button>
+                                <button type="button" class="fintent-chip" data-intent="Writing">Writing</button>
+                            </div>
 
                             <div class="focus-presets" id="focus-presets" role="group" aria-label="Duration presets">
                                 <button class="fpreset" data-min="10">10m</button>
@@ -239,14 +249,15 @@
 
                             <div class="focus-controls">
                                 <button class="ctrl-round" id="focus-reset" title="Reset Timer" aria-label="Reset Timer">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
                                 </button>
                                 <button class="ctrl-primary" id="focus-toggle">
                                     <svg id="focus-toggle-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
                                     <span id="focus-toggle-label">Start Focus</span>
                                 </button>
+                                <button class="ctrl-round ctrl-extend mono" id="focus-extend" title="Extend +5 minutes" aria-label="Extend timer by 5 minutes">+5m</button>
                                 <button class="ctrl-round" id="focus-skip" title="Complete & Log Session" aria-label="Complete and log session">
-                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                                 </button>
                             </div>
                         </div>
@@ -268,6 +279,14 @@
                             </div>
                         </div>
 
+                        <div class="desk-card focus-log-card">
+                            <div class="card-head">
+                                <h4>Today’s Log</h4>
+                                <span id="focus-log-badge" class="focus-count-badge mono">0</span>
+                            </div>
+                            <div id="focus-session-log" class="focus-session-log"></div>
+                        </div>
+
                         <div class="desk-card focus-garden-panel">
                             <div class="card-head">
                                 <h4>Focus Garden</h4>
@@ -286,10 +305,15 @@
 
                         <div class="desk-card focus-mixer-inline">
                             <div class="card-head">
-                                <h4>Soundscape</h4>
+                                <h4>Soundscape <span id="focus-sound-count" class="focus-count-badge hidden">0</span></h4>
                                 <button class="link-btn" id="btn-focus-more-sounds">Mixer →</button>
                             </div>
                             <div id="focus-quick-sounds" class="quick-sound-pills"></div>
+                            <div class="focus-vol-row">
+                                <span>Vol</span>
+                                <input type="range" id="focus-sound-vol" class="focus-vol-slider" min="0" max="100" value="65" aria-label="Master sound volume">
+                                <span id="focus-sound-vol-lbl" class="mono">65%</span>
+                            </div>
                         </div>
 
                         <div class="desk-card focus-quote-strip">
@@ -837,7 +861,7 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v28</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v30</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>
                     <button class="chip-btn" id="btn-test-confetti">🎉 Test Confetti</button>
