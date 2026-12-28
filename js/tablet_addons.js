@@ -12,7 +12,10 @@ const TabletAddons = (() => {
     const ENERGY_KEY = 'thrive_desk_energy_v1';
 
     function loadJSON(k, fb) { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? fb; } catch { return fb; } }
-    function saveJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+    function saveJSON(k, v) {
+        try { localStorage.setItem(k, JSON.stringify(v)); localStorage.setItem('thrive_desk_kv_ts', String(Date.now())); } catch {}
+        try { window.ThriveDesk?.scheduleVaultSync?.(); } catch {}
+    }
     function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
     function todayKey() {
         const d = new Date();

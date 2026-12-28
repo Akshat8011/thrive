@@ -58,10 +58,17 @@ def get_supabase_client():
         return create_client(SUPABASE_URL, SUPABASE_KEY)
     return None
 
+def get_local_db_path():
+    # Use a persistent file beside app.py when writable (local dev), else /tmp (Vercel serverless)
+    local_candidate = os.path.join(basedir, 'thrive_local.db')
+    if os.environ.get('VERCEL') or not os.access(basedir, os.W_OK):
+        return os.path.join('/tmp', 'thrive.db')
+    return local_candidate
+
 def init_db():
     # Only initialize SQLite if we are NOT using Supabase (local fallback)
     if not SUPABASE_URL:
-        DB_PATH = os.path.join('/tmp', 'thrive.db')
+        DB_PATH = get_local_db_path()
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
         cursor.execute('''
@@ -145,7 +152,7 @@ def sync_data():
             print(f"Supabase fetch error: {e}")
     else:
         # Local SQLite Fallback
-        DB_PATH = os.path.join('/tmp', 'thrive.db')
+        DB_PATH = get_local_db_path()
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
         cursor.execute('SELECT data FROM sync_data WHERE user_id = ?', (user_id,))
@@ -199,7 +206,7 @@ def get_sync_data(user_id):
         except Exception as e:
             print(f"Supabase fetch error: {e}")
     else:
-        DB_PATH = os.path.join('/tmp', 'thrive.db')
+        DB_PATH = get_local_db_path()
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
         cursor.execute('SELECT data FROM sync_data WHERE user_id = ?', (user_id,))
@@ -209,6 +216,136 @@ def get_sync_data(user_id):
             return jsonify({"status": "success", "data": json.loads(row[0])})
 
     return jsonify({"status": "empty", "data": {}})
+
+def _read_vault_raw(user_key):
+    supabase = get_supabase_client()
+    if supabase:
+        try:
+            r = supabase.table('sync_data').select('data').eq('user_id', user_key).execute()
+            if r.data and len(r.data) > 0:
+                return json.loads(r.data[0]['data'])
+        except Exception as e:
+            print(f"Supabase vault fetch error: {e}")
+        return {}
+    DB_PATH = get_local_db_path()
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute('SELECT data FROM sync_data WHERE user_id = ?', (user_key,))
+    row = cursor.fetchone()
+    conn.close()
+    try:
+        return json.loads(row[0]) if row else {}
+    except Exception:
+        return {}
+
+def _write_vault_raw(user_key, data_obj):
+    payload_json = json.dumps(data_obj)
+    supabase = get_supabase_client()
+    if supabase:
+        supabase.table('sync_data').upsert({'user_id': user_key, 'data': payload_json}).execute()
+        return 'cloud'
+    DB_PATH = get_local_db_path()
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute('''
+        INSERT INTO sync_data (user_id, data)
+        VALUES (?, ?)
+        ON CONFLICT(user_id) DO UPDATE SET data=excluded.data
+    ''', (user_key, payload_json))
+    conn.commit()
+    conn.close()
+    return 'local-db'
+
+def _merge_by_id(server_list, client_list, id_fn):
+    merged = {}
+    for item in (server_list or []):
+        if isinstance(item, dict):
+            k = id_fn(item)
+            if k:
+                merged[k] = item
+    for item in (client_list or []):
+        if isinstance(item, dict):
+            k = id_fn(item)
+            if k:
+                merged[k] = item
+    return list(merged.values())
+
+@app.route('/api/desk_vault/<user_id>', methods=['GET'])
+def get_desk_vault(user_id):
+    safe_id = re.sub(r'[^a-zA-Z0-9_-]', '', (user_id or 'default'))[:40] or 'default'
+    vault_key = f'desk_vault::{safe_id}'
+    data = _read_vault_raw(vault_key)
+    storage = 'cloud' if get_supabase_client() else 'local-db'
+    resp = jsonify({"status": "success" if data else "empty", "storage": storage, "data": data})
+    resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    return resp
+
+@app.route('/api/desk_vault', methods=['POST'])
+def save_desk_vault():
+    req = request.get_json(silent=True) or {}
+    raw_uid = str(req.get('userId') or 'default')
+    safe_id = re.sub(r'[^a-zA-Z0-9_-]', '', raw_uid)[:40] or 'default'
+    vault_key = f'desk_vault::{safe_id}'
+    incoming = req.get('data') or {}
+    if not isinstance(incoming, dict):
+        return jsonify({"status": "error", "message": "Invalid vault payload"}), 400
+
+    existing = _read_vault_raw(vault_key) or {}
+    merged = dict(existing)
+
+    # Non-destructive UNION merge for Pomodoro focus sessions (never drop history!)
+    def _pomo_key(x):
+        return str(x.get('id') or f"{x.get('date')}_{x.get('durationMin', x.get('duration'))}_{x.get('completedAt','')}")
+    merged['pomodoro'] = _merge_by_id(existing.get('pomodoro'), incoming.get('pomodoro'), _pomo_key)
+
+    # Non-destructive UNION merge for custom presets
+    merged['customPresets'] = _merge_by_id(existing.get('customPresets'), incoming.get('customPresets'), lambda x: str(x.get('id') or x.get('name') or ''))
+
+    # Keep newest prefs by _updatedAt timestamp
+    ex_prefs = existing.get('prefs') if isinstance(existing.get('prefs'), dict) else {}
+    in_prefs = incoming.get('prefs') if isinstance(incoming.get('prefs'), dict) else {}
+    if int(in_prefs.get('_updatedAt') or 0) >= int(ex_prefs.get('_updatedAt') or 0) and in_prefs:
+        merged['prefs'] = in_prefs
+    elif ex_prefs:
+        merged['prefs'] = ex_prefs
+
+    # Merge kv snapshot (notes, habits, quotes, addon widgets) keeping newest timestamp per vault
+    ex_kv = existing.get('kv') if isinstance(existing.get('kv'), dict) else {}
+    in_kv = incoming.get('kv') if isinstance(incoming.get('kv'), dict) else {}
+    if int(incoming.get('kvUpdatedAt') or 0) >= int(existing.get('kvUpdatedAt') or 0):
+        merged['kv'] = {**ex_kv, **in_kv}
+        merged['kvUpdatedAt'] = int(incoming.get('kvUpdatedAt') or 0)
+    else:
+        merged['kv'] = {**in_kv, **ex_kv}
+
+    # Merge focus garden collection by max count per fruit
+    ex_col = existing.get('gardenCollection') if isinstance(existing.get('gardenCollection'), dict) else {}
+    in_col = incoming.get('gardenCollection') if isinstance(incoming.get('gardenCollection'), dict) else {}
+    col_merged = dict(ex_col)
+    for fid, cnt in in_col.items():
+        col_merged[fid] = max(int(col_merged.get(fid) or 0), int(cnt or 0))
+    merged['gardenCollection'] = col_merged
+
+    # Keep garden progress if newer date or higher minutes same date
+    ex_gp = existing.get('gardenProgress') if isinstance(existing.get('gardenProgress'), dict) else {}
+    in_gp = incoming.get('gardenProgress') if isinstance(incoming.get('gardenProgress'), dict) else {}
+    if (in_gp.get('date', '') > ex_gp.get('date', '')) or (
+        in_gp.get('date') == ex_gp.get('date') and int(in_gp.get('minutes') or 0) >= int(ex_gp.get('minutes') or 0)
+    ):
+        merged['gardenProgress'] = in_gp
+    elif ex_gp:
+        merged['gardenProgress'] = ex_gp
+
+    merged['updatedAt'] = int(incoming.get('updatedAt') or existing.get('updatedAt') or 0)
+
+    try:
+        storage = _write_vault_raw(vault_key, merged)
+        resp = jsonify({"status": "success", "storage": storage, "data": merged})
+        resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+        return resp
+    except Exception as e:
+        print(f"Vault write error: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
 
 @app.route('/api/vapid_public_key', methods=['GET'])
 def get_vapid_key():
@@ -235,7 +372,7 @@ def subscribe():
     if supabase:
         supabase.table('push_subs').upsert({'user_id': user_id, 'subscription': sub_data}).execute()
     else:
-        DB_PATH = os.path.join('/tmp', 'thrive.db')
+        DB_PATH = get_local_db_path()
         conn = sqlite3.connect(DB_PATH)
         cursor = conn.cursor()
         cursor.execute('''

@@ -13,6 +13,10 @@ const ThriveDesk = (() => {
     const PRESETS_KEY = 'thrive_desk_custom_presets_v1';
     const DOCK_KEY = 'thrive_desk_dock_v1';
     const WEATHER_KEY = 'thrive_desk_weather_v1';
+    const VAULT_LS_KEY = 'thrive_desk_vault_mirror_v1';
+    const VAULT_IDB_KEY = 'desk_studio_vault_v1';
+    const WALL_IDB_KEY = 'desk_wallpaper_blob_v1';
+    const SYNC_ID_KEY = 'thrive_desk_sync_id_v1';
 
     /* ===== CATALOGS ===== */
     const BASE_THEMES = [
@@ -337,11 +341,278 @@ const ThriveDesk = (() => {
     let _audioCtx = null, _masterGain = null, _masterVol = 0.65, _muted = false;
     let _activeChannels = {};
 
-    /* ===== HELPERS ===== */
+    /* ===== HELPERS & TRIPLE-VAULT PERSISTENCE ===== */
+    let _vaultTimer = null;
+    let _vaultReady = false;
+    function getSyncId() {
+        const raw = (localStorage.getItem(SYNC_ID_KEY) || 'default').trim();
+        return raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || 'default';
+    }
+    function setVaultStatus(title, sub) {
+        const l = document.getElementById('vault-status-lbl');
+        const s = document.getElementById('vault-status-sub');
+        if (l && title) l.textContent = title;
+        if (s && sub) s.textContent = sub;
+    }
+    function normPomoMin(x) {
+        if (!x) return 0;
+        if (typeof x.durationMin === 'number' && x.durationMin > 0) return x.durationMin;
+        const d = Number(x.duration || 0);
+        if (!d) return 0;
+        return d > 180 ? Math.round(d / 60) : d;
+    }
+    function pomoKey(x) {
+        if (!x || typeof x !== 'object') return '';
+        return String(x.id || `${x.date}_${normPomoMin(x)}_${Math.round((x.completedAt || 0) / 5000)}`);
+    }
+    function mergePomoLists(a, b) {
+        const map = new Map();
+        const add = x => {
+            if (!x || typeof x !== 'object') return;
+            const k = pomoKey(x);
+            if (!k) return;
+            const prev = map.get(k);
+            if (!prev || (x.completedAt || 0) >= (prev.completedAt || 0)) {
+                map.set(k, { ...x, durationMin: normPomoMin(x) });
+            }
+        };
+        (a || []).forEach(add);
+        (b || []).forEach(add);
+        return Array.from(map.values());
+    }
+    function mergePresetLists(a, b) {
+        const map = new Map();
+        (a || []).forEach(p => { if (p && (p.id || p.name)) map.set(String(p.id || p.name), p); });
+        (b || []).forEach(p => { if (p && (p.id || p.name)) map.set(String(p.id || p.name), p); });
+        return Array.from(map.values());
+    }
+    function collectKV() {
+        const kv = {};
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (!k || !k.startsWith('thrive_desk_')) continue;
+            if (k === WALL_KEY || k === WEATHER_KEY || k === VAULT_LS_KEY || k === SYNC_ID_KEY) continue;
+            kv[k] = localStorage.getItem(k);
+        }
+        return kv;
+    }
     function loadJSON(key, fallback) {
         try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch { return fallback; }
     }
-    function saveJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch {} }
+    function saveJSON(key, val) {
+        const raw = JSON.stringify(val);
+        try {
+            localStorage.setItem(key, raw);
+        } catch (err) {
+            // If localStorage is full (e.g. legacy wallpaper blob), evict wallpaper & retry once!
+            try {
+                if (localStorage.getItem(WALL_KEY)) {
+                    const wp = localStorage.getItem(WALL_KEY);
+                    dbPut('appState', { key: WALL_IDB_KEY, value: wp }).catch(() => {});
+                    localStorage.removeItem(WALL_KEY);
+                    localStorage.setItem(key, raw);
+                } else {
+                    toast('Storage nearly full — open Studio → Full Desk Backup');
+                }
+            } catch {
+                toast('Could not save locally — please export backup');
+            }
+        }
+        if (_vaultReady && key.startsWith('thrive_desk_') && key !== VAULT_LS_KEY && key !== WEATHER_KEY && key !== WALL_KEY) {
+            if (key !== PREF_KEY) {
+                try { localStorage.setItem('thrive_desk_kv_ts', String(Date.now())); } catch {}
+            }
+            scheduleVaultSync();
+        }
+    }
+    async function buildVaultPayload() {
+        let idbPomo = [];
+        try { idbPomo = await dbGetAll('pomodoro'); } catch {}
+        const lsMirror = loadJSON(VAULT_LS_KEY, null);
+        const mergedPomo = mergePomoLists(mergePomoLists(lsMirror?.pomodoro, idbPomo), _pomo.todayLog);
+        let gardenProgress = null, gardenCollection = null;
+        try { gardenProgress = await dbGet('focusGarden', 'today_progress'); } catch {}
+        try { gardenCollection = (await dbGet('focusGarden', 'collection'))?.fruits || _pomo.collection || {}; } catch { gardenCollection = _pomo.collection || {}; }
+        return {
+            prefs: _prefs,
+            customPresets: _customPresets,
+            pomodoro: mergedPomo,
+            kv: collectKV(),
+            kvUpdatedAt: parseInt(localStorage.getItem('thrive_desk_kv_ts') || String(Date.now()), 10),
+            gardenProgress: gardenProgress || { id: 'today_progress', date: todayLocal(), fruitId: _pomo.fruitId, minutes: _pomo.fruitProgressMin },
+            gardenCollection,
+            updatedAt: Date.now()
+        };
+    }
+    async function persistLocalVault(payload) {
+        try {
+            // Keep localStorage mirror ultra-compact (no duplicate wallpaper)
+            const compact = {
+                prefs: payload.prefs,
+                customPresets: payload.customPresets,
+                pomodoro: payload.pomodoro,
+                gardenProgress: payload.gardenProgress,
+                gardenCollection: payload.gardenCollection,
+                updatedAt: payload.updatedAt
+            };
+            localStorage.setItem(VAULT_LS_KEY, JSON.stringify(compact));
+        } catch {}
+        try {
+            await dbPut('appState', { key: VAULT_IDB_KEY, value: payload });
+        } catch {}
+    }
+    async function pushServerVault(payload, keepalive = false) {
+        try {
+            const res = await fetch('/api/desk_vault', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId: getSyncId(), data: payload }),
+                keepalive,
+                cache: 'no-store'
+            });
+            if (res.ok) {
+                const j = await res.json();
+                const where = j.storage === 'cloud' ? 'Cloud + Local + DB' : 'Server DB + Local + DB';
+                setVaultStatus(`✓ Vault Protected`, `Synced (${where}) • ${(j.data?.pomodoro || []).length} focus sessions protected.`);
+                return j.data || null;
+            }
+        } catch {}
+        return null;
+    }
+    async function flushVault(keepalive = false) {
+        if (!_vaultReady) return;
+        const payload = await buildVaultPayload();
+        await persistLocalVault(payload);
+        if (navigator.onLine) await pushServerVault(payload, keepalive);
+    }
+    function scheduleVaultSync() {
+        if (!_vaultReady) return;
+        if (_vaultTimer) clearTimeout(_vaultTimer);
+        _vaultTimer = setTimeout(() => { flushVault(false); }, 1800);
+    }
+    async function applyRecoveredVault(v, allowUiRefresh = true) {
+        if (!v || typeof v !== 'object') return false;
+        let changed = false;
+
+        // 1. Recover newest prefs (never clobber newer local customizations!)
+        if (v.prefs && typeof v.prefs === 'object') {
+            const remoteTs = parseInt(v.prefs._updatedAt || 0, 10);
+            const localTs = parseInt(_prefs._updatedAt || 0, 10);
+            const localEmpty = !localStorage.getItem(PREF_KEY);
+            if (localEmpty || remoteTs > localTs) {
+                _prefs = { ..._prefs, ...v.prefs };
+                try { localStorage.setItem(PREF_KEY, JSON.stringify(_prefs)); } catch {}
+                changed = true;
+            }
+        }
+
+        // 2. Non-destructive UNION merge for custom presets
+        if (Array.isArray(v.customPresets) && v.customPresets.length) {
+            const merged = mergePresetLists(_customPresets, v.customPresets);
+            if (merged.length !== _customPresets.length) {
+                _customPresets = merged;
+                try { localStorage.setItem(PRESETS_KEY, JSON.stringify(_customPresets)); } catch {}
+                changed = true;
+            }
+        }
+
+        // 3. Restore kv keys (notes, quotes, habits, addon widgets) if missing or newer
+        if (v.kv && typeof v.kv === 'object') {
+            const localKvTs = parseInt(localStorage.getItem('thrive_desk_kv_ts') || '0', 10);
+            const remoteKvTs = parseInt(v.kvUpdatedAt || 0, 10);
+            Object.entries(v.kv).forEach(([k, val]) => {
+                if (!k.startsWith('thrive_desk_') || val === null || val === undefined) return;
+                if (k === WALL_KEY || k === WEATHER_KEY || k === VAULT_LS_KEY || k === SYNC_ID_KEY) return;
+                if (!localStorage.getItem(k) || remoteKvTs > localKvTs) {
+                    try { localStorage.setItem(k, val); changed = true; } catch {}
+                }
+            });
+            if (remoteKvTs > localKvTs) {
+                try { localStorage.setItem('thrive_desk_kv_ts', String(remoteKvTs)); } catch {}
+            }
+            _quoteState = loadJSON(QUOTES_KEY, _quoteState);
+            _habits = loadHabits();
+            _dockLinks = loadJSON(DOCK_KEY, _dockLinks);
+        }
+
+        // 4. Non-destructive UNION merge for Pomodoro focus sessions (NEVER lose a session!)
+        let idbPomo = [];
+        try { idbPomo = await dbGetAll('pomodoro'); } catch {}
+        const mergedPomo = mergePomoLists(idbPomo, v.pomodoro);
+        if (mergedPomo.length > idbPomo.length) {
+            try { await ThriveDB.putBatch('pomodoro', mergedPomo); } catch {
+                for (const p of mergedPomo) { try { await dbPut('pomodoro', p); } catch {} }
+            }
+            changed = true;
+        }
+
+        // 5. Merge Focus Garden collection (max per fruit) & progress
+        if (v.gardenCollection && typeof v.gardenCollection === 'object') {
+            const mergedCol = { ...(_pomo.collection || {}) };
+            let colChanged = false;
+            Object.entries(v.gardenCollection).forEach(([fid, cnt]) => {
+                const n = Math.max(mergedCol[fid] || 0, parseInt(cnt || 0, 10));
+                if (n !== (mergedCol[fid] || 0)) { mergedCol[fid] = n; colChanged = true; }
+            });
+            if (colChanged) {
+                _pomo.collection = mergedCol;
+                try { await dbPut('focusGarden', { id: 'collection', fruits: mergedCol }); } catch {}
+                changed = true;
+            }
+        }
+        if (v.gardenProgress && v.gardenProgress.date === todayLocal()) {
+            if ((v.gardenProgress.minutes || 0) > (_pomo.fruitProgressMin || 0)) {
+                _pomo.fruitProgressMin = v.gardenProgress.minutes;
+                _pomo.fruitId = v.gardenProgress.fruitId || _pomo.fruitId;
+                try { await dbPut('focusGarden', v.gardenProgress); } catch {}
+                changed = true;
+            }
+        }
+
+        if (changed && allowUiRefresh) {
+            applyPreferences();
+            renderStudioThemes();
+            renderStudioAccents();
+            renderPresetChips();
+            renderStudioPresets();
+            renderWidgetGrid();
+            updateQuoteDisplays();
+        }
+        return changed;
+    }
+    async function reconcileVaultOnBoot() {
+        // Ask Android Chrome / Samsung Internet never to evict our storage!
+        try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch {}
+        // Local recovery FIRST (offline-instant!)
+        const lsMirror = loadJSON(VAULT_LS_KEY, null);
+        let idbMirror = null;
+        try { idbMirror = (await dbGet('appState', VAULT_IDB_KEY))?.value || null; } catch {}
+        if (lsMirror) await applyRecoveredVault(lsMirror, true);
+        if (idbMirror) await applyRecoveredVault(idbMirror, true);
+
+        _vaultReady = true;
+        await loadPomodoroStats();
+        const localPayload = await buildVaultPayload();
+        await persistLocalVault(localPayload);
+        setVaultStatus('✓ Vault Protected', `Local + IndexedDB mirror ready • ${localPayload.pomodoro.length} sessions protected.`);
+
+        // Background server vault pull + merge (never blocks paint!)
+        if (navigator.onLine) {
+            try {
+                const res = await fetch(`/api/desk_vault/${encodeURIComponent(getSyncId())}?_=${Date.now()}`, { cache: 'no-store' });
+                if (res.ok) {
+                    const j = await res.json();
+                    if (j && j.data && Object.keys(j.data).length) {
+                        const updated = await applyRecoveredVault(j.data, true);
+                        if (updated) await loadPomodoroStats();
+                    }
+                    const latest = await buildVaultPayload();
+                    await persistLocalVault(latest);
+                    await pushServerVault(latest, false);
+                }
+            } catch {}
+        }
+    }
     function todayLocal() {
         const d = new Date();
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -385,12 +656,22 @@ const ThriveDesk = (() => {
             presetId: 'signature',
             widgets: BUILTIN_PRESETS[0].widgets.map(w => ({ ...w }))
         };
+        // Also restore if user ever had legacy v1 prefs under older keys
+        const legacyV1 = (() => {
+            try {
+                return JSON.parse(localStorage.getItem('thrive_desk_prefs_v1') || localStorage.getItem('thrive_desk_studio_prefs_v1') || 'null');
+            } catch { return null; }
+        })();
         try {
-            const saved = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+            const raw = localStorage.getItem(PREF_KEY);
+            const saved = raw ? JSON.parse(raw) : (legacyV1 || {});
             return { ...def, ...saved, widgets: Array.isArray(saved.widgets) ? saved.widgets : def.widgets };
         } catch { return def; }
     }
-    function savePrefs() { saveJSON(PREF_KEY, _prefs); }
+    function savePrefs() {
+        _prefs._updatedAt = Date.now();
+        saveJSON(PREF_KEY, _prefs);
+    }
 
     function loadHabits() {
         const today = todayLocal();
@@ -538,10 +819,17 @@ const ThriveDesk = (() => {
         updateDynamicIsland();
     }
 
-    function applyWallpaper() {
+    async function applyWallpaper() {
         const el = document.getElementById('desk-wallpaper');
         if (!el) return;
-        const data = localStorage.getItem(WALL_KEY);
+        let data = null;
+        try { data = (await dbGet('appState', WALL_IDB_KEY))?.value || null; } catch {}
+        // One-time silent migration from localStorage -> IndexedDB to prevent 5MB QuotaExceededError!
+        const legacy = localStorage.getItem(WALL_KEY);
+        if (legacy) {
+            data = data || legacy;
+            try { await dbPut('appState', { key: WALL_IDB_KEY, value: legacy }); localStorage.removeItem(WALL_KEY); } catch {}
+        }
         if (data) {
             el.style.backgroundImage = `url("${data}")`;
             document.body.classList.add('has-wallpaper');
@@ -556,8 +844,8 @@ const ThriveDesk = (() => {
         const reader = new FileReader();
         reader.onload = ev => {
             const img = new Image();
-            img.onload = () => {
-                // Resize for Tab A 10.1 memory & fast localStorage persistence
+            img.onload = async () => {
+                // Resize for Tab A 10.1 memory & save directly in IndexedDB (keeps localStorage tiny & safe!)
                 const maxW = 1440;
                 const scale = Math.min(1, maxW / img.width);
                 const c = document.createElement('canvas');
@@ -565,10 +853,11 @@ const ThriveDesk = (() => {
                 c.height = Math.round(img.height * scale);
                 c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
                 try {
-                    const jpg = c.toDataURL('image/jpeg', 0.8);
-                    localStorage.setItem(WALL_KEY, jpg);
+                    const jpg = c.toDataURL('image/jpeg', 0.82);
+                    await dbPut('appState', { key: WALL_IDB_KEY, value: jpg });
+                    try { localStorage.removeItem(WALL_KEY); } catch {}
                     applyWallpaper();
-                    toast('Wallpaper applied 🖼️');
+                    toast('Wallpaper saved safely in DB 🖼️');
                 } catch {
                     toast('Image too large — try a smaller photo');
                 }
@@ -891,11 +1180,19 @@ const ThriveDesk = (() => {
 
     /* ===== POMODORO & GARDEN ===== */
     async function loadPomodoroStats() {
-        const all = await dbGetAll('pomodoro'), today = todayLocal();
+        let idbAll = [];
+        try { idbAll = await dbGetAll('pomodoro'); } catch {}
+        const lsMirror = loadJSON(VAULT_LS_KEY, null);
+        const all = mergePomoLists(idbAll, lsMirror?.pomodoro);
+        // Self-heal IndexedDB if any session existed in local mirror!
+        if (all.length > idbAll.length) {
+            try { await ThriveDB.putBatch('pomodoro', all); } catch {}
+        }
+        const today = todayLocal();
         const todays = all.filter(s => s.date === today).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
         _pomo.todayLog = todays;
         _pomo.sessionsToday = todays.length;
-        _pomo.minsToday = todays.reduce((s, x) => s + (x.durationMin || Math.round((x.duration || 0) / 60)), 0);
+        _pomo.minsToday = todays.reduce((s, x) => s + normPomoMin(x), 0);
         const dates = new Set(all.map(s => s.date));
         let st = 0; const d = new Date();
         for (let i = 0; i < 365; i++) {
@@ -945,6 +1242,8 @@ const ThriveDesk = (() => {
             await dbPut('pomodoro', entry);
             _pomo.todayLog = [entry, ...(_pomo.todayLog || [])];
             _pomo.sessionsToday++; _pomo.minsToday += elapsedMin; _pomo.fruitProgressMin += elapsedMin;
+            // Immediately mirror focus session to Triple-Vault!
+            flushVault(false).catch(() => {});
             const fruit = FRUITS.find(f => f.id === _pomo.fruitId) || FRUITS[0];
             if (_pomo.fruitProgressMin >= fruit.stageTime) {
                 _pomo.collection[fruit.id] = (_pomo.collection[fruit.id] || 0) + 1;
@@ -2160,7 +2459,11 @@ const ThriveDesk = (() => {
 
         // Wallpaper upload/clear
         document.getElementById('opt-wallpaper-file').onchange = e => handleWallpaperUpload(e.target.files?.[0]);
-        document.getElementById('btn-clear-wallpaper').onclick = () => { localStorage.removeItem(WALL_KEY); applyWallpaper(); toast('Wallpaper cleared'); };
+        document.getElementById('btn-clear-wallpaper').onclick = async () => {
+            try { localStorage.removeItem(WALL_KEY); } catch {}
+            try { await dbRemove('appState', WALL_IDB_KEY); } catch {}
+            applyWallpaper(); toast('Wallpaper cleared');
+        };
 
         // Display & Addon switches
         const bindChk = (id, key, cb) => {
@@ -2205,15 +2508,83 @@ const ThriveDesk = (() => {
             mantra.value = _prefs.customMantra || '';
             mantra.oninput = () => { _prefs.customMantra = mantra.value; savePrefs(); tickClock(true); };
         }
-        document.getElementById('btn-full-backup')?.addEventListener('click', () => {
-            const snap = {};
-            for (let i = 0; i < localStorage.length; i++) {
-                const k = localStorage.key(i);
-                if (k && k.startsWith('thrive_desk_')) snap[k] = localStorage.getItem(k);
+        // Triple-Vault Sync ID & Sync Now
+        const syncInp = document.getElementById('opt-sync-id');
+        if (syncInp) syncInp.value = getSyncId();
+        document.getElementById('btn-save-sync-id')?.addEventListener('click', async () => {
+            const clean = (syncInp?.value || 'default').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40) || 'default';
+            localStorage.setItem(SYNC_ID_KEY, clean);
+            if (syncInp) syncInp.value = clean;
+            toast(`Sync ID set: ${clean}`);
+            await reconcileVaultOnBoot();
+        });
+        document.getElementById('btn-sync-now')?.addEventListener('click', async () => {
+            setVaultStatus('↻ Syncing Vault…', 'Merging sessions, presets & customizations…');
+            await flushVault(false);
+            await reconcileVaultOnBoot();
+            toast('Triple-Vault synced ✓');
+        });
+        document.getElementById('btn-log-manual-pomo')?.addEventListener('click', () => {
+            openModal('Log Completed Focus Session', `
+                <form class="stack-form" id="mpomo-form">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap">
+                        ${[15,25,30,45,60,90].map(m => `<button type="button" class="chip-btn mp-q" data-m="${m}">${m}m</button>`).join('')}
+                    </div>
+                    <input type="number" id="mpomo-min" min="1" max="360" value="45" required placeholder="Minutes">
+                    <input type="text" id="mpomo-task" value="Deep Focus" maxlength="60" placeholder="Session label">
+                    <button type="submit" class="btn-solid">Save to Today’s Log</button>
+                </form>`, b => {
+                b.querySelectorAll('.mp-q').forEach(q => q.onclick = () => { b.querySelector('#mpomo-min').value = q.dataset.m; });
+                b.querySelector('#mpomo-form').onsubmit = async e => {
+                    e.preventDefault();
+                    const mins = Math.max(1, parseInt(b.querySelector('#mpomo-min').value, 10) || 25);
+                    const task = b.querySelector('#mpomo-task').value.trim() || 'Deep Focus';
+                    const entry = { id: 'pd_m_' + Date.now(), date: todayLocal(), durationMin: mins, duration: mins * 60, task, completedAt: Date.now() };
+                    await dbPut('pomodoro', entry);
+                    _pomo.todayLog = [entry, ...(_pomo.todayLog || [])];
+                    _pomo.sessionsToday++; _pomo.minsToday += mins; _pomo.fruitProgressMin += mins;
+                    await flushVault(false);
+                    updatePomoUI(); renderGarden();
+                    if (_prefs.widgets.some(w => w.id === 'pomodoro')) hydrateWidget('pomodoro');
+                    closeModal();
+                    toast(`Logged +${mins}m focus ✓`);
+                };
+            });
+        });
+
+        document.getElementById('btn-full-backup')?.addEventListener('click', async () => {
+            const payload = await buildVaultPayload();
+            const stores = {};
+            for (const st of ['todos','reminders','milestones','goals','expenses']) {
+                try { stores[st] = await dbGetAll(st); } catch { stores[st] = []; }
             }
-            const blob = new Blob([JSON.stringify({ app: 'thrive_desk', ts: new Date().toISOString(), storage: snap }, null, 2)], { type: 'application/json' });
+            const blob = new Blob([JSON.stringify({ app: 'thrive_desk', version: 2, ts: new Date().toISOString(), vault: payload, storage: payload.kv, stores }, null, 2)], { type: 'application/json' });
             const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `thrive_desk_full_${todayLocal()}.json`; a.click();
             toast('Full Desk backup saved 💾');
+        });
+        document.getElementById('btn-full-restore')?.addEventListener('click', () => document.getElementById('opt-full-restore-file')?.click());
+        document.getElementById('opt-full-restore-file')?.addEventListener('change', e => {
+            const file = e.target.files?.[0]; if (!file) return;
+            const r = new FileReader();
+            r.onload = async ev => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    const v = parsed.vault || { kv: parsed.storage || {} };
+                    await applyRecoveredVault(v, true);
+                    if (parsed.stores && typeof parsed.stores === 'object') {
+                        for (const [st, rows] of Object.entries(parsed.stores)) {
+                            if (Array.isArray(rows) && rows.length) {
+                                try { await ThriveDB.putBatch(st, rows); } catch {}
+                            }
+                        }
+                    }
+                    await loadPomodoroStats();
+                    await flushVault(false);
+                    renderWidgetGrid();
+                    toast('Full Desk restored safely ✓');
+                } catch { toast('Invalid backup JSON'); }
+            };
+            r.readAsText(file);
         });
 
         // MIT Banner live input & done button
@@ -2586,8 +2957,17 @@ const ThriveDesk = (() => {
     }
 
     async function init() {
-        // Auto-enable Low-FX smoothly on low-RAM tablets (<= 3 GB RAM like Tab A 10.1 2019) on first launch
-        if (!localStorage.getItem(PREF_KEY) && navigator.deviceMemory && navigator.deviceMemory <= 3) {
+        // Strip transient update cache-buster param (?u=...) cleanly without reload
+        try {
+            const sp = new URLSearchParams(location.search);
+            if (sp.has('u')) {
+                sp.delete('u');
+                const qs = sp.toString();
+                history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+            }
+        } catch {}
+        // Auto-enable Low-FX smoothly ONLY on truly brand-new low-RAM tablets (no saved prefs or mirror!)
+        if (!localStorage.getItem(PREF_KEY) && !localStorage.getItem(VAULT_LS_KEY) && navigator.deviceMemory && navigator.deviceMemory <= 3) {
             _prefs.lowFx = true;
             _prefs.blurPx = 0;
         }
@@ -2604,14 +2984,19 @@ const ThriveDesk = (() => {
         setInterval(tickClock, 1000);
         startSweepLoop();
         if (typeof TabletGames !== 'undefined') TabletGames.init();
-        // Hydrate DB-backed stats, weather, battery & addons without blocking first paint!
+        // Hydrate DB-backed stats + Triple-Vault recovery without blocking first paint!
         (async () => {
             await seedIfEmpty();
-            await loadPomodoroStats();
+            await reconcileVaultOnBoot();
             _prefs.widgets.forEach(w => {
-                if (['todos','goals','calendar','agenda','milestones','finance'].includes(w.id)) hydrateWidget(w.id);
+                if (['todos','goals','calendar','agenda','milestones','finance','metrics'].includes(w.id)) hydrateWidget(w.id);
             });
         })();
+        // Flush Triple-Vault safely whenever leaving/updating the tab
+        window.addEventListener('pagehide', () => { flushVault(true); });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') flushVault(true);
+        });
         const defer = fn => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 900 }) : setTimeout(fn, 180));
         defer(() => {
             restartQuoteAuto();
@@ -2632,7 +3017,7 @@ const ThriveDesk = (() => {
         window.addEventListener('online', updNet); window.addEventListener('offline', updNet); updNet();
     }
 
-    return { init, switchView, openStandBy, refreshGameWidget: () => { if (_prefs.widgets.some(w => w.id === 'games')) hydrateWidget('games'); } };
+    return { init, switchView, openStandBy, flushVault, scheduleVaultSync, refreshGameWidget: () => { if (_prefs.widgets.some(w => w.id === 'games')) hydrateWidget('games'); } };
 })();
 
 window.ThriveDesk = ThriveDesk;

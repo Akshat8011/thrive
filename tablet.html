@@ -281,8 +281,8 @@
 
                         <div class="desk-card focus-log-card">
                             <div class="card-head">
-                                <h4>Today’s Log</h4>
-                                <span id="focus-log-badge" class="focus-count-badge mono">0</span>
+                                <h4>Today’s Log <span id="focus-log-badge" class="focus-count-badge mono">0</span></h4>
+                                <button class="link-btn" id="btn-log-manual-pomo" title="Manually log a completed session">+ Log Past</button>
                             </div>
                             <div id="focus-session-log" class="focus-session-log"></div>
                         </div>
@@ -933,9 +933,21 @@
                     </div>
                 </div>
 
+                <div class="vault-status-card">
+                    <div class="vault-status-head">
+                        <strong id="vault-status-lbl">🔒 Triple-Vault Active</strong>
+                        <button class="chip-btn" id="btn-sync-now" style="min-height:28px;padding:3px 10px;font-size:0.7rem">↻ Sync Now</button>
+                    </div>
+                    <small id="vault-status-sub">Sessions, presets & customizations auto-mirror to Local + IndexedDB + Server so updates never wipe your data.</small>
+                    <div class="inline-form" style="margin:6px 0 0">
+                        <input type="text" id="opt-sync-id" class="drawer-input" placeholder="Sync ID (e.g. akshat)" maxlength="32" aria-label="Sync Profile ID">
+                        <button class="chip-btn primary-chip" id="btn-save-sync-id">Save ID</button>
+                    </div>
+                </div>
+
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v32</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v33</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-evening-review">🌙 Evening Review</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>
@@ -945,10 +957,12 @@
                     <button class="chip-btn" id="btn-import-backup">📂 Restore Data</button>
                     <button class="chip-btn" id="btn-export-look">🎨 Export Style</button>
                     <button class="chip-btn" id="btn-import-look">📥 Import Style</button>
-                    <button class="chip-btn" id="btn-full-backup" style="grid-column:span 2;justify-content:center">🧰 Backup Full Desk (All Addons & Games)</button>
+                    <button class="chip-btn" id="btn-full-backup" style="justify-content:center">🧰 Full Desk Backup</button>
+                    <button class="chip-btn" id="btn-full-restore" style="justify-content:center">♻️ Full Desk Restore</button>
                     <button class="chip-btn" id="btn-open-classic" style="grid-column:span 2;justify-content:center">📱 Switch to Classic Thrive</button>
                 </div>
                 <input type="file" id="opt-import-look-file" accept=".json" hidden>
+                <input type="file" id="opt-full-restore-file" accept=".json" hidden>
             </div>
 
             <!-- Widgets Tab (35 Live Widgets!) -->

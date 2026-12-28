@@ -2239,3 +2239,13 @@ body.standby-open .top-micro-bar { display: none !important; }
 .metrics-bars span { display: block; font-size: 0.6rem; color: var(--text-3); text-transform: uppercase; }
 .metrics-bars b { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text); }
 
+/* Triple-Vault Status Card */
+.vault-status-card {
+    margin: 12px 0; padding: 11px 12px; border-radius: 14px;
+    background: var(--input-bg); border: 1px solid var(--good);
+    display: flex; flex-direction: column; gap: 5px;
+}
+.vault-status-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vault-status-head strong { font-size: 0.78rem; color: var(--good); }
+.vault-status-card small { font-size: 0.69rem; color: var(--text-2); line-height: 1.38; }
+
