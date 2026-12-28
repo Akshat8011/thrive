@@ -413,7 +413,7 @@
                             <defs>
                                 <linearGradient id="pomoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                                     <stop offset="0%" style="stop-color:var(--accent-purple)"/>
-                                    <stop offset="100%" style="stop-color:var(--danger)"/>
+                                    <stop offset="100%" style="stop-color:var(--accent-cyan, #38BDF8)"/>
                                 </linearGradient>
                             </defs>
                             <circle cx="150" cy="150" r="135" class="ring-bg"/>
@@ -744,14 +744,21 @@
 
                 <div class="focus-timer-container">
                     <svg id="focus-ring" class="focus-ring" viewBox="0 0 340 340">
+                        <defs>
+                            <linearGradient id="classicFocusGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:var(--accent-purple, #8B5CF6)"/>
+                                <stop offset="100%" style="stop-color:var(--accent-cyan, #38BDF8)"/>
+                            </linearGradient>
+                        </defs>
                         <circle cx="170" cy="170" r="150" class="focus-ring-bg"/>
-                        <circle id="focus-progress" cx="170" cy="170" r="150" class="focus-ring-fill" stroke-dasharray="942.48" stroke-dashoffset="0"/>
+                        <circle id="focus-progress" cx="170" cy="170" r="150" class="focus-ring-fill" stroke="url(#classicFocusGrad)" stroke-dasharray="942.48" stroke-dashoffset="0"/>
+                        <circle cx="170" cy="170" r="128" class="focus-ring-inner"/>
                     </svg>
                     <div class="focus-center">
-                        <span id="focus-time" class="focus-time">25:00</span>
                         <span id="focus-label" class="focus-label">Deep Focus</span>
-                        <div id="focus-paused-info" class="hidden" style="margin-top: 8px; font-size: 0.85rem; color: var(--text-muted);">
-                            Paused: <span id="focus-paused-time" style="font-weight: 600; color: var(--primary);">--:--</span>
+                        <span id="focus-time" class="focus-time">25:00</span>
+                        <div id="focus-paused-info" class="focus-paused-chip hidden">
+                            Paused: <span id="focus-paused-time">--:--</span>
                         </div>
                     </div>
                 </div>

@@ -849,7 +849,11 @@ const ThriveDesk = (() => {
         const m = minutes ?? (mode === 'focus' ? _pomo.focusMin : mode === 'short' ? (_prefs.shortBreakMin || 5) : (_prefs.longBreakMin || 15));
         if (mode === 'focus' && minutes) _pomo.focusMin = minutes;
         _pomo.totalSec = m * 60; _pomo.remaining = _pomo.totalSec;
-        document.querySelectorAll('.fmode-tab').forEach(b => b.classList.toggle('active', b.dataset.fmode === mode));
+        document.querySelectorAll('.fmode-tab').forEach(b => {
+            const on = b.dataset.fmode === mode;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', String(on));
+        });
         document.querySelectorAll('.fpreset').forEach(b => b.classList.toggle('active', mode === 'focus' && parseInt(b.dataset.min, 10) === m));
         document.querySelectorAll('.mp-btn').forEach(b => b.classList.toggle('active', mode === 'focus' && parseInt(b.dataset.min, 10) === m));
         updatePomoUI();
@@ -891,20 +895,90 @@ const ThriveDesk = (() => {
         } else { toast('☕ Break done — ready!'); setPomoMode('focus', _pomo.focusMin); }
         renderGarden();
     }
+    function buildFocusTicks() {
+        const g = document.getElementById('focus-dial-ticks');
+        if (!g || g.childElementCount) return;
+        const ns = 'http://www.w3.org/2000/svg';
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < 60; i++) {
+            const major = i % 5 === 0;
+            const ang = (i * 6) * Math.PI / 180;
+            const rOuter = 154;
+            const rInner = major ? 148 : 151;
+            const line = document.createElementNS(ns, 'line');
+            line.setAttribute('x1', (160 + rInner * Math.cos(ang)).toFixed(2));
+            line.setAttribute('y1', (160 + rInner * Math.sin(ang)).toFixed(2));
+            line.setAttribute('x2', (160 + rOuter * Math.cos(ang)).toFixed(2));
+            line.setAttribute('y2', (160 + rOuter * Math.sin(ang)).toFixed(2));
+            if (major) line.setAttribute('class', 'major');
+            frag.appendChild(line);
+        }
+        g.appendChild(frag);
+    }
+    function fmtETA(secLeft) {
+        const end = new Date(Date.now() + Math.max(0, secLeft) * 1000);
+        const h = end.getHours(), m = String(end.getMinutes()).padStart(2, '0');
+        if (_prefs.use24h) return `${String(h).padStart(2, '0')}:${m}`;
+        const h12 = h % 12 || 12;
+        return `${h12}:${m} ${h >= 12 ? 'PM' : 'AM'}`;
+    }
     function updatePomoUI() {
         const ts = fmtMMSS(_pomo.remaining);
-        const pct = _pomo.totalSec ? (_pomo.totalSec - _pomo.remaining) / _pomo.totalSec : 0;
+        const pct = _pomo.totalSec ? Math.min(1, Math.max(0, (_pomo.totalSec - _pomo.remaining) / _pomo.totalSec)) : 0;
+        const isPaused = !_pomo.running && _pomo.remaining < _pomo.totalSec;
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
         set('focus-big-time', ts);
         document.getElementById('focus-arc-fill')?.setAttribute('stroke-dashoffset', (892.21 * (1 - pct)).toFixed(2));
-        document.querySelector('.focus-left')?.classList.toggle('running', _pomo.running);
-        set('focus-phase-label', _pomo.running ? (_pomo.mode === 'focus' ? 'DEEP FOCUS IN PROGRESS' : 'RECHARGE BREAK') : (_pomo.remaining < _pomo.totalSec ? 'PAUSED' : (_pomo.mode === 'focus' ? 'READY TO FOCUS' : 'BREAK READY')));
-        set('focus-toggle', _pomo.running ? '⏸ Pause' : (_pomo.remaining < _pomo.totalSec ? '▶ Resume' : '▶ Start Focus'));
+        document.getElementById('focus-arc-knob')?.setAttribute('transform', `rotate(${(pct * 360).toFixed(2)} 160 160)`);
+        const stage = document.getElementById('focus-stage');
+        if (stage) stage.dataset.pomoMode = _pomo.mode;
+        const fl = document.querySelector('.focus-left');
+        if (fl) {
+            fl.classList.toggle('running', _pomo.running);
+            fl.classList.toggle('paused', isPaused);
+        }
+        const phaseTxt = _pomo.running
+            ? (_pomo.mode === 'focus' ? 'DEEP FOCUS' : _pomo.mode === 'long' ? 'LONG BREAK' : 'SHORT BREAK')
+            : (isPaused ? 'PAUSED' : (_pomo.mode === 'focus' ? 'READY' : 'BREAK READY'));
+        set('focus-phase-label', phaseTxt);
+        set('focus-eta', _pomo.running
+            ? `Ends at ${fmtETA(_pomo.remaining)}`
+            : (isPaused ? `${Math.round(pct * 100)}% complete` : `Finishes ~${fmtETA(_pomo.remaining)}`));
+
+        const tLabel = document.getElementById('focus-toggle-label');
+        const tIcon = document.getElementById('focus-toggle-icon');
+        if (tLabel) {
+            tLabel.textContent = _pomo.running ? 'Pause' : (isPaused ? 'Resume' : (_pomo.mode === 'focus' ? 'Start Focus' : 'Start Break'));
+        } else {
+            set('focus-toggle', _pomo.running ? 'Pause' : (isPaused ? 'Resume' : 'Start Focus'));
+        }
+        if (tIcon) {
+            tIcon.innerHTML = _pomo.running
+                ? '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'
+                : '<polygon points="6,4 20,12 6,20"/>';
+        }
+        const every = Math.max(2, parseInt(_prefs.longEvery || 4, 10));
         const dots = document.getElementById('focus-round-dots');
-        if (dots) dots.innerHTML = [1,2,3,4].map(i => `<i class="${i < _pomo.session ? 'done' : ''}"></i>`).join('');
+        if (dots) {
+            dots.innerHTML = Array.from({ length: every }, (_, idx) => {
+                const n = idx + 1;
+                const cls = n < _pomo.session ? 'done' : (n === _pomo.session ? 'current' : '');
+                return `<i class="${cls}"></i>`;
+            }).join('');
+        }
+        set('focus-round-text', `Round ${Math.min(_pomo.session, every)} of ${every}`);
         set('fstat-sessions', _pomo.sessionsToday);
-        set('fstat-mins', _pomo.minsToday >= 60 ? `${Math.floor(_pomo.minsToday/60)}h ${_pomo.minsToday%60}m` : `${_pomo.minsToday}m`);
+        const fMinsStr = _pomo.minsToday >= 60 ? `${Math.floor(_pomo.minsToday/60)}h ${_pomo.minsToday%60}m` : `${_pomo.minsToday}m`;
+        set('fstat-mins', fMinsStr);
         set('fstat-streak', _pomo.streak);
+        const quota = Math.max(30, parseInt(_prefs.dailyQuotaMin || 240, 10));
+        const qPct = Math.min(100, Math.round((_pomo.minsToday / quota) * 100));
+        set('fstat-quota-text', `${fMinsStr} / ${(quota / 60).toFixed(1)}h · ${qPct}%`);
+        const qFill = document.getElementById('fstat-quota-fill');
+        if (qFill) {
+            qFill.style.width = `${qPct}%`;
+            qFill.classList.toggle('is-complete', qPct >= 100);
+        }
         const rpill = document.getElementById('rail-pomo-pill'); if (rpill) { rpill.textContent = ts; rpill.classList.toggle('hidden', !_pomo.running); }
         const sbp = document.getElementById('sb-pomo-pill'); if (sbp) { sbp.textContent = `${_pomo.mode === 'focus' ? '⏱ Focus' : '☕ Break'} • ${ts}`; sbp.classList.toggle('hidden', !_pomo.running && _pomo.remaining === _pomo.totalSec); }
         set('mini-pomo-time', ts);
@@ -2154,7 +2228,9 @@ const ThriveDesk = (() => {
         document.getElementById('focus-zen-toggle').onclick = () => {
             _focusZen = !_focusZen;
             document.getElementById('focus-stage').classList.toggle('zen', _focusZen);
-            toast(_focusZen ? 'Zen Focus ON ◎' : 'Zen Focus OFF');
+            const zbtn = document.getElementById('focus-zen-toggle');
+            if (zbtn) { zbtn.classList.toggle('active', _focusZen); zbtn.setAttribute('aria-pressed', String(_focusZen)); }
+            toast(_focusZen ? 'Zen Focus ON' : 'Zen Focus OFF');
         };
 
         // Calendar
@@ -2232,6 +2308,7 @@ const ThriveDesk = (() => {
         renderStudioAccents();
         renderPresetChips();
         wireEvents();
+        buildFocusTicks();
         renderWidgetGrid();
         updateQuoteDisplays();
         tickClock(true);

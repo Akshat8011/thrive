@@ -605,10 +605,21 @@ select {
 
 /* ===== Focus Overlay ===== */
 .focus-overlay {
-    position: fixed; inset: 0; z-index: 999;
-    background: var(--bg-card);
+    position: fixed; inset: 0; z-index: 1200;
+    background: linear-gradient(160deg, var(--bg-primary, #F5F7FB) 0%, var(--bg-card) 55%, var(--bg-input) 100%);
     display: flex; align-items: stretch;
-    animation: focusFadeIn 0.5s var(--ease-out);
+    animation: focusFadeIn 0.28s var(--ease-out);
+}
+body:has(#focus-overlay:not(.hidden)) #vita-orb {
+    opacity: 0; pointer-events: none;
+}
+[data-theme="dark"] .focus-overlay {
+    background: linear-gradient(160deg, #090C14 0%, #0E1320 55%, #090D16 100%);
+}
+.focus-overlay::before {
+    content: ''; position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 2;
+    background: linear-gradient(90deg, transparent, var(--accent-purple, #8B5CF6), var(--accent-cyan, #38BDF8), transparent);
+    opacity: 0.7; pointer-events: none;
 }
 @keyframes focusFadeIn { from { opacity: 0; } to { opacity: 1; } }
 
@@ -696,44 +707,85 @@ select {
 /* --- Main Focus Content --- */
 .focus-content {
     flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: var(--space-xl); position: relative;
+    padding: clamp(20px, 4vh, 40px) var(--space-lg); position: relative; gap: clamp(20px, 3.6vh, 32px);
 }
 .focus-quote {
-    font-size: 1rem; color: var(--text-secondary); font-style: italic;
-    max-width: 500px; text-align: center; margin-bottom: var(--space-2xl);
-    line-height: 1.6; min-height: 2.5em; transition: opacity 0.5s;
+    font-size: clamp(0.95rem, 1.5vw, 1.08rem); color: var(--text-secondary); font-style: italic;
+    max-width: 520px; text-align: center; margin: 0;
+    line-height: 1.55; min-height: 2.2em; transition: opacity 0.4s;
+    padding: 0 16px; border-left: none;
 }
 .focus-timer-container {
-    position: relative; width: 300px; height: 300px;
+    position: relative; width: min(336px, 82vw); aspect-ratio: 1;
     display: flex; align-items: center; justify-content: center;
     border-radius: 50%;
-    box-shadow: 0 16px 48px rgba(0,0,0,0.04), inset 0 0 0 1px var(--border);
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid var(--border);
+    box-shadow: 0 18px 46px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
-[data-theme="dark"] .focus-timer-container { box-shadow: 0 16px 48px rgba(0,0,0,0.35), inset 0 0 0 1px var(--border); }
+[data-theme="dark"] .focus-timer-container {
+    background: rgba(15, 21, 35, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48), inset 0 2px 20px rgba(0, 0, 0, 0.32);
+}
+.focus-timer-container::before {
+    content: ''; position: absolute; inset: 4px; border-radius: 50%; pointer-events: none;
+    background: repeating-conic-gradient(from -1deg, rgba(15,23,42,0.16) 0deg 1.2deg, transparent 1.2deg 6deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 6px));
+}
+[data-theme="dark"] .focus-timer-container::before {
+    background: repeating-conic-gradient(from -1deg, rgba(255,255,255,0.20) 0deg 1.2deg, transparent 1.2deg 6deg);
+}
 .focus-ring { width: 100%; height: 100%; position: absolute; inset: 0; transform: rotate(-90deg); pointer-events: none; }
-.focus-ring-bg { fill: none; stroke: var(--bg-input); stroke-width: 14; }
-.focus-ring-fill { fill: none; stroke: var(--accent-purple); stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
-[data-theme="dark"] .focus-ring-fill { stroke: var(--danger); }
-.focus-center { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; max-width: 76%; }
+.focus-ring-bg { fill: none; stroke: rgba(15, 23, 42, 0.08); stroke-width: 8; }
+[data-theme="dark"] .focus-ring-bg { stroke: rgba(255, 255, 255, 0.08); }
+.focus-ring-fill { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 0.5s linear; }
+.focus-ring-inner { fill: none; stroke: var(--border); stroke-width: 1; }
+.focus-center { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; max-width: 74%; }
 .focus-time {
-    font-family: var(--font-display); font-weight: 800; font-size: clamp(2.6rem, 9vw, 3.6rem);
+    font-family: var(--font-display); font-weight: 800; font-size: clamp(2.85rem, 10vw, 4.1rem);
     font-variant-numeric: tabular-nums;
-    color: var(--text-primary); line-height: 1; letter-spacing: -1.5px;
+    color: var(--text-primary); line-height: 0.96; letter-spacing: -0.04em;
 }
-.focus-label { font-size: 0.85rem; color: var(--text-secondary); font-weight: 600; text-transform: uppercase; letter-spacing: 1.5px; margin-top: 6px; }
+.focus-label {
+    font-size: 0.68rem; color: var(--accent-purple, #8B5CF6); font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.14em;
+    padding: 4px 12px; border-radius: 99px;
+    background: rgba(139, 92, 246, 0.12); border: 1px solid rgba(139, 92, 246, 0.28);
+}
+.focus-paused-chip {
+    font-size: 0.78rem; color: var(--text-secondary);
+    padding: 3px 10px; border-radius: 99px;
+    background: var(--bg-input); border: 1px solid var(--border);
+}
+.focus-paused-chip span { font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; }
 
 /* --- Controls --- */
-.focus-overlay-controls { display: flex; gap: var(--space-sm); margin-top: var(--space-2xl); flex-wrap: wrap; justify-content: center; }
+.focus-overlay-controls { display: flex; gap: 10px; margin: 0; flex-wrap: wrap; justify-content: center; }
 .btn-focus-pill {
     background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border);
-    padding: 0 24px; height: 52px; border-radius: 26px;
-    font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.2s;
-    display: flex; align-items: center; gap: 6px;
+    padding: 0 24px; height: 50px; border-radius: 99px;
+    font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: background 0.16s, border-color 0.16s, transform 0.14s;
+    display: inline-flex; align-items: center; gap: 7px;
 }
-.btn-focus-pill:hover { background: var(--bg-glass-heavy); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
-.btn-focus-pill .ficon { font-size: 1.1rem; }
-.btn-focus-danger { color: var(--danger); border-color: rgba(239,68,68,0.25); }
-.btn-focus-danger:hover { background: rgba(239,68,68,0.08); }
+.btn-focus-pill:hover { background: var(--bg-glass-heavy); border-color: var(--accent-purple, #8B5CF6); transform: translateY(-1px); }
+.btn-focus-pill:active { transform: scale(0.97); }
+.btn-focus-pill .ficon { font-size: 1rem; }
+.btn-focus-danger { color: var(--danger); border-color: rgba(239,68,68,0.28); background: rgba(239,68,68,0.06); }
+.btn-focus-danger:hover { background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.45); }
+.focus-break-picker {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 12px 16px; border-radius: 16px;
+    background: var(--bg-input); border: 1px solid var(--border);
+}
+.focus-break-picker .break-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 700; }
+.focus-break-picker .break-options { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.focus-break-picker .break-options button {
+    padding: 6px 13px; border-radius: 99px; border: 1px solid var(--border);
+    background: var(--bg-card); color: var(--text-primary); font-size: 0.82rem; font-weight: 600; cursor: pointer;
+}
+.focus-break-picker .break-options button:hover { border-color: var(--accent-purple, #8B5CF6); color: var(--accent-purple, #8B5CF6); }
 
 /* === Focus Music Player === */
 .focus-music-btn {
@@ -937,11 +989,11 @@ select {
 
 /* --- Seed Modal --- */
 .seed-modal { padding: 0; }
-.seed-subtitle { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px; text-align: center; }
-.seed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.seed-subtitle { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 12px; text-align: center; }
+.seed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-bottom: 12px; }
 .seed-card {
     background: var(--bg-input); border: 2px solid var(--border); border-radius: var(--radius-lg);
-    padding: 14px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 3px;
     cursor: pointer; transition: all 0.2s; position: relative;
 }
 .seed-card:hover { border-color: var(--text-muted); transform: translateY(-3px); box-shadow: 0 6px 16px rgba(0,0,0,0.08); }
@@ -956,7 +1008,7 @@ select {
     font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
 }
 .seed-resume { font-size: 0.65rem; color: var(--success); font-weight: 700; margin-top: 2px; }
-.seed-actions { text-align: center; margin-top: 8px; }
+.seed-actions { text-align: center; margin-top: 12px; padding-bottom: 14px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
 
 /* --- Fruit Collection Grid --- */
 .garden-collection-card { padding: var(--space-md); }
