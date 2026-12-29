@@ -734,16 +734,19 @@
 
             <!-- Clock & Analog Dial Lab -->
             <div class="stab-panel" data-stab="clock">
-                <h4 class="drawer-label">Clock Mode</h4>
+                <h4 class="drawer-label">8 Clock Modes</h4>
                 <div class="backdrop-grid" id="studio-clock-style">
                     <button data-clock="editorial">Editorial</button>
                     <button data-clock="analog">Real Analog</button>
-                    <button data-clock="flip">Flip</button>
+                    <button data-clock="flip">3D Flip</button>
                     <button data-clock="digital">Mono</button>
                     <button data-clock="word">Word Clock</button>
+                    <button data-clock="stacked">Stacked</button>
+                    <button data-clock="matrix">Dot Matrix</button>
+                    <button data-clock="binary">Binary LED</button>
                 </div>
 
-                <h4 class="drawer-label" style="margin-top:16px;">Analog Dial Skin (7 Real Dials)</h4>
+                <h4 class="drawer-label" style="margin-top:16px;">Analog Dial Skin (10 Real Dials)</h4>
                 <div class="backdrop-grid" id="studio-analog-skin">
                     <button data-as="swiss">Swiss</button>
                     <button data-as="braun">Braun</button>
@@ -752,9 +755,52 @@
                     <button data-as="nothing">Dot</button>
                     <button data-as="diver">Diver</button>
                     <button data-as="bauhaus">Bauhaus</button>
+                    <button data-as="pilot">Pilot</button>
+                    <button data-as="nomos">Nomos</button>
+                    <button data-as="cyber">Cyber</button>
                 </div>
 
-                <h4 class="drawer-label" style="margin-top:16px;">Seconds Style (Digital / Editorial)</h4>
+                <h4 class="drawer-label" style="margin-top:14px;">Analog Hand Style</h4>
+                <div class="segmented" id="studio-analog-hands">
+                    <button data-ah="auto">Auto</button>
+                    <button data-ah="classic">Classic</button>
+                    <button data-ah="sword">Sword</button>
+                    <button data-ah="needle">Needle</button>
+                    <button data-ah="bold">Bold</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Clock Color Tint &amp; Weight</h4>
+                <div class="fcust-swatches" id="studio-clock-tint">
+                    <button type="button" data-ct="" class="active">Auto</button>
+                    <button type="button" data-ct="#FFFFFF" style="background:#FFFFFF" title="Pure White"></button>
+                    <button type="button" data-ct="accent" style="background:var(--accent)" title="Accent"></button>
+                    <button type="button" data-ct="#F59E0B" style="background:#F59E0B" title="Warm Gold"></button>
+                    <button type="button" data-ct="#10B981" style="background:#10B981" title="Emerald"></button>
+                    <button type="button" data-ct="#38BDF8" style="background:#38BDF8" title="Ice Blue"></button>
+                    <button type="button" data-ct="#FB7185" style="background:#FB7185" title="Coral"></button>
+                </div>
+                <div class="segmented" id="studio-clock-weight" style="margin-top:8px">
+                    <button data-cw="normal">Normal</button>
+                    <button data-cw="thin">Thin</button>
+                    <button data-cw="heavy">Heavy</button>
+                    <button data-cw="italic">Italic</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Separator &amp; Frame</h4>
+                <div class="segmented" id="studio-clock-sep">
+                    <button data-sep=":">Colon :</button>
+                    <button data-sep="·">Dot ·</button>
+                    <button data-sep="|">Bar |</button>
+                    <button data-sep=" ">Space</button>
+                </div>
+                <div class="segmented" id="studio-clock-frame" style="margin-top:8px">
+                    <button data-cf="none">No Frame</button>
+                    <button data-cf="hair">Hairline</button>
+                    <button data-cf="pill">Accent</button>
+                    <button data-cf="bezel">Bezel</button>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Seconds Style (Digital / Editorial)</h4>
                 <div class="segmented" id="studio-sec-style">
                     <button data-ss="badge">Pill</button>
                     <button data-ss="ring">Ring</button>
@@ -762,7 +808,7 @@
                     <button data-ss="off">Off</button>
                 </div>
 
-                <h4 class="drawer-label" style="margin-top:16px;">Clock Scale</h4>
+                <h4 class="drawer-label" style="margin-top:14px;">Clock Scale</h4>
                 <div class="slider-row">
                     <input type="range" id="opt-clock-scale" min="75" max="135" value="100">
                     <span id="opt-clock-scale-val" class="mono">100%</span>
@@ -780,8 +826,20 @@
                 <div class="setting-row"><div><strong>Day Progress Bar</strong><small>Show % of day elapsed under clock</small></div><label class="switch"><input type="checkbox" id="opt-show-daybar"><span></span></label></div>
                 <div class="setting-row"><div><strong>Show Week Number</strong><small>Append ISO Wk# beside date</small></div><label class="switch"><input type="checkbox" id="opt-show-weeknum"><span></span></label></div>
                 <div class="setting-row"><div><strong>AM / PM Badge</strong><small>Show meridiem label (12h mode)</small></div><label class="switch"><input type="checkbox" id="opt-show-ampm"><span></span></label></div>
+                <div class="setting-row"><div><strong>Dual World-Clock Strip</strong><small>Show NYC · London · Tokyo under clock</small></div><label class="switch"><input type="checkbox" id="opt-dual-tz"><span></span></label></div>
+                <div class="setting-row"><div><strong>Sun Window &amp; Daylight</strong><small>Show sunrise / sunset pill under clock</small></div><label class="switch"><input type="checkbox" id="opt-clock-sun"><span></span></label></div>
 
-                <h4 class="drawer-label" style="margin-top:14px;">Date Format & Clock Alignment</h4>
+                <h4 class="drawer-label" style="margin-top:14px;">Quick Desk Alarm</h4>
+                <div class="alarm-card">
+                    <div class="inline-form" style="margin:0">
+                        <input type="time" id="opt-alarm-time" class="drawer-input" value="07:00" aria-label="Alarm time">
+                        <button type="button" class="chip-btn primary-chip" id="btn-set-alarm">Set Alarm</button>
+                        <button type="button" class="chip-btn hidden" id="btn-clear-alarm">Off</button>
+                    </div>
+                    <small id="alarm-status-lbl" style="font-size:0.7rem;color:var(--text-3)">No alarm set</small>
+                </div>
+
+                <h4 class="drawer-label" style="margin-top:14px;">Date Format &amp; Clock Alignment</h4>
                 <div class="segmented" id="studio-date-fmt">
                     <button data-df="full">Full</button>
                     <button data-df="short">Short</button>
@@ -1021,7 +1079,7 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v37</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v39</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-evening-review">🌙 Evening Review</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>

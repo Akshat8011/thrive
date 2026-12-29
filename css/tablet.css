@@ -2700,3 +2700,281 @@ body.standby-open .top-micro-bar { display: none !important; }
     .sf-card.sf-focus { --sf-w: 92px; --sf-h: 92px; --sf-fs: 3.4rem; --sf-r: 14px; }
 }
 
+/* =====================================================================
+   v38: CLOCK STUDIO EXPANSION — Stacked, Dot Matrix, Binary LED,
+   Color Tint, Weight, Frame, Dual TZ Strip, Sun Pill & Quick Desk Alarm
+   ===================================================================== */
+#studio-clock-tint button[data-ct=""] {
+    width: auto; padding: 0 9px; border-radius: 99px; font-size: 0.64rem;
+}
+#studio-clock-tint button.active {
+    border-color: var(--text);
+    box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Quick Desk Alarm Card inside Clock Studio */
+.alarm-card {
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 10px 12px; border-radius: 13px;
+    background: var(--input-bg); border: 1px solid var(--border);
+}
+.alarm-card.armed {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+.alarm-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 7px; border-radius: 99px;
+    background: var(--accent-soft); color: var(--accent);
+    font-family: var(--font-mono); font-size: 0.66rem; font-weight: 700;
+    white-space: nowrap;
+}
+
+/* Clock Color Tint & Weight Modifiers */
+html[data-clock-tinted="1"] .w-time-editorial,
+html[data-clock-tinted="1"] .w-time-digital,
+html[data-clock-tinted="1"] .stk-hr,
+html[data-clock-tinted="1"] .stk-min,
+html[data-clock-tinted="1"] .w-word-clock,
+html[data-clock-tinted="1"] .mx-digits,
+html[data-clock-tinted="1"] .real-analog-digital {
+    color: var(--clock-tint) !important;
+}
+html[data-clock-tinted="1"] .bin-dot.on {
+    background: var(--clock-tint);
+    box-shadow: 0 0 8px var(--clock-tint);
+}
+html[data-clock-weight="thin"] .w-time-editorial,
+html[data-clock-weight="thin"] .w-time-digital,
+html[data-clock-weight="thin"] .stk-hr,
+html[data-clock-weight="thin"] .stk-min,
+html[data-clock-weight="thin"] .w-word-clock { font-weight: 300 !important; }
+html[data-clock-weight="heavy"] .w-time-editorial,
+html[data-clock-weight="heavy"] .w-time-digital,
+html[data-clock-weight="heavy"] .stk-hr,
+html[data-clock-weight="heavy"] .stk-min,
+html[data-clock-weight="heavy"] .w-word-clock { font-weight: 800 !important; }
+html[data-clock-weight="italic"] .w-time-editorial,
+html[data-clock-weight="italic"] .w-time-digital,
+html[data-clock-weight="italic"] .stk-hr,
+html[data-clock-weight="italic"] .stk-min { font-style: italic !important; }
+
+/* Clock Frame Modifiers */
+[data-clock-frame="hair"] .w-clock-face-box {
+    padding: 5px 13px; border-radius: 15px;
+    border: 1px solid var(--border-strong);
+    background: rgba(255,255,255,0.02);
+    width: fit-content; max-width: 100%;
+}
+[data-clock-frame="pill"] .w-clock-face-box {
+    padding: 6px 14px; border-radius: 16px;
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+    width: fit-content; max-width: 100%;
+}
+[data-clock-frame="bezel"] .w-clock-face-box {
+    padding: 6px 14px; border-radius: 16px;
+    border: 2px solid var(--border-strong);
+    background: rgba(0,0,0,0.16);
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.28), 0 0 0 1px var(--border);
+    width: fit-content; max-width: 100%;
+}
+[data-desk-theme="kyoto"] [data-clock-frame="bezel"] .w-clock-face-box,
+[data-desk-theme="sand"] [data-clock-frame="bezel"] .w-clock-face-box,
+[data-desk-theme="matcha"] [data-clock-frame="bezel"] .w-clock-face-box,
+[data-desk-theme="cream"] [data-clock-frame="bezel"] .w-clock-face-box,
+[data-desk-theme="sagepaper"] [data-clock-frame="bezel"] .w-clock-face-box,
+[data-desk-theme="lavendermist"] [data-clock-frame="bezel"] .w-clock-face-box {
+    background: rgba(0,0,0,0.04);
+    box-shadow: inset 0 1px 4px rgba(0,0,0,0.08), 0 0 0 1px var(--border-strong);
+}
+
+/* Mode 6: Architectural Stacked Poster Clock */
+.w-clock-stacked {
+    display: inline-flex; align-items: center; gap: 12px;
+    line-height: 0.84; font-variant-numeric: tabular-nums;
+}
+.stk-stack {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 0;
+}
+.stk-hr {
+    font-family: var(--font-display);
+    font-size: calc(clamp(1.75rem, 3vw, 2.35rem) * var(--clock-scale));
+    font-weight: 800; letter-spacing: -0.055em; color: var(--text); line-height: 0.84;
+}
+.stk-min-row { display: inline-flex; align-items: baseline; gap: 2px; }
+.stk-sep {
+    font-family: var(--font-mono); font-size: calc(0.95rem * var(--clock-scale));
+    font-weight: 700; color: var(--text-3); line-height: 1; margin-right: 1px;
+}
+.stk-min {
+    font-family: var(--font-display);
+    font-size: calc(clamp(1.75rem, 3vw, 2.35rem) * var(--clock-scale));
+    font-weight: 700; letter-spacing: -0.055em; color: var(--accent); line-height: 0.84;
+}
+.stk-side {
+    display: flex; flex-direction: column; justify-content: space-between;
+    align-items: center; gap: 4px; padding-left: 10px;
+    border-left: 1px solid var(--border-strong);
+    align-self: stretch; padding-top: 2px; padding-bottom: 2px;
+}
+.stk-sec {
+    font-family: var(--font-mono); font-size: calc(0.95rem * var(--clock-scale));
+    font-weight: 700; color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+.widget-card[data-size="w"] .stk-hr,
+.widget-card[data-size="w"] .stk-min,
+.widget-card[data-size="s"] .stk-hr,
+.widget-card[data-size="s"] .stk-min {
+    font-size: clamp(1.7rem, 2.9vw, 2.5rem);
+}
+.widget-card[data-size="m"] .stk-hr,
+.widget-card[data-size="m"] .stk-min,
+.widget-card[data-size="l"] .stk-hr,
+.widget-card[data-size="l"] .stk-min {
+    font-size: calc(clamp(3rem, 5.8vw, 4.6rem) * var(--clock-scale));
+}
+
+/* Mode 7: Dot Matrix LED Scoreboard Clock */
+.w-clock-matrix {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 10px 16px; border-radius: 14px;
+    background-color: #0B0D11;
+    background-image: radial-gradient(rgba(255,255,255,0.085) 1px, transparent 1px);
+    background-size: 6px 6px;
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: inset 0 2px 10px rgba(0,0,0,0.45);
+}
+.mx-digits {
+    display: inline-flex; align-items: baseline; gap: 2px;
+    font-family: var(--font-mono); font-weight: 800;
+    font-size: calc(clamp(2.1rem, 4.1vw, 3.45rem) * var(--clock-scale));
+    letter-spacing: 0.04em; line-height: 1;
+    color: var(--accent);
+    text-shadow: 0 0 12px rgba(139,124,255,0.42);
+    font-variant-numeric: tabular-nums;
+}
+.mx-sec {
+    font-size: 0.44em; opacity: 0.85; margin-left: 5px; letter-spacing: 0.03em;
+}
+.mx-meta {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+    padding-left: 8px; border-left: 1px solid rgba(255,255,255,0.12);
+}
+.mx-tag {
+    font-family: var(--font-mono); font-size: 0.56rem; font-weight: 700;
+    letter-spacing: 0.14em; color: rgba(255,255,255,0.42); text-transform: uppercase;
+}
+.mx-ampm {
+    font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700;
+    color: #FFFFFF; background: rgba(255,255,255,0.12);
+    padding: 2px 6px; border-radius: 6px;
+}
+[data-desk-theme="kyoto"] .w-clock-matrix,
+[data-desk-theme="sand"] .w-clock-matrix,
+[data-desk-theme="matcha"] .w-clock-matrix,
+[data-desk-theme="cream"] .w-clock-matrix,
+[data-desk-theme="sagepaper"] .w-clock-matrix,
+[data-desk-theme="lavendermist"] .w-clock-matrix {
+    background-color: #16181C;
+    border-color: rgba(0,0,0,0.22);
+}
+
+/* Mode 8: Binary BCD LED Watch Clock */
+.w-clock-binary {
+    display: inline-flex; align-items: center; gap: 16px;
+}
+.bin-grid {
+    display: inline-flex; align-items: flex-end; gap: 8px;
+}
+.bin-pair {
+    display: inline-flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.bin-pair-cols {
+    display: inline-flex; align-items: flex-end; gap: 5px;
+}
+.bin-col {
+    display: flex; flex-direction: column; justify-content: flex-end; gap: 5px;
+}
+.bin-dot {
+    width: calc(13px * var(--clock-scale)); height: calc(13px * var(--clock-scale));
+    border-radius: 50%;
+    background: var(--input-bg);
+    border: 1px solid var(--border-strong);
+    transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+.bin-dot.on {
+    background: var(--accent);
+    border-color: transparent;
+    box-shadow: 0 0 8px var(--accent-soft);
+}
+.bin-lbl {
+    font-family: var(--font-mono); font-size: 0.62rem; font-weight: 700;
+    letter-spacing: 0.08em; color: var(--text-3);
+}
+.bin-readout {
+    display: flex; flex-direction: column; gap: 2px;
+    padding-left: 12px; border-left: 1px solid var(--border-strong);
+}
+.bin-dec {
+    font-family: var(--font-mono); font-size: calc(1.02rem * var(--clock-scale));
+    font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums;
+}
+.bin-sub {
+    font-family: var(--font-mono); font-size: 0.62rem; font-weight: 600;
+    letter-spacing: 0.08em; color: var(--text-3); text-transform: uppercase;
+}
+.widget-card[data-size="s"] .bin-readout { display: none; }
+.widget-card[data-size="s"] .bin-dot { width: 10px; height: 10px; }
+
+/* Dual World-Clock Strip & Sun Window Pill (Right telemetry rail on wide cards!) */
+.w-clock-addons-row {
+    display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+    gap: 5px; flex-shrink: 0; max-width: 195px;
+    padding-left: 12px; border-left: 1px solid var(--border);
+}
+.real-analog-meta .w-clock-addons-row {
+    flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start;
+    max-width: none; padding-left: 0; border-left: none; margin-top: 2px; gap: 4px;
+}
+.w-clock-tz-strip {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 4px; width: 100%;
+}
+.real-analog-meta .w-clock-tz-strip {
+    flex-direction: row; flex-wrap: wrap; align-items: center; width: auto;
+}
+.w-tz-chip {
+    display: inline-flex; align-items: center; justify-content: space-between; gap: 7px;
+    padding: 2px 8px; border-radius: 99px;
+    background: var(--input-bg); border: 1px solid var(--border);
+    font-family: var(--font-mono); font-size: 0.64rem; font-weight: 600;
+    color: var(--text-2); white-space: nowrap;
+}
+.w-tz-chip b { color: var(--text-3); font-weight: 700; letter-spacing: 0.04em; }
+.w-clock-sun-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 99px;
+    background: var(--input-bg); border: 1px solid var(--border);
+    font-family: var(--font-mono); font-size: 0.63rem; font-weight: 600;
+    color: var(--text-2); white-space: nowrap;
+}
+.w-clock-sun-pill .sun-sep { color: var(--text-3); }
+.widget-card[data-size="w"] .w-time-editorial,
+.widget-card[data-size="w"] .w-time-digital {
+    max-height: 76px;
+}
+.widget-card[data-size="w"] .w-clock-matrix { padding: 7px 13px; }
+.widget-card[data-size="w"] .mx-digits { font-size: clamp(1.9rem, 3.2vw, 2.75rem); }
+.widget-card[data-size="w"] .w-clock-subrow { margin-top: 5px; }
+.widget-card[data-size="s"] .w-clock-addons-row { display: none; }
+.widget-card[data-size="m"] .w-clock-wrap,
+.widget-card[data-size="l"] .w-clock-wrap { align-items: center; }
+
+@media (max-width: 720px) {
+    .w-clock-matrix { padding: 8px 11px; }
+    .bin-dot { width: 10px; height: 10px; }
+    .bin-grid { gap: 6px; }
+    .w-clock-addons-row { display: none; }
+}
+
+

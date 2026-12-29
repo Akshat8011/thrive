@@ -635,10 +635,12 @@ const ThriveDesk = (() => {
             uiSat: 100, uiCon: 100, uiBri: 100, uiSepia: 0, uiHue: 0,
             railPos: 'left', railStyle: 'pill', headerStyle: 'full',
             hideScroll: false, noLift: false, customCss: '',
-            clockStyle: 'editorial', analogSkin: 'swiss', secStyle: 'badge',
+            clockStyle: 'editorial', analogSkin: 'swiss', analogHands: 'auto', secStyle: 'badge',
+            clockTint: '', clockWeight: 'normal', clockSep: ':', clockFrame: 'none',
             clockScale: 100, leadZero: true, smoothSweep: false, blinkColon: true,
             analogNums: true, analogTicks: true, analogDate: true,
             showGreeting: true, showDayBar: true, showWeekNum: false, showAmpm: true,
+            showDualTz: false, showClockSun: false, alarmTime: '', alarmEnabled: false,
             standbyStyle: 'gradient',
             use24h: false, showSeconds: true, lowFx: false,
             wakeLock: true, drift: true, fontScale: 1,
@@ -801,6 +803,15 @@ const ThriveDesk = (() => {
         root.setAttribute('data-whead', _prefs.whead || 'full');
         root.setAttribute('data-motion', _prefs.motion || 'snappy');
         root.setAttribute('data-clock-align', _prefs.clockAlign || 'left');
+        root.setAttribute('data-clock-weight', _prefs.clockWeight || 'normal');
+        root.setAttribute('data-clock-frame', _prefs.clockFrame || 'none');
+        if (_prefs.clockTint) {
+            root.setAttribute('data-clock-tinted', '1');
+            root.style.setProperty('--clock-tint', _prefs.clockTint === 'accent' ? 'var(--accent)' : _prefs.clockTint);
+        } else {
+            root.removeAttribute('data-clock-tinted');
+            root.style.removeProperty('--clock-tint');
+        }
         root.style.setProperty('--clock-scale', ((_prefs.clockScale ?? 100) / 100).toFixed(2));
         root.style.setProperty('--wall-dim', ((_prefs.wallDim ?? 48) / 100).toFixed(2));
         // Apply full-screen shell filter ONLY when a user changes a grading slider from neutral
@@ -962,7 +973,7 @@ const ThriveDesk = (() => {
             const gJson = await gRes.json();
             const loc = gJson.results?.[0];
             if (!loc) return _weather;
-            const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+            const wRes = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&forecast_days=1`);
             const wJson = await wRes.json();
             const cur = wJson.current || {};
             const day = wJson.daily || {};
@@ -975,6 +986,8 @@ const ThriveDesk = (() => {
                 code: cur.weather_code ?? 0,
                 high: Math.round(day.temperature_2m_max?.[0] ?? cur.temperature_2m ?? 0),
                 low: Math.round(day.temperature_2m_min?.[0] ?? cur.temperature_2m ?? 0),
+                sunrise: day.sunrise?.[0] || '',
+                sunset: day.sunset?.[0] || '',
                 ts: Date.now()
             };
             saveJSON(WEATHER_KEY, _weather);
@@ -1578,6 +1591,124 @@ const ThriveDesk = (() => {
         const curM = d.getHours() * 60 + d.getMinutes();
         return Math.max(0, Math.min(100, Math.round(((curM - startM) / (endM - startM)) * 100)));
     }
+    function getClockSep() {
+        const s = _prefs.clockSep;
+        if (s === ' ') return ' ';
+        return s || ':';
+    }
+    function formatSunTime(iso, fallback) {
+        if (!iso) return fallback;
+        try {
+            const d = new Date(iso);
+            if (isNaN(d)) return fallback;
+            return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: !_prefs.use24h });
+        } catch { return fallback; }
+    }
+    function formatTzTime(tz, d = new Date()) {
+        try { return d.toLocaleTimeString('en-US', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: !_prefs.use24h }); }
+        catch { return '--:--'; }
+    }
+    function buildClockAddonsHtml() {
+        const now = new Date();
+        const chips = [];
+        if (_prefs.showDualTz) {
+            chips.push(`<div class="w-clock-tz-strip">
+                <span class="w-tz-chip"><b>NYC</b> <span data-tz="America/New_York">${formatTzTime('America/New_York', now)}</span></span>
+                <span class="w-tz-chip"><b>LON</b> <span data-tz="Europe/London">${formatTzTime('Europe/London', now)}</span></span>
+                <span class="w-tz-chip"><b>TOK</b> <span data-tz="Asia/Tokyo">${formatTzTime('Asia/Tokyo', now)}</span></span>
+            </div>`);
+        }
+        if (_prefs.showClockSun) {
+            const rise = formatSunTime(_weather?.sunrise, _prefs.use24h ? '06:42' : '6:42 AM');
+            const set = formatSunTime(_weather?.sunset, _prefs.use24h ? '17:45' : '5:45 PM');
+            chips.push(`<span class="w-clock-sun-pill">☀ ${rise}<span class="sun-sep">·</span>☾ ${set}</span>`);
+        }
+        if (_prefs.alarmEnabled && _prefs.alarmTime) {
+            chips.push(`<span class="alarm-pill">⏰ ${esc(_prefs.alarmTime)}</span>`);
+        }
+        return chips.length ? `<div class="w-clock-addons-row">${chips.join('')}</div>` : '';
+    }
+    function buildBinaryCols(p, showSec) {
+        const col = (id, bits) => `<div class="bin-col" data-bcol="${id}">${bits.map(b => `<i class="bin-dot" data-bit="${b}"></i>`).join('')}</div>`;
+        const pair = (lbl, c1, b1, c2, b2) => `<div class="bin-pair"><div class="bin-pair-cols">${col(c1, b1)}${col(c2, b2)}</div><span class="bin-lbl">${lbl}</span></div>`;
+        return `<div class="bin-grid">
+            ${pair('H', 'h1', [2,1], 'h2', [8,4,2,1])}
+            ${pair('M', 'm1', [4,2,1], 'm2', [8,4,2,1])}
+            ${showSec ? pair('S', 's1', [4,2,1], 's2', [8,4,2,1]) : ''}
+        </div>`;
+    }
+    function updateBinaryLEDs(p) {
+        const hh = String(p.hh).padStart(2, '0');
+        const mm = String(p.mm).padStart(2, '0');
+        const ss = String(p.ss).padStart(2, '0');
+        const vals = {
+            h1: parseInt(hh[0], 10) || 0, h2: parseInt(hh[1], 10) || 0,
+            m1: parseInt(mm[0], 10) || 0, m2: parseInt(mm[1], 10) || 0,
+            s1: parseInt(ss[0], 10) || 0, s2: parseInt(ss[1], 10) || 0
+        };
+        document.querySelectorAll('.bin-col[data-bcol]').forEach(col => {
+            const v = vals[col.dataset.bcol] ?? 0;
+            col.querySelectorAll('.bin-dot').forEach(dot => {
+                const bit = parseInt(dot.dataset.bit, 10);
+                dot.classList.toggle('on', (v & bit) === bit);
+            });
+        });
+    }
+    let _lastAlarmKey = '';
+    function updateAlarmState(d = new Date()) {
+        const lbl = document.getElementById('alarm-status-lbl');
+        const clr = document.getElementById('btn-clear-alarm');
+        const card = lbl?.closest('.alarm-card');
+        const inp = document.getElementById('opt-alarm-time');
+        if (inp && _prefs.alarmTime && !inp.matches(':focus') && inp.value !== _prefs.alarmTime) {
+            inp.value = _prefs.alarmTime;
+        }
+        if (!_prefs.alarmEnabled || !_prefs.alarmTime) {
+            if (lbl) lbl.textContent = 'No alarm set';
+            if (clr) clr.classList.add('hidden');
+            if (card) card.classList.remove('armed');
+            return;
+        }
+        const [ah, am] = _prefs.alarmTime.split(':').map(n => parseInt(n, 10));
+        if (isNaN(ah) || isNaN(am)) return;
+        const target = new Date(d);
+        target.setHours(ah, am, 0, 0);
+        if (target <= d) target.setDate(target.getDate() + 1);
+        const diffMin = Math.max(1, Math.round((target - d) / 60000));
+        const hrs = Math.floor(diffMin / 60), mins = diffMin % 60;
+        const cd = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+        if (lbl) lbl.textContent = `Alarm ${_prefs.alarmTime} • in ${cd}`;
+        if (clr) clr.classList.remove('hidden');
+        if (card) card.classList.add('armed');
+
+        const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        const key = `${d.toDateString()}_${hhmm}`;
+        if (hhmm === _prefs.alarmTime && d.getSeconds() < 5 && _lastAlarmKey !== key) {
+            _lastAlarmKey = key;
+            playChime(); setTimeout(playChime, 850);
+            toast(`⏰ Alarm — ${_prefs.alarmTime}`);
+            openModal('⏰ Desk Alarm', `
+                <div style="text-align:center;padding:8px 0">
+                    <div class="mono" style="font-size:2.4rem;font-weight:800;color:var(--accent)">${esc(_prefs.alarmTime)}</div>
+                    <p style="color:var(--text-2);font-size:0.86rem;margin:8px 0 18px">Time to switch gears!</p>
+                    <div style="display:flex;gap:10px;justify-content:center">
+                        <button type="button" class="chip-btn" id="alm-snooze">Snooze 5m</button>
+                        <button type="button" class="btn-solid" id="alm-dismiss" style="width:auto;padding:10px 22px">Dismiss</button>
+                    </div>
+                </div>`, b => {
+                b.querySelector('#alm-snooze').onclick = () => {
+                    const sn = new Date(Date.now() + 5 * 60000);
+                    _prefs.alarmTime = `${String(sn.getHours()).padStart(2,'0')}:${String(sn.getMinutes()).padStart(2,'0')}`;
+                    _prefs.alarmEnabled = true; savePrefs(); closeModal(); hydrateWidget('clock'); updateAlarmState(new Date());
+                    toast(`Snoozed to ${_prefs.alarmTime}`);
+                };
+                b.querySelector('#alm-dismiss').onclick = () => {
+                    _prefs.alarmEnabled = false; savePrefs(); closeModal(); hydrateWidget('clock'); updateAlarmState(new Date());
+                };
+            });
+        }
+    }
+
     let _lastTickMinute = -1;
     function tickClock(force = false) {
         if (document.hidden && !force) return;
@@ -1607,6 +1738,7 @@ const ThriveDesk = (() => {
             document.querySelectorAll('[data-tz]').forEach(el => {
                 try { el.textContent = d.toLocaleTimeString('en-US', { timeZone: el.dataset.tz, hour: '2-digit', minute: '2-digit', hour12: !_prefs.use24h }); } catch {}
             });
+            updateAlarmState(d);
         }
 
         const style = _prefs.clockStyle;
@@ -1627,6 +1759,23 @@ const ThriveDesk = (() => {
         } else if (style === 'word') {
             if (minChanged && typeof TabletAddons !== 'undefined') set('w-word-text', TabletAddons.formatWordClock(d));
             if (minChanged || _prefs.showSeconds !== false) set('w-word-exact', `${p.hh}:${p.mm}${_prefs.showSeconds ? ':' + p.ss : ''}${p.ampm ? ' ' + p.ampm : ''}`);
+        } else if (style === 'stacked') {
+            if (minChanged) {
+                set('stk-h', p.hh); set('stk-m', p.mm);
+                const ap = document.getElementById('stk-ampm');
+                if (ap) { ap.textContent = p.ampm; ap.classList.toggle('hidden', !p.ampm || _prefs.showAmpm === false); }
+            }
+            if (_prefs.showSeconds !== false && _prefs.secStyle !== 'off') set('stk-s', p.ss);
+        } else if (style === 'matrix') {
+            if (minChanged) {
+                set('mx-h', p.hh); set('mx-m', p.mm);
+                const ap = document.getElementById('mx-ampm');
+                if (ap) { ap.textContent = p.ampm; ap.classList.toggle('hidden', !p.ampm || _prefs.showAmpm === false); }
+            }
+            if (_prefs.showSeconds !== false && _prefs.secStyle !== 'off') set('mx-s', p.ss);
+        } else if (style === 'binary') {
+            updateBinaryLEDs(p);
+            set('bin-dec', `${p.hh}:${p.mm}${_prefs.showSeconds !== false && _prefs.secStyle !== 'off' ? ':' + p.ss : ''}${p.ampm && _prefs.showAmpm !== false ? ' ' + p.ampm : ''}`);
         } else {
             if (minChanged) {
                 set('w-dig-h', p.hh);
@@ -1809,15 +1958,18 @@ const ThriveDesk = (() => {
             <button class="w-icon-btn" title="StandBy" id="w-clk-sb">☾</button>`;
         acts.querySelector('#w-clk-sb').onclick = openStandBy;
         acts.querySelector('#w-clk-mode').onclick = () => {
-            const modes = ['editorial', 'analog', 'flip', 'digital', 'word'];
+            const modes = ['editorial', 'analog', 'flip', 'digital', 'word', 'stacked', 'matrix', 'binary'];
             _prefs.clockStyle = modes[(modes.indexOf(_prefs.clockStyle) + 1) % modes.length];
             savePrefs(); hydrateWidget('clock'); tickClock(true); startSweepLoop();
+            document.querySelectorAll('#studio-clock-style button').forEach(b => b.classList.toggle('active', b.dataset.clock === _prefs.clockStyle));
             toast(`Clock: ${_prefs.clockStyle}`);
         };
 
         const style = _prefs.clockStyle;
+        const sepChar = esc(getClockSep());
         const showSec = _prefs.showSeconds !== false && _prefs.secStyle !== 'off';
         const showDayBar = _prefs.showDayBar !== false;
+        const addonsHtml = buildClockAddonsHtml();
         const subrowHtml = `
             <div class="w-clock-subrow">
                 <span id="w-clock-date">—</span>
@@ -1834,6 +1986,7 @@ const ThriveDesk = (() => {
                         <div class="real-analog-digital" id="ra-dig-readout">--:--</div>
                         <span id="w-clock-date" style="font-size:0.8rem;color:var(--text-2)">—</span>
                         ${showDayBar ? `<div class="w-day-mini-bar" style="max-width:none"><i id="w-day-prog-fill" style="width:${dayProgressPct()}%"></i></div><span class="mono" id="w-day-prog-lbl" style="font-size:0.68rem;color:var(--text-3)">${dayProgressPct()}% of day</span>` : ''}
+                        ${addonsHtml}
                     </div>
                 </div>`;
             TabletAddons.updateAnalogHands('ra', new Date(), _prefs.smoothSweep);
@@ -1846,9 +1999,9 @@ const ThriveDesk = (() => {
                 <div class="w-clock-wrap">
                     <div class="w-clock-main">
                         <div class="w-greeting" id="w-clock-greeting">${esc(getGreeting())}</div>
-                        <div class="w-word-clock" id="w-word-text">${esc(TabletAddons.formatWordClock())}</div>
+                        <div class="w-clock-face-box"><div class="w-word-clock" id="w-word-text">${esc(TabletAddons.formatWordClock())}</div></div>
                         <div class="w-clock-subrow"><span class="mono" id="w-word-exact">--:--</span><span>•</span><span id="w-clock-date">—</span></div>
-                    </div>
+                    </div>${addonsHtml}
                 </div>`;
             return;
         }
@@ -1863,40 +2016,117 @@ const ThriveDesk = (() => {
                 <div class="w-clock-wrap">
                     <div class="w-clock-main">
                         <div class="w-greeting" id="w-clock-greeting">${esc(getGreeting())}</div>
-                        <div class="flip-group">
+                        <div class="w-clock-face-box"><div class="flip-group">
                             ${buildSplitFlapUnit('flip-hh', fp.hh, 'sf-md', ampmBadge)}
-                            <span class="sf-sep ${_prefs.blinkColon ? 'blink' : ''}">:</span>
+                            <span class="sf-sep ${_prefs.blinkColon ? 'blink' : ''}">${sepChar}</span>
                             ${buildSplitFlapUnit('flip-mm', fp.mm, 'sf-md')}
                             ${showSec ? buildSplitFlapUnit('flip-ss', fp.ss, 'sf-sm') : ''}
-                        </div>
+                        </div></div>
                         ${subrowHtml}
-                    </div>
+                    </div>${addonsHtml}
                 </div>`;
             return;
         }
 
+        // MODE 6: ARCHITECTURAL STACKED POSTER CLOCK
+        if (style === 'stacked') {
+            const p0 = formatClockParts(new Date());
+            body.innerHTML = `
+                <div class="w-clock-wrap">
+                    <div class="w-clock-main">
+                        <div class="w-greeting" id="w-clock-greeting">${esc(getGreeting())}</div>
+                        <div class="w-clock-face-box">
+                            <div class="w-clock-stacked">
+                                <div class="stk-stack">
+                                    <span class="stk-hr" id="stk-h">${p0.hh}</span>
+                                    <div class="stk-min-row">
+                                        <span class="stk-sep ${_prefs.blinkColon ? 'blink' : ''}">${sepChar}</span>
+                                        <span class="stk-min" id="stk-m">${p0.mm}</span>
+                                    </div>
+                                </div>
+                                ${(showSec || p0.ampm) ? `<div class="stk-side">
+                                    ${showSec ? `<span class="stk-sec" id="stk-s">${p0.ss}</span>` : ''}
+                                    <span class="w-ampm-pill ${(!p0.ampm || _prefs.showAmpm === false) ? 'hidden' : ''}" id="stk-ampm" style="padding:0">${p0.ampm}</span>
+                                </div>` : ''}
+                            </div>
+                        </div>
+                        ${subrowHtml}
+                    </div>${addonsHtml}
+                </div>`;
+            return;
+        }
+
+        // MODE 7: DOT MATRIX LED SCOREBOARD CLOCK
+        if (style === 'matrix') {
+            const p0 = formatClockParts(new Date());
+            body.innerHTML = `
+                <div class="w-clock-wrap">
+                    <div class="w-clock-main">
+                        <div class="w-greeting" id="w-clock-greeting">${esc(getGreeting())}</div>
+                        <div class="w-clock-face-box">
+                            <div class="w-clock-matrix">
+                                <div class="mx-digits">
+                                    <span id="mx-h">${p0.hh}</span><span class="w-colon ${_prefs.blinkColon ? 'blink' : ''}">${sepChar}</span><span id="mx-m">${p0.mm}</span>${showSec ? `<span class="mx-sec" id="mx-s">${p0.ss}</span>` : ''}
+                                </div>
+                                <div class="mx-meta">
+                                    <span class="mx-tag">LED</span>
+                                    <span class="mx-ampm ${(!p0.ampm || _prefs.showAmpm === false) ? 'hidden' : ''}" id="mx-ampm">${p0.ampm}</span>
+                                </div>
+                            </div>
+                        </div>
+                        ${subrowHtml}
+                    </div>${addonsHtml}
+                </div>`;
+            return;
+        }
+
+        // MODE 8: BINARY BCD LED WATCH CLOCK
+        if (style === 'binary') {
+            const p0 = formatClockParts(new Date());
+            body.innerHTML = `
+                <div class="w-clock-wrap">
+                    <div class="w-clock-main">
+                        <div class="w-greeting" id="w-clock-greeting">${esc(getGreeting())}</div>
+                        <div class="w-clock-face-box">
+                            <div class="w-clock-binary">
+                                ${buildBinaryCols(p0, showSec)}
+                                <div class="bin-readout">
+                                    <span class="bin-dec" id="bin-dec">${p0.hh}:${p0.mm}${showSec ? ':' + p0.ss : ''}${p0.ampm && _prefs.showAmpm !== false ? ' ' + p0.ampm : ''}</span>
+                                    <span class="bin-sub">BCD Binary</span>
+                                </div>
+                            </div>
+                        </div>
+                        ${subrowHtml}
+                    </div>${addonsHtml}
+                </div>`;
+            updateBinaryLEDs(p0);
+            return;
+        }
+
         // EDITORIAL / MONO DIGITAL (FIXED CRISP TABULAR SECONDS!)
+        const pNow = formatClockParts(new Date());
         const secStyle = _prefs.secStyle || 'badge';
         const cls = style === 'editorial' ? 'w-time-editorial' : 'w-time-digital';
+        const apCls = (!pNow.ampm || _prefs.showAmpm === false) ? 'w-ampm-pill hidden' : 'w-ampm-pill';
         let inlineSecHtml = '';
         let sideStackHtml = '';
         if (showSec && secStyle === 'inline') {
-            inlineSecHtml = `<span class="w-sec-inline" id="w-dig-sec-inline">:00</span>`;
-            sideStackHtml = `<div class="w-time-side-stack"><span class="w-ampm-pill" id="w-dig-ampm"></span></div>`;
+            inlineSecHtml = `<span class="w-sec-inline" id="w-dig-sec-inline">:${pNow.ss}</span>`;
+            sideStackHtml = `<div class="w-time-side-stack"><span class="${apCls}" id="w-dig-ampm">${pNow.ampm}</span></div>`;
         } else if (showSec && secStyle === 'ring') {
             sideStackHtml = `
                 <div class="w-time-side-stack" style="align-items:center">
                     <div class="w-sec-ring">
                         <svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="18" class="bg"/><circle cx="21" cy="21" r="18" class="fg" id="w-sec-ring-fg" stroke-dasharray="113.1" stroke-dashoffset="0"/></svg>
-                        <span id="w-dig-sec-ring-txt">00</span>
+                        <span id="w-dig-sec-ring-txt">${pNow.ss}</span>
                     </div>
-                    <span class="w-ampm-pill" id="w-dig-ampm" style="padding:0"></span>
+                    <span class="${apCls}" id="w-dig-ampm" style="padding:0">${pNow.ampm}</span>
                 </div>`;
         } else {
             sideStackHtml = `
                 <div class="w-time-side-stack">
-                    ${showSec ? `<span class="w-sec-badge" id="w-dig-sec">00</span>` : ''}
-                    <span class="w-ampm-pill" id="w-dig-ampm"></span>
+                    ${showSec ? `<span class="w-sec-badge" id="w-dig-sec">${pNow.ss}</span>` : ''}
+                    <span class="${apCls}" id="w-dig-ampm">${pNow.ampm}</span>
                 </div>`;
         }
 
@@ -1904,14 +2134,14 @@ const ThriveDesk = (() => {
             <div class="w-clock-wrap">
                 <div class="w-clock-main">
                     <div class="w-greeting" id="w-clock-greeting">${esc(getGreeting())}</div>
-                    <div class="w-clock-time-row">
+                    <div class="w-clock-face-box w-clock-time-row">
                         <div class="${cls}">
-                            <span id="w-dig-h">12</span><span class="w-colon ${_prefs.blinkColon ? 'blink' : ''}">:</span><span id="w-dig-m">00</span>${inlineSecHtml}
+                            <span id="w-dig-h">${pNow.hh}</span><span class="w-colon ${_prefs.blinkColon ? 'blink' : ''}">${sepChar}</span><span id="w-dig-m">${pNow.mm}</span>${inlineSecHtml}
                         </div>
                         ${sideStackHtml}
                     </div>
                     ${subrowHtml}
-                </div>
+                </div>${addonsHtml}
             </div>`;
     }
 
@@ -2523,7 +2753,19 @@ const ThriveDesk = (() => {
         };
         bindSeg('#studio-clock-style', 'clock', 'clockStyle', () => { hydrateWidget('clock'); tickClock(true); startSweepLoop(); });
         bindSeg('#studio-analog-skin', 'as', 'analogSkin', () => { hydrateWidget('clock'); applyPreferences(); tickClock(true); });
+        bindSeg('#studio-analog-hands', 'ah', 'analogHands', () => { hydrateWidget('clock'); applyPreferences(); tickClock(true); });
+        bindSeg('#studio-clock-weight', 'cw', 'clockWeight');
+        bindSeg('#studio-clock-sep', 'sep', 'clockSep', () => { hydrateWidget('clock'); tickClock(true); });
+        bindSeg('#studio-clock-frame', 'cf', 'clockFrame');
         bindSeg('#studio-sec-style', 'ss', 'secStyle', () => { hydrateWidget('clock'); tickClock(true); });
+        const tintWrap = document.getElementById('studio-clock-tint');
+        if (tintWrap) {
+            const syncTint = () => tintWrap.querySelectorAll('button').forEach(b => b.classList.toggle('active', (b.dataset.ct || '') === (_prefs.clockTint || '')));
+            syncTint();
+            tintWrap.querySelectorAll('button').forEach(b => {
+                b.onclick = () => { _prefs.clockTint = b.dataset.ct || ''; savePrefs(); applyPreferences(); syncTint(); };
+            });
+        }
         bindSeg('#studio-standby-style', 'sb', 'standbyStyle', () => applyPreferences());
         bindSeg('#studio-font-pack', 'fp', 'fontPack');
         bindSeg('#studio-backdrop-grid', 'bg', 'backdrop');
@@ -2617,6 +2859,19 @@ const ThriveDesk = (() => {
         bindChk('opt-show-daybar', 'showDayBar', () => { hydrateWidget('clock'); tickClock(); });
         bindChk('opt-show-weeknum', 'showWeekNum', tickClock);
         bindChk('opt-show-ampm', 'showAmpm', tickClock);
+        bindChk('opt-dual-tz', 'showDualTz', () => { hydrateWidget('clock'); tickClock(true); });
+        bindChk('opt-clock-sun', 'showClockSun', () => { hydrateWidget('clock'); tickClock(true); });
+        document.getElementById('btn-set-alarm')?.addEventListener('click', () => {
+            const val = document.getElementById('opt-alarm-time')?.value;
+            if (!val) return toast('Pick an alarm time');
+            _prefs.alarmTime = val; _prefs.alarmEnabled = true; _lastAlarmKey = '';
+            savePrefs(); hydrateWidget('clock'); tickClock(true); updateAlarmState(new Date());
+            toast(`Alarm set for ${val} ⏰`);
+        });
+        document.getElementById('btn-clear-alarm')?.addEventListener('click', () => {
+            _prefs.alarmEnabled = false; savePrefs(); hydrateWidget('clock'); tickClock(true); updateAlarmState(new Date());
+            toast('Alarm turned off');
+        });
         bindChk('opt-lowfx', 'lowFx', () => toast(_prefs.lowFx ? 'Low-FX Performance ON ⚡' : 'Rich Glass ON ✦'));
         bindChk('opt-hide-scroll', 'hideScroll');
         bindChk('opt-no-lift', 'noLift');

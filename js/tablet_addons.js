@@ -70,7 +70,10 @@ const TabletAddons = (() => {
         { id: 'chrono',  label: 'Chrono' },
         { id: 'nothing', label: 'Dot' },
         { id: 'diver',   label: 'Diver' },
-        { id: 'bauhaus', label: 'Bauhaus' }
+        { id: 'bauhaus', label: 'Bauhaus' },
+        { id: 'pilot',   label: 'Pilot' },
+        { id: 'nomos',   label: 'Nomos' },
+        { id: 'cyber',   label: 'Cyber' }
     ];
 
     /* ===== 120 CURATED QUOTES (combined with base 30 = 150 total!) ===== */
@@ -241,6 +244,12 @@ const TabletAddons = (() => {
                 } else if (skin === 'bauhaus' && isHr) {
                     const bCol = i === 0 ? '#E11D48' : i === 15 ? '#F59E0B' : i === 30 ? '#3B82F6' : i === 45 ? '#10B981' : 'var(--text-2)';
                     ticks += `<circle cx="100" cy="16" r="${i % 15 === 0 ? 4.5 : 2.2}" fill="${bCol}" transform="rotate(${i * 6} 100 100)"/>`;
+                } else if (skin === 'pilot' && i === 0) {
+                    ticks += `<polygon points="100,11 93,24 107,24" fill="var(--text)"/><circle cx="90" cy="14" r="1.4" fill="var(--text)"/><circle cx="110" cy="14" r="1.4" fill="var(--text)"/>`;
+                } else if (skin === 'nomos' && isHr) {
+                    ticks += `<line x1="100" y1="12" x2="100" y2="${i % 15 === 0 ? 25 : 20}" stroke="var(--text)" stroke-width="1.35" stroke-linecap="round" transform="rotate(${i * 6} 100 100)"/>`;
+                } else if (skin === 'cyber') {
+                    ticks += `<line x1="100" y1="11" x2="100" y2="${isHr ? 22 : 16}" stroke="${isHr ? 'var(--accent)' : 'var(--text-3)'}" stroke-width="${isHr ? 2.4 : 1}" transform="rotate(${i * 6} 100 100)"/>`;
                 } else {
                     ticks += `<line x1="100" y1="${y1}" x2="100" y2="${y2}" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" transform="rotate(${i * 6} 100 100)"/>`;
                 }
@@ -248,8 +257,8 @@ const TabletAddons = (() => {
         }
 
         let numerals = '';
-        if (showNums && skin !== 'nothing' && skin !== 'diver') {
-            const set = skin === 'roman' || skin === 'bauhaus' ? [12, 3, 6, 9] : skin === 'swiss' ? [12, 3, 6, 9] : [12,1,2,3,4,5,6,7,8,9,10,11];
+        if (showNums && skin !== 'nothing' && skin !== 'diver' && skin !== 'cyber') {
+            const set = skin === 'roman' || skin === 'bauhaus' ? [12, 3, 6, 9] : skin === 'swiss' ? [12, 3, 6, 9] : skin === 'nomos' ? [12, 2, 4, 6, 8, 10] : skin === 'pilot' ? [1,2,3,4,5,6,7,8,9,10,11] : [12,1,2,3,4,5,6,7,8,9,10,11];
             const rad = skin === 'braun' ? 68 : 66;
             set.forEach(n => {
                 const ang = ((n % 12) * 30 - 90) * Math.PI / 180;
@@ -262,9 +271,13 @@ const TabletAddons = (() => {
             });
         }
 
-        const subdial = skin === 'chrono'
+        const subdial = (skin === 'chrono' || skin === 'nomos')
             ? `<circle cx="100" cy="134" r="20" fill="none" stroke="var(--border-strong)" stroke-width="1.2"/>
                <text x="100" y="138" text-anchor="middle" font-family="var(--font-mono)" font-size="8.5" font-weight="700" fill="var(--text-2)" id="${idPrefix}-subsec">00</text>`
+            : skin === 'cyber'
+            ? `<line x1="28" y1="100" x2="172" y2="100" stroke="var(--accent)" stroke-width="0.6" stroke-dasharray="3 5" opacity="0.45"/>
+               <line x1="100" y1="28" x2="100" y2="172" stroke="var(--accent)" stroke-width="0.6" stroke-dasharray="3 5" opacity="0.45"/>
+               <circle cx="100" cy="100" r="46" fill="none" stroke="var(--accent)" stroke-width="0.7" opacity="0.35"/>`
             : '';
 
         const dateWin = showDate
@@ -274,16 +287,26 @@ const TabletAddons = (() => {
                </g>`
             : '';
 
-        const secCol = skin === 'swiss' ? '#E11D48' : skin === 'braun' ? '#F59E0B' : 'var(--accent)';
-        const faceFill = skin === 'nothing' ? 'rgba(0,0,0,0.4)' : 'var(--bg-elev-solid)';
-        const bezelStroke = skin === 'roman' ? 'var(--accent)' : 'var(--border-strong)';
+        const secCol = skin === 'swiss' ? '#E11D48' : skin === 'braun' ? '#F59E0B' : skin === 'nomos' ? '#2563EB' : skin === 'pilot' ? '#F97316' : 'var(--accent)';
+        const faceFill = skin === 'nothing' ? 'rgba(0,0,0,0.4)' : skin === 'cyber' ? '#070C14' : 'var(--bg-elev-solid)';
+        const bezelStroke = (skin === 'roman' || skin === 'cyber') ? 'var(--accent)' : 'var(--border-strong)';
 
-        const hrHand = skin === 'swiss'
-            ? `<path d="M96.8,108 L97.5,52 L100,47 L102.5,52 L103.2,108 Z" fill="var(--text)"/>`
-            : `<line x1="100" y1="110" x2="100" y2="52" stroke="var(--text)" stroke-width="${skin === 'braun' ? 5.2 : 6}" stroke-linecap="round"/>`;
-        const minHand = skin === 'swiss'
-            ? `<path d="M97.6,112 L98.2,30 L100,25 L101.8,30 L102.4,112 Z" fill="var(--text)"/>`
-            : `<line x1="100" y1="112" x2="100" y2="28" stroke="var(--text)" stroke-width="${skin === 'braun' ? 3.5 : 4.2}" stroke-linecap="round"/>`;
+        const hs = opts.analogHands || 'auto';
+        const handKind = hs !== 'auto' ? hs : (skin === 'swiss' ? 'classic' : skin === 'pilot' ? 'sword' : skin === 'nomos' ? 'needle' : skin === 'braun' ? 'bold' : 'classic');
+        const hrHand = handKind === 'sword'
+            ? `<polygon points="100,44 105,64 102.5,108 97.5,108 95,64" fill="var(--text)"/>`
+            : handKind === 'needle'
+            ? `<line x1="100" y1="108" x2="100" y2="50" stroke="var(--text)" stroke-width="2.4" stroke-linecap="round"/>`
+            : handKind === 'bold'
+            ? `<line x1="100" y1="108" x2="100" y2="52" stroke="var(--text)" stroke-width="7.2" stroke-linecap="round"/>`
+            : `<path d="M96.8,108 L97.5,52 L100,47 L102.5,52 L103.2,108 Z" fill="var(--text)"/>`;
+        const minHand = handKind === 'sword'
+            ? `<polygon points="100,24 104,50 102,110 98,110 96,50" fill="var(--text)"/>`
+            : handKind === 'needle'
+            ? `<line x1="100" y1="112" x2="100" y2="25" stroke="var(--text)" stroke-width="1.9" stroke-linecap="round"/>`
+            : handKind === 'bold'
+            ? `<line x1="100" y1="112" x2="100" y2="28" stroke="var(--text)" stroke-width="4.8" stroke-linecap="round"/>`
+            : `<path d="M97.6,112 L98.2,30 L100,25 L101.8,30 L102.4,112 Z" fill="var(--text)"/>`;
         const secHand = skin === 'swiss'
             ? `<g id="${idPrefix}-sec"><line x1="100" y1="124" x2="100" y2="26" stroke="${secCol}" stroke-width="2" stroke-linecap="round"/><circle cx="100" cy="34" r="4.8" fill="${secCol}"/></g>`
             : `<g id="${idPrefix}-sec"><line x1="100" y1="124" x2="100" y2="20" stroke="${secCol}" stroke-width="1.8" stroke-linecap="round"/><circle cx="100" cy="116" r="2.6" fill="${secCol}"/></g>`;
