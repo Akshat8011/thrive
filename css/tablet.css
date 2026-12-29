@@ -603,15 +603,237 @@ body.in-focus-view .dynamic-island { display: none !important; }
 .w-day-mini-bar { flex: 1; max-width: 140px; height: 4px; border-radius: 99px; background: var(--input-bg); overflow: hidden; }
 .w-day-mini-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; }
 
-.flip-group { display: flex; align-items: center; gap: 6px; }
-.flip-card {
-    position: relative; background: var(--bg-elev-solid); border: 1px solid var(--border-strong);
-    border-radius: 12px; padding: 7px 11px; font-family: var(--font-mono); font-weight: 700;
-    font-size: clamp(1.85rem, 3.6vw, 3rem); line-height: 1;
-    box-shadow: 0 6px 14px rgba(0,0,0,0.28);
+/* ===== AUTHENTIC 3D MECHANICAL SPLIT-FLAP CLOCK (Desk + StandBy) ===== */
+.flip-group {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 8px;
+    flex-wrap: nowrap;
+    max-width: 100%;
 }
-.flip-card::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0,0,0,0.35); }
-.flip-colon { font-family: var(--font-mono); font-weight: 700; font-size: 1.9rem; color: var(--accent); }
+.sb-flip-box {
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: nowrap;
+    max-width: 96vw;
+}
+.sf-card {
+    --sf-w: 84px;
+    --sf-h: 82px;
+    --sf-fs: 3.1rem;
+    --sf-r: 13px;
+    --sf-top-bg: linear-gradient(180deg, #252933 0%, #1B1E26 100%);
+    --sf-bot-bg: linear-gradient(180deg, #16181F 0%, #12141A 100%);
+    --sf-fg: #F5F6F8;
+    --sf-border: rgba(255, 255, 255, 0.08);
+    --sf-seam: rgba(0, 0, 0, 0.78);
+    --sf-pin: #3A3F4B;
+
+    position: relative;
+    width: var(--sf-w);
+    height: var(--sf-h);
+    border-radius: var(--sf-r);
+    perspective: 720px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.04em;
+    color: var(--sf-fg);
+    background: #0B0D12;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.44), 0 2px 5px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+    user-select: none;
+}
+.sf-card.sf-sm {
+    --sf-w: 52px;
+    --sf-h: 52px;
+    --sf-fs: 1.72rem;
+    --sf-r: 10px;
+}
+.sf-card.sf-lg {
+    --sf-w: 224px;
+    --sf-h: 220px;
+    --sf-fs: 8.8rem;
+    --sf-r: 26px;
+    --sf-top-bg: linear-gradient(180deg, #23252C 0%, #17181E 100%);
+    --sf-bot-bg: linear-gradient(180deg, #14151A 0%, #101116 100%);
+    --sf-fg: #EAECEF;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+.sf-card.sf-lg-sec {
+    --sf-w: 112px;
+    --sf-h: 112px;
+    --sf-fs: 4.1rem;
+    --sf-r: 18px;
+    --sf-top-bg: linear-gradient(180deg, #202229 0%, #16171C 100%);
+    --sf-bot-bg: linear-gradient(180deg, #131419 0%, #0F1014 100%);
+    --sf-fg: #B8BEC9;
+    box-shadow: 0 16px 38px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+/* Light Theme Braun Ceramic Flip Tiles (Desk Mode only; StandBy stays moody black) */
+[data-desk-theme="kyoto"] .flip-group .sf-card,
+[data-desk-theme="sand"] .flip-group .sf-card,
+[data-desk-theme="matcha"] .flip-group .sf-card,
+[data-desk-theme="cream"] .flip-group .sf-card,
+[data-desk-theme="sagepaper"] .flip-group .sf-card,
+[data-desk-theme="lavendermist"] .flip-group .sf-card {
+    --sf-top-bg: linear-gradient(180deg, #FFFFFF 0%, #F4F1EA 100%);
+    --sf-bot-bg: linear-gradient(180deg, #EFEBE3 0%, #E7E2D8 100%);
+    --sf-fg: #1D1A16;
+    --sf-border: rgba(28, 24, 18, 0.14);
+    --sf-seam: rgba(28, 24, 18, 0.24);
+    --sf-pin: #C9C3B8;
+    background: #DDD7CB;
+    box-shadow: 0 8px 20px rgba(28, 24, 18, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.sf-half {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 50%;
+    overflow: hidden;
+    border-left: 1px solid var(--sf-border);
+    border-right: 1px solid var(--sf-border);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.sf-half span {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 200%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--sf-fs);
+    line-height: 1;
+}
+.sf-top, .sf-flip-top {
+    top: 0;
+    background: var(--sf-top-bg);
+    border-top: 1px solid var(--sf-border);
+    border-radius: var(--sf-r) var(--sf-r) 0 0;
+}
+.sf-top span, .sf-flip-top span { top: 0; }
+.sf-bottom, .sf-flip-bottom {
+    bottom: 0;
+    background: var(--sf-bot-bg);
+    border-bottom: 1px solid var(--sf-border);
+    border-radius: 0 0 var(--sf-r) var(--sf-r);
+}
+.sf-bottom span, .sf-flip-bottom span { bottom: 0; }
+
+/* Animated 3D flaps (idle = hidden behind static halves for 0% GPU cost) */
+.sf-flip-top {
+    z-index: 3;
+    transform-origin: 50% 100%;
+    transform: rotateX(0deg);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform;
+}
+.sf-flip-bottom {
+    z-index: 4;
+    transform-origin: 50% 0%;
+    transform: rotateX(90deg);
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform;
+}
+.sf-card.flipping .sf-flip-top {
+    opacity: 1;
+    animation: sfDropTop 0.26s cubic-bezier(0.37, 0.01, 0.94, 0.35) forwards;
+}
+.sf-card.flipping .sf-flip-bottom {
+    opacity: 1;
+    animation: sfDropBot 0.28s cubic-bezier(0.15, 0.85, 0.35, 1.0) 0.25s forwards;
+}
+@keyframes sfDropTop {
+    0%   { transform: rotateX(0deg);   filter: brightness(1); }
+    100% { transform: rotateX(-90deg); filter: brightness(0.58); }
+}
+@keyframes sfDropBot {
+    0%   { transform: rotateX(90deg); filter: brightness(1.18); }
+    70%  { transform: rotateX(-6deg); filter: brightness(0.96); }
+    100% { transform: rotateX(0deg);  filter: brightness(1); }
+}
+
+/* Authentic Center Hinge Seam & Brushed Side Pivot Pins */
+.sf-hinge {
+    position: absolute;
+    left: 0; right: 0; top: 50%;
+    height: 2px;
+    margin-top: -1px;
+    background: var(--sf-seam);
+    z-index: 6;
+    pointer-events: none;
+}
+.sf-hinge::before, .sf-hinge::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    width: 4px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--sf-pin);
+}
+.sf-hinge::before { left: 2px; }
+.sf-hinge::after  { right: 2px; }
+.sf-lg .sf-hinge { height: 3px; margin-top: -1.5px; }
+.sf-lg .sf-hinge::before, .sf-lg .sf-hinge::after { top: -8px; width: 6px; height: 19px; border-radius: 3px; }
+
+/* Signature Corner AM/PM Badge (like real Fliqlo!) */
+.sf-ampm {
+    position: absolute;
+    left: 9px;
+    bottom: 6px;
+    z-index: 7;
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--sf-fg);
+    opacity: 0.62;
+    text-transform: uppercase;
+    pointer-events: none;
+}
+.sf-lg .sf-ampm { left: 16px; bottom: 12px; font-size: 0.96rem; opacity: 0.58; }
+
+.sf-sep {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 2.3rem;
+    line-height: 1;
+    color: var(--accent);
+    align-self: center;
+    padding-bottom: 6px;
+}
+.sf-sep-lg { font-size: 4.5rem; color: rgba(255, 255, 255, 0.28); padding-bottom: 8px; }
+.sf-sep.blink { animation: sfBlink 1s steps(2, start) infinite; }
+@keyframes sfBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.22; } }
+
+@media (max-width: 1120px) {
+    .sf-card.sf-md { --sf-w: 72px; --sf-h: 72px; --sf-fs: 2.65rem; --sf-r: 11px; }
+    .sf-card.sf-sm { --sf-w: 44px; --sf-h: 44px; --sf-fs: 1.42rem; --sf-r: 9px; }
+    .flip-group { gap: 6px; }
+}
+@media (max-width: 900px) {
+    .sf-card.sf-lg { --sf-w: 158px; --sf-h: 158px; --sf-fs: 6.1rem; --sf-r: 20px; }
+    .sf-card.sf-lg-sec { --sf-w: 78px; --sf-h: 78px; --sf-fs: 2.85rem; --sf-r: 14px; }
+    .sf-sep-lg { font-size: 3.1rem; }
+}
+@media (max-width: 560px) {
+    .sf-card.sf-lg { --sf-w: 112px; --sf-h: 112px; --sf-fs: 4.1rem; --sf-r: 16px; }
+    .sf-card.sf-lg-sec { --sf-w: 58px; --sf-h: 58px; --sf-fs: 2.05rem; --sf-r: 11px; }
+    .sb-flip-box { gap: 8px; }
+    .sf-sep-lg { font-size: 2.2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sf-card.flipping .sf-flip-top, .sf-card.flipping .sf-flip-bottom { animation: none; opacity: 0; }
+}
 .analog-clock { width: 108px; height: 108px; flex-shrink: 0; }
 
 /* Weather Widget */
@@ -1561,7 +1783,9 @@ body.in-focus-view .dynamic-island { display: none !important; }
 
 /* ===== STANDBY (4 Styles) ===== */
 .standby-overlay {
-    position: fixed; inset: 0; z-index: 600;
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    width: 100vw; height: 100vh; height: 100dvh;
+    z-index: 600;
     background: #020308; color: rgba(255,255,255,0.92);
     display: flex; align-items: center; justify-content: center; padding: 30px;
 }
@@ -2180,15 +2404,10 @@ body.standby-open .top-micro-bar { display: none !important; }
 [data-clock-align="center"] .w-clock-main { align-items: center; text-align: center; }
 [data-clock-align="center"] .w-clock-subrow { justify-content: center; }
 
-/* StandBy Flip Style */
-.standby-overlay[data-sb-style="flip"] .standby-clock {
-    background: #14161D; border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 22px; padding: 14px 30px; position: relative;
-    box-shadow: 0 20px 50px rgba(0,0,0,0.55);
-}
-.standby-overlay[data-sb-style="flip"] .standby-clock::after {
-    content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: rgba(0,0,0,0.55);
-}
+/* StandBy Flip Style (Matte OLED Fliqlo canvas — digits now rendered via 3D #sb-flip-box!) */
+.standby-overlay[data-sb-style="flip"] { background: #000000; }
+.standby-overlay[data-sb-style="flip"] .standby-top-meta { color: rgba(255,255,255,0.52); }
+.standby-overlay[data-sb-style="flip"] .standby-quote { color: rgba(255,255,255,0.42); }
 
 /* Looks Combos & Theme Filters */
 .looks-top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }

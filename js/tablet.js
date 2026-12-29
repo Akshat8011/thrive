@@ -710,6 +710,60 @@ const ThriveDesk = (() => {
     }
 
     /* ===== APPEARANCE & WALLPAPER ===== */
+    /* ===== REAL 3D MECHANICAL SPLIT-FLAP HELPERS ===== */
+    function buildSplitFlapUnit(id, val, extraClass = '', ampmHtml = '') {
+        const v = String(val);
+        return `
+            <div class="sf-card ${extraClass}" id="${id}" data-val="${esc(v)}" data-seq="0" aria-label="${esc(v)}">
+                <div class="sf-half sf-top"><span>${esc(v)}</span></div>
+                <div class="sf-half sf-bottom"><span>${esc(v)}</span></div>
+                <div class="sf-half sf-flip-top"><span>${esc(v)}</span></div>
+                <div class="sf-half sf-flip-bottom"><span>${esc(v)}</span></div>
+                <div class="sf-hinge" aria-hidden="true"></div>
+                ${ampmHtml}
+            </div>`;
+    }
+    function flipSplitFlap(id, nextVal, forceInstant = false) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const next = String(nextVal);
+        const cur = el.dataset.val;
+        const topS = el.querySelector('.sf-top span');
+        const botS = el.querySelector('.sf-bottom span');
+        const fTopS = el.querySelector('.sf-flip-top span');
+        const fBotS = el.querySelector('.sf-flip-bottom span');
+        if (!topS || !botS || !fTopS || !fBotS) return;
+        if (cur === next) return;
+        if (forceInstant || !cur) {
+            el.dataset.val = next;
+            topS.textContent = next;
+            botS.textContent = next;
+            fTopS.textContent = next;
+            fBotS.textContent = next;
+            el.classList.remove('flipping');
+            return;
+        }
+        const prev = cur;
+        const seq = String((parseInt(el.dataset.seq || '0', 10) + 1) % 10000);
+        el.dataset.seq = seq;
+        el.dataset.val = next;
+        // Prepare 4 faces: static top shows NEW, static bottom shows OLD,
+        // flipping top drops OLD down to -90deg, flipping bottom drops NEW from +90deg to 0deg
+        topS.textContent = next;
+        botS.textContent = prev;
+        fTopS.textContent = prev;
+        fBotS.textContent = next;
+        el.classList.remove('flipping');
+        void el.offsetWidth; // trigger fresh GPU animation restart
+        el.classList.add('flipping');
+        setTimeout(() => {
+            if (el.dataset.seq !== seq) return;
+            botS.textContent = next;
+            fTopS.textContent = next;
+            el.classList.remove('flipping');
+        }, 560);
+    }
+
     function applyPreferences() {
         const root = document.documentElement;
         root.setAttribute('data-desk-theme', _prefs.theme);
@@ -797,7 +851,9 @@ const ThriveDesk = (() => {
         if (sb) {
             sb.setAttribute('data-sb-style', _prefs.standbyStyle || 'gradient');
             const isAn = _prefs.standbyStyle === 'analog';
+            const isFlip = _prefs.standbyStyle === 'flip';
             const sbAn = document.getElementById('sb-analog-box');
+            const sbFlip = document.getElementById('sb-flip-box');
             const sbClk = document.getElementById('sb-clock');
             const sbSec = document.getElementById('sb-seconds');
             if (sbAn) {
@@ -807,8 +863,23 @@ const ThriveDesk = (() => {
                     TabletAddons.updateAnalogHands('sba', new Date(), _prefs.smoothSweep);
                 }
             }
-            if (sbClk) sbClk.classList.toggle('hidden', isAn);
-            if (sbSec) sbSec.classList.toggle('hidden', isAn);
+            if (sbFlip) {
+                sbFlip.classList.toggle('hidden', !isFlip);
+                if (isFlip) {
+                    const fp = formatClockParts(new Date());
+                    const showSec = _prefs.showSeconds !== false;
+                    const ampmBadge = (!_prefs.use24h && _prefs.showAmpm !== false)
+                        ? `<span class="sf-ampm" id="sbf-ampm">${fp.ampm}</span>`
+                        : `<span class="sf-ampm hidden" id="sbf-ampm"></span>`;
+                    sbFlip.innerHTML = `
+                        ${buildSplitFlapUnit('sbf-hh', fp.hh, 'sf-lg', ampmBadge)}
+                        <span class="sf-sep sf-sep-lg">:</span>
+                        ${buildSplitFlapUnit('sbf-mm', fp.mm, 'sf-lg')}
+                        ${showSec ? buildSplitFlapUnit('sbf-ss', fp.ss, 'sf-lg-sec') : ''}`;
+                }
+            }
+            if (sbClk) sbClk.classList.toggle('hidden', isAn || isFlip);
+            if (sbSec) sbSec.classList.toggle('hidden', isAn || isFlip);
         }
         const sbl = document.getElementById('sb-style-cycle');
         if (sbl) {
@@ -1496,8 +1567,14 @@ const ThriveDesk = (() => {
 
         const style = _prefs.clockStyle;
         if (style === 'flip') {
-            if (minChanged) { set('flip-hh', p.hh); set('flip-mm', p.mm); }
-            if (_prefs.showSeconds !== false) set('flip-ss', p.ss);
+            flipSplitFlap('flip-hh', p.hh, force && !document.getElementById('flip-hh')?.dataset.val);
+            flipSplitFlap('flip-mm', p.mm, force && !document.getElementById('flip-mm')?.dataset.val);
+            const fap = document.getElementById('flip-ampm');
+            if (fap) {
+                fap.textContent = p.ampm;
+                fap.classList.toggle('hidden', !p.ampm || _prefs.showAmpm === false);
+            }
+            if (_prefs.showSeconds !== false) flipSplitFlap('flip-ss', p.ss, false);
         } else if (style === 'analog') {
             if (typeof TabletAddons !== 'undefined' && !_prefs.smoothSweep) TabletAddons.updateAnalogHands('ra', d, false);
             if (minChanged || _prefs.showSeconds !== false) {
@@ -1525,6 +1602,15 @@ const ThriveDesk = (() => {
         if (_standbyOpen) {
             if (_prefs.standbyStyle === 'analog' && typeof TabletAddons !== 'undefined') {
                 if (!_prefs.smoothSweep) TabletAddons.updateAnalogHands('sba', d, false);
+            } else if (_prefs.standbyStyle === 'flip') {
+                flipSplitFlap('sbf-hh', p.hh, false);
+                flipSplitFlap('sbf-mm', p.mm, false);
+                const sbap = document.getElementById('sbf-ampm');
+                if (sbap) {
+                    sbap.textContent = p.ampm;
+                    sbap.classList.toggle('hidden', !p.ampm || _prefs.showAmpm === false);
+                }
+                if (_prefs.showSeconds !== false) flipSplitFlap('sbf-ss', p.ss, false);
             } else {
                 if (minChanged) set('sb-clock', `${p.hh}:${p.mm}`);
                 set('sb-seconds', p.ss);
@@ -1681,7 +1767,7 @@ const ThriveDesk = (() => {
         acts.querySelector('#w-clk-mode').onclick = () => {
             const modes = ['editorial', 'analog', 'flip', 'digital', 'word'];
             _prefs.clockStyle = modes[(modes.indexOf(_prefs.clockStyle) + 1) % modes.length];
-            savePrefs(); hydrateWidget('clock'); tickClock(); startSweepLoop();
+            savePrefs(); hydrateWidget('clock'); tickClock(true); startSweepLoop();
             toast(`Clock: ${_prefs.clockStyle}`);
         };
 
@@ -1723,17 +1809,21 @@ const ThriveDesk = (() => {
             return;
         }
 
-        // FLIP CLOCK MODE
+        // REAL 3D MECHANICAL SPLIT-FLAP CLOCK MODE
         if (style === 'flip') {
+            const fp = formatClockParts(new Date());
+            const ampmBadge = (!_prefs.use24h && _prefs.showAmpm !== false)
+                ? `<span class="sf-ampm" id="flip-ampm">${fp.ampm}</span>`
+                : `<span class="sf-ampm hidden" id="flip-ampm"></span>`;
             body.innerHTML = `
                 <div class="w-clock-wrap">
                     <div class="w-clock-main">
                         <div class="w-greeting" id="w-clock-greeting">${esc(getGreeting())}</div>
                         <div class="flip-group">
-                            <span class="flip-card" id="flip-hh">12</span>
-                            <span class="flip-colon ${_prefs.blinkColon ? 'blink' : ''}">:</span>
-                            <span class="flip-card" id="flip-mm">00</span>
-                            ${showSec ? `<span class="flip-colon" style="font-size:1.1rem;opacity:0.5">:</span><span class="flip-card" id="flip-ss" style="font-size:1.35rem;color:var(--text-2)">00</span>` : ''}
+                            ${buildSplitFlapUnit('flip-hh', fp.hh, 'sf-md', ampmBadge)}
+                            <span class="sf-sep ${_prefs.blinkColon ? 'blink' : ''}">:</span>
+                            ${buildSplitFlapUnit('flip-mm', fp.mm, 'sf-md')}
+                            ${showSec ? buildSplitFlapUnit('flip-ss', fp.ss, 'sf-sm') : ''}
                         </div>
                         ${subrowHtml}
                     </div>
@@ -2387,9 +2477,9 @@ const ThriveDesk = (() => {
                 b.onclick = () => { _prefs[key] = attr === 'scale' ? parseFloat(b.dataset[attr]) : b.dataset[attr]; savePrefs(); applyPreferences(); sync(); if (cb) cb(); };
             });
         };
-        bindSeg('#studio-clock-style', 'clock', 'clockStyle', () => { hydrateWidget('clock'); tickClock(); startSweepLoop(); });
-        bindSeg('#studio-analog-skin', 'as', 'analogSkin', () => { hydrateWidget('clock'); applyPreferences(); tickClock(); });
-        bindSeg('#studio-sec-style', 'ss', 'secStyle', () => { hydrateWidget('clock'); tickClock(); });
+        bindSeg('#studio-clock-style', 'clock', 'clockStyle', () => { hydrateWidget('clock'); tickClock(true); startSweepLoop(); });
+        bindSeg('#studio-analog-skin', 'as', 'analogSkin', () => { hydrateWidget('clock'); applyPreferences(); tickClock(true); });
+        bindSeg('#studio-sec-style', 'ss', 'secStyle', () => { hydrateWidget('clock'); tickClock(true); });
         bindSeg('#studio-standby-style', 'sb', 'standbyStyle', () => applyPreferences());
         bindSeg('#studio-font-pack', 'fp', 'fontPack');
         bindSeg('#studio-backdrop-grid', 'bg', 'backdrop');
