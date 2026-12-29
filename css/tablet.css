@@ -288,6 +288,20 @@ button { background: none; border: none; cursor: pointer; }
     box-shadow: none !important;
 }
 .low-fx * { animation-duration: 0.001ms !important; transition-duration: 0.08s !important; }
+/* Always preserve silky GPU-only 3D Split-Flap clock animation even in Low-FX mode! */
+.low-fx .sf-card.flipping .sf-flip-top {
+    animation: sfDropTop 0.28s cubic-bezier(0.32, 0.0, 0.85, 0.32) forwards !important;
+}
+.low-fx .sf-card.flipping .sf-flip-bottom {
+    animation: sfDropBot 0.30s cubic-bezier(0.18, 0.85, 0.32, 1.0) 0.26s forwards !important;
+}
+.low-fx .sf-card.flipping .sf-flip-top::after {
+    animation: sfShadeTop 0.28s ease-in forwards !important;
+}
+.low-fx .sf-card.flipping .sf-flip-bottom::after {
+    animation: sfShadeBot 0.30s ease-out 0.26s forwards !important;
+}
+.low-fx .sf-sep.blink { animation: sfBlink 1s steps(2, start) infinite !important; }
 
 /* Scrollbars */
 ::-webkit-scrollbar { width: 5px; height: 5px; }
@@ -545,6 +559,7 @@ body.in-focus-view .dynamic-island { display: none !important; }
 }
 .widget-card[data-id="clock"] .w-head,
 .widget-card[data-tint="clear"] .w-title { color: var(--text-2); }
+.widget-card[data-id="clock"] .w-body { overflow: visible; }
 .w-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .w-icon-btn {
     width: 28px; height: 28px; border-radius: 9px;
@@ -635,7 +650,10 @@ body.in-focus-view .dynamic-island { display: none !important; }
     width: var(--sf-w);
     height: var(--sf-h);
     border-radius: var(--sf-r);
-    perspective: 720px;
+    perspective: 360px;
+    -webkit-perspective: 360px;
+    transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
     font-family: var(--font-display);
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -651,12 +669,16 @@ body.in-focus-view .dynamic-island { display: none !important; }
     --sf-h: 52px;
     --sf-fs: 1.72rem;
     --sf-r: 10px;
+    perspective: 260px;
+    -webkit-perspective: 260px;
 }
 .sf-card.sf-lg {
     --sf-w: 224px;
     --sf-h: 220px;
     --sf-fs: 8.8rem;
     --sf-r: 26px;
+    perspective: 820px;
+    -webkit-perspective: 820px;
     --sf-top-bg: linear-gradient(180deg, #23252C 0%, #17181E 100%);
     --sf-bot-bg: linear-gradient(180deg, #14151A 0%, #101116 100%);
     --sf-fg: #EAECEF;
@@ -667,6 +689,8 @@ body.in-focus-view .dynamic-island { display: none !important; }
     --sf-h: 112px;
     --sf-fs: 4.1rem;
     --sf-r: 18px;
+    perspective: 520px;
+    -webkit-perspective: 520px;
     --sf-top-bg: linear-gradient(180deg, #202229 0%, #16171C 100%);
     --sf-bot-bg: linear-gradient(180deg, #131419 0%, #0F1014 100%);
     --sf-fg: #B8BEC9;
@@ -726,39 +750,68 @@ body.in-focus-view .dynamic-island { display: none !important; }
 }
 .sf-bottom span, .sf-flip-bottom span { bottom: 0; }
 
-/* Animated 3D flaps (idle = hidden behind static halves for 0% GPU cost) */
+/* Animated 3D flaps — pure GPU rotateX + overlay shading (zero filter flattening!) */
 .sf-flip-top {
     z-index: 3;
     transform-origin: 50% 100%;
+    -webkit-transform-origin: 50% 100%;
     transform: rotateX(0deg);
-    opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     will-change: transform;
 }
 .sf-flip-bottom {
     z-index: 4;
     transform-origin: 50% 0%;
+    -webkit-transform-origin: 50% 0%;
     transform: rotateX(90deg);
-    opacity: 0;
+    visibility: hidden;
     pointer-events: none;
     will-change: transform;
 }
+.sf-flip-top::after,
+.sf-flip-bottom::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; top: 0; bottom: 0;
+    pointer-events: none;
+    opacity: 0;
+}
+.sf-flip-top::after {
+    background: linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.62) 100%);
+}
+.sf-flip-bottom::after {
+    background: linear-gradient(180deg, rgba(0,0,0,0.48) 0%, rgba(255,255,255,0.06) 100%);
+}
 .sf-card.flipping .sf-flip-top {
-    opacity: 1;
-    animation: sfDropTop 0.26s cubic-bezier(0.37, 0.01, 0.94, 0.35) forwards;
+    visibility: visible;
+    animation: sfDropTop 0.28s cubic-bezier(0.32, 0.0, 0.85, 0.32) forwards;
 }
 .sf-card.flipping .sf-flip-bottom {
-    opacity: 1;
-    animation: sfDropBot 0.28s cubic-bezier(0.15, 0.85, 0.35, 1.0) 0.25s forwards;
+    animation: sfDropBot 0.30s cubic-bezier(0.18, 0.85, 0.32, 1.0) 0.26s forwards;
+}
+.sf-card.flipping .sf-flip-top::after {
+    animation: sfShadeTop 0.28s ease-in forwards;
+}
+.sf-card.flipping .sf-flip-bottom::after {
+    animation: sfShadeBot 0.30s ease-out 0.26s forwards;
 }
 @keyframes sfDropTop {
-    0%   { transform: rotateX(0deg);   filter: brightness(1); }
-    100% { transform: rotateX(-90deg); filter: brightness(0.58); }
+    0%   { transform: rotateX(0deg); }
+    100% { transform: rotateX(-90deg); }
 }
 @keyframes sfDropBot {
-    0%   { transform: rotateX(90deg); filter: brightness(1.18); }
-    70%  { transform: rotateX(-6deg); filter: brightness(0.96); }
-    100% { transform: rotateX(0deg);  filter: brightness(1); }
+    0%   { transform: rotateX(90deg); visibility: visible; }
+    72%  { transform: rotateX(-6deg); visibility: visible; }
+    100% { transform: rotateX(0deg);  visibility: visible; }
+}
+@keyframes sfShadeTop {
+    0%   { opacity: 0; }
+    100% { opacity: 1; }
+}
+@keyframes sfShadeBot {
+    0%   { opacity: 0.9; }
+    100% { opacity: 0; }
 }
 
 /* Authentic Center Hinge Seam & Brushed Side Pivot Pins */

@@ -761,7 +761,7 @@ const ThriveDesk = (() => {
             botS.textContent = next;
             fTopS.textContent = next;
             el.classList.remove('flipping');
-        }, 560);
+        }, 620);
     }
 
     function applyPreferences() {
