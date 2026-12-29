@@ -141,14 +141,62 @@
                 </div>
             </header>
 
-            <!-- EDIT MODE BANNER -->
+            <!-- EDIT MODE BANNER & COLOR TOOLKIT -->
             <div id="edit-banner" class="edit-banner hidden">
-                <span id="edit-banner-text"><strong>Customize Layout:</strong> Tap <strong>⇄ Reorder</strong> on a widget, then tap <strong>⇄ Swap</strong> on another to swap places</span>
-                <div class="edit-banner-actions">
-                    <button class="chip-btn hidden" id="btn-cancel-swap">Cancel Swap</button>
-                    <button class="chip-btn" id="btn-edit-add-w">＋ Widget</button>
-                    <button class="chip-btn" id="btn-reset-layout">Reset</button>
-                    <button class="chip-btn primary-chip" id="btn-done-edit">Done ✓</button>
+                <div class="edit-banner-top">
+                    <span id="edit-banner-text"><strong>Customize Layout:</strong> Tap <strong>⇄ Reorder</strong> on a widget, then tap <strong>⇄ Swap</strong> on another to swap places</span>
+                    <div class="edit-banner-actions">
+                        <button class="chip-btn hidden" id="btn-cancel-swap">Cancel Swap</button>
+                        <button class="chip-btn" id="btn-edit-undo" title="Undo last edit" disabled>↺ Undo</button>
+                        <button class="chip-btn" id="btn-edit-add-w">＋ Widget</button>
+                        <button class="chip-btn" id="btn-edit-save-preset" title="Save layout & colors as preset">💾 Preset</button>
+                        <button class="chip-btn" id="btn-reset-layout">Reset</button>
+                        <button class="chip-btn primary-chip" id="btn-done-edit">Done ✓</button>
+                    </div>
+                </div>
+                <div class="edit-toolkit-bar" id="edit-toolkit-bar">
+                    <div class="etool-group">
+                        <span class="etool-lbl">All Widgets</span>
+                        <div class="etool-swatches" id="edit-all-tints">
+                            <button type="button" data-at="default" title="Default">Auto</button>
+                            <button type="button" data-at="accent" style="background:var(--accent)" title="Accent"></button>
+                            <button type="button" data-at="clear" title="Clear">Clear</button>
+                            <button type="button" data-at="oled" style="background:#070709" title="OLED Black"></button>
+                            <button type="button" data-at="indigo" style="background:#4338CA" title="Indigo"></button>
+                            <button type="button" data-at="emerald" style="background:#059669" title="Emerald"></button>
+                            <button type="button" data-at="amber" style="background:#D97706" title="Amber"></button>
+                            <button type="button" data-at="rose" style="background:#E11D48" title="Rose"></button>
+                            <button type="button" data-at="sky" style="background:#0284C7" title="Sky"></button>
+                            <button type="button" data-at="violet" style="background:#7C3AED" title="Violet"></button>
+                            <input type="color" id="edit-all-color" class="etool-color-inp" value="#8B7CFF" title="Paint ALL widgets custom color" aria-label="Custom color for all widgets">
+                        </div>
+                    </div>
+                    <div class="etool-group">
+                        <span class="etool-lbl">Presets Bar</span>
+                        <div class="etool-swatches" id="edit-preset-colors">
+                            <button type="button" data-pc="" title="Theme default">Auto</button>
+                            <button type="button" data-pc="#8B7CFF" style="background:#8B7CFF" title="Violet"></button>
+                            <button type="button" data-pc="#10B981" style="background:#10B981" title="Emerald"></button>
+                            <button type="button" data-pc="#38BDF8" style="background:#38BDF8" title="Sky"></button>
+                            <button type="button" data-pc="#F59E0B" style="background:#F59E0B" title="Amber"></button>
+                            <button type="button" data-pc="#FB7185" style="background:#FB7185" title="Rose"></button>
+                            <button type="button" data-pc="#F97316" style="background:#F97316" title="Tangerine"></button>
+                            <input type="color" id="edit-preset-color" class="etool-color-inp" value="#8B7CFF" title="Custom preset chip color" aria-label="Custom color for presets bar">
+                        </div>
+                    </div>
+                    <div class="etool-group">
+                        <span class="etool-lbl">Columns</span>
+                        <div class="etool-seg" id="edit-grid-cols">
+                            <button type="button" data-gc="auto">Auto</button>
+                            <button type="button" data-gc="2">2</button>
+                            <button type="button" data-gc="3">3</button>
+                            <button type="button" data-gc="4">4</button>
+                        </div>
+                    </div>
+                    <div class="etool-group">
+                        <button type="button" class="chip-btn etool-mini-btn" id="btn-edit-size-all">⤢ Size All</button>
+                        <button type="button" class="chip-btn etool-mini-btn" id="btn-edit-clear-colors">↺ Colors</button>
+                    </div>
                 </div>
             </div>
 
@@ -1161,7 +1209,7 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v42</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v43</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-evening-review">🌙 Evening Review</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>
@@ -1279,6 +1327,35 @@
 
     <script src="js/db.js" defer></script>
     <script src="js/utils.js" defer></script>
+    <!-- Per-Widget Color & Tint Popover (outside .widget-card so never clipped) -->
+    <div id="w-color-pop" class="w-color-pop hidden" role="dialog" aria-label="Widget Color Picker">
+        <div class="wcp-head">
+            <strong id="wcp-title">Widget Color</strong>
+            <button type="button" class="link-btn" id="wcp-close">Close</button>
+        </div>
+        <div class="wcp-tints" id="wcp-tints">
+            <button type="button" data-wt="default">Auto</button>
+            <button type="button" data-wt="accent" style="background:var(--accent);color:#fff">Accent</button>
+            <button type="button" data-wt="clear">Clear</button>
+            <button type="button" data-wt="oled" style="background:#070709;color:#fff">OLED</button>
+            <button type="button" data-wt="indigo" style="background:#4338CA;color:#fff">Indigo</button>
+            <button type="button" data-wt="emerald" style="background:#059669;color:#fff">Emerald</button>
+            <button type="button" data-wt="amber" style="background:#D97706;color:#fff">Amber</button>
+            <button type="button" data-wt="rose" style="background:#E11D48;color:#fff">Rose</button>
+            <button type="button" data-wt="sky" style="background:#0284C7;color:#fff">Sky</button>
+            <button type="button" data-wt="violet" style="background:#7C3AED;color:#fff">Violet</button>
+        </div>
+        <div class="wcp-custom-row">
+            <label for="wcp-hex">Custom Color</label>
+            <input type="color" id="wcp-hex" class="etool-color-inp" value="#8B7CFF">
+            <button type="button" class="chip-btn" id="wcp-clear-hex">Clear</button>
+        </div>
+        <div class="wcp-actions">
+            <button type="button" class="chip-btn" id="wcp-apply-all">Apply to All</button>
+            <button type="button" class="chip-btn" id="wcp-reset-one">Reset Card</button>
+        </div>
+    </div>
+
     <script src="js/tablet_games.js" defer></script>
     <script src="js/tablet_addons.js" defer></script>
     <script src="js/tablet.js" defer></script>

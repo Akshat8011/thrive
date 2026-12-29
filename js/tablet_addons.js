@@ -972,6 +972,164 @@ const TabletAddons = (() => {
             </div>`;
     }
 
+    // 18. Focus Pulse (7-day logged focus bar chart from IndexedDB)
+    function renderFocusPulseWidget(body, acts, getLogs) {
+        const draw = (rows = []) => {
+            const byDay = {};
+            rows.forEach(r => {
+                const k = r.date || '';
+                const m = parseInt(r.durationMin || Math.round((r.duration || 0) / 60), 10) || 0;
+                if (k) byDay[k] = (byDay[k] || 0) + m;
+            });
+            const days = Array.from({ length: 7 }, (_, i) => {
+                const d = new Date(); d.setDate(d.getDate() - (6 - i));
+                const k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+                return { lbl: d.toLocaleDateString('en-IN', { weekday: 'narrow' }), min: byDay[k] || 0, today: i === 6 };
+            });
+            const maxM = Math.max(30, ...days.map(x => x.min));
+            const tot = days.reduce((a, b) => a + b.min, 0);
+            const avg = Math.round(tot / 7);
+            const todayM = days[6].min;
+            acts.innerHTML = `<span class="badge mono">${todayM}m today</span>`;
+            body.innerHTML = `
+                <div class="fpulse-wrap">
+                    <div class="fpulse-bars">${days.map(x => {
+                        const h = x.min > 0 ? Math.max(12, Math.round((x.min / maxM) * 100)) : 6;
+                        return `<div class="fpulse-col ${x.today ? 'is-today' : ''}" title="${x.min}m"><i style="height:${h}%"></i><span>${x.lbl}</span></div>`;
+                    }).join('')}</div>
+                    <div class="fpulse-foot mono"><span>7d: <b>${tot}m</b></span><span>Avg: <b>${avg}m/d</b></span></div>
+                </div>`;
+        };
+        draw([]);
+        if (getLogs) Promise.resolve(getLogs()).then(rows => draw(Array.isArray(rows) ? rows : [])).catch(() => {});
+    }
+
+    // 19. Daily Affirmation / Mantra (tap to cycle + custom edit)
+    const AFFIRM_KEY = 'thrive_desk_affirm_v1';
+    const AFFIRMS = [
+        'One calm block at a time.',
+        'Consistency beats intensity every single week.',
+        'Deep focus is my unfair advantage.',
+        'Start small; let momentum finish the job.',
+        'Distractions can wait. My future cannot.',
+        'Clarity grows inside quiet attention.',
+        'I build the habits of the person I admire.',
+        'Every finished hour compounds into mastery.',
+        'Breathe steady, solve the problem in front of me.',
+        'Slow is smooth, and smooth is fast.',
+        'Protect the morning; win the day.',
+        'Today I show up focused, kind, and relentless.'
+    ];
+    function renderAffirmationWidget(body, acts, openModal, closeModal, toast) {
+        const state = loadJSON(AFFIRM_KEY, { idx: 0, custom: '' });
+        const list = state.custom ? [state.custom, ...AFFIRMS] : AFFIRMS;
+        const txt = list[state.idx % list.length];
+        acts.innerHTML = `<button class="w-icon-btn" id="w-af-edit" title="Edit custom mantra">✎</button>`;
+        acts.querySelector('#w-af-edit').onclick = e => {
+            e.stopPropagation();
+            openModal('Custom Daily Mantra', `
+                <form class="stack-form" id="af-form" autocomplete="off">
+                    <textarea id="af-inp" rows="3" maxlength="140" placeholder="Write your personal anchor mantra…">${esc(state.custom || '')}</textarea>
+                    <button type="submit" class="btn-solid">Save Mantra</button>
+                </form>`, b => {
+                b.querySelector('#af-form').onsubmit = ev => {
+                    ev.preventDefault();
+                    state.custom = b.querySelector('#af-inp').value.trim(); state.idx = 0;
+                    saveJSON(AFFIRM_KEY, state); closeModal();
+                    renderAffirmationWidget(body, acts, openModal, closeModal, toast);
+                    toast('Mantra saved');
+                };
+            });
+        };
+        body.innerHTML = `<button type="button" class="affirm-card" id="w-af-next" title="Tap for next mantra">
+            <span class="affirm-txt">${esc(txt)}</span>
+            <small class="affirm-hint">Tap to cycle</small>
+        </button>`;
+        body.querySelector('#w-af-next').onclick = () => {
+            state.idx = (state.idx + 1) % list.length;
+            saveJSON(AFFIRM_KEY, state);
+            renderAffirmationWidget(body, acts, openModal, closeModal, toast);
+        };
+    }
+
+    // 20. Study Speed Links (compact 4-pill 1x1 bookmark launcher)
+    const SLINKS_KEY = 'thrive_desk_studylinks_v1';
+    function renderStudyLinksWidget(body, acts, openModal, closeModal, toast) {
+        let links = loadJSON(SLINKS_KEY, [
+            { name: 'Docs', url: 'https://docs.google.com' },
+            { name: 'GitHub', url: 'https://github.com' },
+            { name: 'Drive', url: 'https://drive.google.com' },
+            { name: 'Scholar', url: 'https://scholar.google.com' }
+        ]);
+        acts.innerHTML = `<button class="w-icon-btn" id="w-sl-edit" title="Edit speed links">✎</button>`;
+        acts.querySelector('#w-sl-edit').onclick = () => {
+            openModal('Edit Speed Links', `
+                <form class="stack-form" id="sl-form" autocomplete="off">
+                    ${links.map((l, i) => `<div class="form-row"><input type="text" data-sn="${i}" value="${esc(l.name)}" maxlength="12" placeholder="Label"><input type="url" data-su="${i}" value="${esc(l.url)}" placeholder="https://…"></div>`).join('')}
+                    <button type="submit" class="btn-solid">Save Links</button>
+                </form>`, b => {
+                b.querySelector('#sl-form').onsubmit = ev => {
+                    ev.preventDefault();
+                    links = links.map((_, i) => ({
+                        name: (b.querySelector(`[data-sn="${i}"]`).value || 'Link').trim(),
+                        url: (b.querySelector(`[data-su="${i}"]`).value || 'https://google.com').trim()
+                    }));
+                    saveJSON(SLINKS_KEY, links); closeModal();
+                    renderStudyLinksWidget(body, acts, openModal, closeModal, toast);
+                    toast('Speed links saved');
+                };
+            });
+        };
+        body.innerHTML = `<div class="slink-grid">${links.map(l => `<a class="slink-pill" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.name)}</a>`).join('')}</div>`;
+    }
+
+    // 21. Quick Decide (Coin Flip / Dice 1-6 / Yes-No micro-tool)
+    function renderQuickDecideWidget(body, acts) {
+        let mode = 'coin', res = 'Ready';
+        const draw = () => {
+            acts.innerHTML = `<span class="badge mono">${mode.toUpperCase()}</span>`;
+            body.innerHTML = `
+                <div class="qdec-wrap">
+                    <div class="qdec-tabs">
+                        <button type="button" data-m="coin" class="${mode==='coin'?'active':''}">Coin</button>
+                        <button type="button" data-m="dice" class="${mode==='dice'?'active':''}">Dice</button>
+                        <button type="button" data-m="yn" class="${mode==='yn'?'active':''}">Yes/No</button>
+                    </div>
+                    <button type="button" class="qdec-res mono" id="qdec-go">${esc(res)}</button>
+                </div>`;
+            body.querySelectorAll('.qdec-tabs button').forEach(b => b.onclick = () => { mode = b.dataset.m; res = 'Tap'; draw(); });
+            body.querySelector('#qdec-go').onclick = () => {
+                if (mode === 'coin') res = Math.random() < 0.5 ? 'HEADS' : 'TAILS';
+                else if (mode === 'dice') res = `ROLL ${Math.floor(Math.random() * 6) + 1}`;
+                else res = ['YES', 'NO', 'LATER'][Math.floor(Math.random() * 3)];
+                draw();
+            };
+        };
+        draw();
+    }
+
+    // 22. Day & Year Arc Timeline (Wake->Sleep, Week, Month, Year + remaining)
+    function renderYearArcWidget(body, acts, getPrefs) {
+        const p = getPrefs ? getPrefs() : { wakeHr: 6, sleepHr: 23 };
+        const now = new Date();
+        const wakeM = (parseInt(p.wakeHr ?? 6, 10)) * 60, sleepM = (parseInt(p.sleepHr ?? 23, 10)) * 60;
+        const curM = now.getHours() * 60 + now.getMinutes();
+        const dayPct = sleepM > wakeM ? Math.max(0, Math.min(100, Math.round(((curM - wakeM) / (sleepM - wakeM)) * 100))) : Math.round((curM / 1440) * 100);
+        const hrsLeft = sleepM > curM ? ((sleepM - curM) / 60).toFixed(1) : '0';
+        const dow = (now.getDay() + 6) % 7;
+        const wkPct = Math.round(((dow + now.getHours() / 24) / 7) * 100);
+        const sY = new Date(now.getFullYear(), 0, 1), eY = new Date(now.getFullYear() + 1, 0, 1);
+        const yrPct = Math.round(((now - sY) / (eY - sY)) * 100);
+        const daysLeft = Math.max(0, Math.ceil((eY - now) / 86400000));
+        acts.innerHTML = `<span class="badge mono">${daysLeft}d left</span>`;
+        body.innerHTML = `
+            <div class="yarc-wrap">
+                <div class="yarc-row"><div><span>Day (${hrsLeft}h left)</span><b class="mono">${dayPct}%</b></div><i><u style="width:${dayPct}%"></u></i></div>
+                <div class="yarc-row"><div><span>Week</span><b class="mono">${wkPct}%</b></div><i><u style="width:${wkPct}%"></u></i></div>
+                <div class="yarc-row"><div><span>${now.getFullYear()}</span><b class="mono">${yrPct}%</b></div><i><u style="width:${yrPct}%"></u></i></div>
+            </div>`;
+    }
+
     return {
         EXTRA_THEMES, LOOK_COMBOS, FONT_PACKS, ANALOG_SKINS, EXTRA_QUOTES,
         buildAnalogSVG, updateAnalogHands, formatWordClock, getWeekNumber,
@@ -980,6 +1138,8 @@ const TabletAddons = (() => {
         renderCalcWidget, renderEnergyWidget,
         renderHabitGridWidget, renderScratchpadWidget, renderConverterWidget, renderDailyWinsWidget,
         renderTypingPacerWidget, renderWeekPlanWidget, renderCheatSheetWidget, renderRhythmGaugeWidget,
-        renderCaptureWidget, renderPacingWidget, renderRoutinesWidget, renderMetricsWidget
+        renderCaptureWidget, renderPacingWidget, renderRoutinesWidget, renderMetricsWidget,
+        renderFocusPulseWidget, renderAffirmationWidget, renderStudyLinksWidget,
+        renderQuickDecideWidget, renderYearArcWidget
     };
 })();

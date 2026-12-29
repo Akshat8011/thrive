@@ -96,12 +96,17 @@ const ThriveDesk = (() => {
         { id: 'capture',    title: 'Quick Inbox',    emoji: '📥', desc: 'Park distracting thoughts mid-focus & promote to tasks',    defaultSize: 's' },
         { id: 'pacing',     title: 'Sprint Pacer',   emoji: '📈', desc: 'Deadline pace calculator (units/day left)',                 defaultSize: 's' },
         { id: 'routines',   title: 'Rituals',        emoji: '🌓', desc: 'Smart AM / PM / Evening checklist synced to clock hour',    defaultSize: 's' },
-        { id: 'metrics',    title: 'Daily Score',    emoji: '🏅', desc: 'Unified 0–100 productivity gauge across focus, tasks & water', defaultSize: 's' }
+        { id: 'metrics',     title: 'Daily Score',    emoji: '🏅', desc: 'Unified 0–100 productivity gauge across focus, tasks & water', defaultSize: 's' },
+        { id: 'focuspulse',  title: 'Focus Pulse',    emoji: '📊', desc: '7-day logged deep-focus bar chart with avg & today total',    defaultSize: 's' },
+        { id: 'affirmation', title: 'Affirmation',    emoji: '💬', desc: 'Tap-to-cycle calm focus mantra card with custom edit',        defaultSize: 's' },
+        { id: 'studylinks',  title: 'Speed Links',    emoji: '⚡', desc: 'Compact 4-pill study bookmark launcher (1×1)',                defaultSize: 's' },
+        { id: 'quickdecide', title: 'Quick Decide',   emoji: '🎲', desc: '1-tap Coin Flip, Dice (1–6) & Yes/No break decider',          defaultSize: 's' },
+        { id: 'yeararc',     title: 'Timeline Arc',   emoji: '⏳', desc: 'Day, Week & Year progress bars with hours & days remaining',  defaultSize: 's' }
     ];
 
     const SIZE_CYCLE = ['s', 'w', 'l', 't', 'f'];
     const SIZE_LABEL = { s: '1×1', w: '2×1', l: '2×2', t: '1×2', f: '4×1' };
-    const TINT_CYCLE = ['default', 'accent', 'clear'];
+    const TINT_CYCLE = ['default', 'accent', 'clear', 'oled', 'indigo', 'emerald', 'amber', 'rose', 'sky', 'violet'];
 
     const BUILTIN_PRESETS = [
         {
@@ -310,6 +315,8 @@ const ThriveDesk = (() => {
     let _activeView = 'desk';
     let _editMode = false;
     let _swapIdx = null;
+    let _editHistory = [];
+    let _colorPopIdx = null;
     let _standbyOpen = false;
     let _standbyDim = false;
     let _wakeLock = null;
@@ -660,6 +667,7 @@ const ThriveDesk = (() => {
             focusShowEta: true, focusShowRounds: true, focusShowClock: true, focusShowIntent: true,
             focusShowPresets: true, focusShowQuote: true, focusCountUp: false, focusDrain: false,
             focusShowPct: false, focusHalfChime: false, focusShowTools: true, focusShowBbar: true,
+            presetColor: '', gridCols: 'auto',
             presetId: 'signature',
             widgets: BUILTIN_PRESETS[0].widgets.map(w => ({ ...w }))
         };
@@ -807,6 +815,9 @@ const ThriveDesk = (() => {
         root.setAttribute('data-shadow-d', _prefs.shadowD || 'soft');
         root.setAttribute('data-whead', _prefs.whead || 'full');
         root.setAttribute('data-motion', _prefs.motion || 'snappy');
+        root.setAttribute('data-grid-cols', _prefs.gridCols || 'auto');
+        if (_prefs.presetColor) root.style.setProperty('--preset-color', _prefs.presetColor);
+        else root.style.removeProperty('--preset-color');
         root.setAttribute('data-clock-align', _prefs.clockAlign || 'left');
         root.setAttribute('data-clock-weight', _prefs.clockWeight || 'normal');
         root.setAttribute('data-clock-frame', _prefs.clockFrame || 'none');
@@ -1881,6 +1892,10 @@ const ThriveDesk = (() => {
             const card = document.createElement('article');
             card.className = 'widget-card';
             card.dataset.id = w.id; card.dataset.size = size; card.dataset.tint = tint; card.dataset.idx = idx;
+            if (w.color) {
+                card.style.background = `linear-gradient(145deg, ${hexAlpha(w.color, 0.32)}, rgba(10,12,20,0.88))`;
+                card.style.borderColor = hexAlpha(w.color, 0.55);
+            }
 
             const isSelected = _editMode && _swapIdx === idx;
             const isTarget = _editMode && _swapIdx !== null && _swapIdx !== idx;
@@ -1893,7 +1908,7 @@ const ThriveDesk = (() => {
                 <div class="w-edit-bar">
                     <button type="button" class="${reorderCls}" title="${isSelected ? 'Cancel swap' : (isTarget ? 'Swap places with selected widget' : 'Select widget to reorder')}" data-act="reorder">${reorderLabel}</button>
                     <button type="button" title="Cycle size" data-act="resize">⤢ ${SIZE_LABEL[size] || '1×1'}</button>
-                    <button type="button" title="Card tint (${tint})" data-act="tint">◐</button>
+                    <button type="button" class="${(tint !== 'default' || w.color) ? 'has-tint' : ''}" title="Widget color & tint" data-act="tint">◐</button>
                     <button type="button" title="Hide" data-act="hide">✕</button>
                 </div>
                 <div class="w-head">
@@ -1905,20 +1920,21 @@ const ThriveDesk = (() => {
 
             card.querySelector('[data-act="resize"]').onclick = e => {
                 e.stopPropagation();
+                pushEditUndo();
                 w.size = SIZE_CYCLE[(SIZE_CYCLE.indexOf(size) + 1) % SIZE_CYCLE.length];
                 _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid(); renderPresetChips();
             };
             card.querySelector('[data-act="tint"]').onclick = e => {
                 e.stopPropagation();
-                w.tint = TINT_CYCLE[(TINT_CYCLE.indexOf(tint) + 1) % TINT_CYCLE.length];
-                _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid();
-                toast(`${def.title}: ${w.tint} style`);
+                openWidgetColorPop(idx, e.currentTarget);
             };
             card.querySelector('[data-act="hide"]').onclick = e => {
                 e.stopPropagation();
-                _swapIdx = null;
+                pushEditUndo();
+                _swapIdx = null; closeWidgetColorPop();
                 _prefs.widgets = _prefs.widgets.filter(x => x.id !== w.id);
                 _prefs.presetId = 'custom'; savePrefs(); updateEditBanner(); renderWidgetGrid(); renderStudioWidgetToggles(); renderPresetChips();
+                toast(`Hidden “${def.title}” — tap Undo to restore`);
             };
 
             if (_editMode) {
@@ -1938,6 +1954,7 @@ const ThriveDesk = (() => {
                         const fromW = _prefs.widgets[_swapIdx];
                         const toW = _prefs.widgets[idx];
                         if (!fromW || !toW) { _swapIdx = null; updateEditBanner(); renderWidgetGrid(); return; }
+                        pushEditUndo();
                         const fromTitle = WIDGET_DEFS.find(d => d.id === fromW.id)?.title || fromW.id;
                         const toTitle = def.title;
                         _prefs.widgets[_swapIdx] = toW;
@@ -2002,7 +2019,12 @@ const ThriveDesk = (() => {
                         TabletAddons?.renderMetricsWidget(b, a, () => _scoreCache);
                     }
                 }).catch(() => {});
-            }
+            },
+            focuspulse: (b, a) => TabletAddons?.renderFocusPulseWidget(b, a, () => dbGetAll('pomodoro')),
+            affirmation: (b, a) => TabletAddons?.renderAffirmationWidget(b, a, openModal, closeModal, toast),
+            studylinks: (b, a) => TabletAddons?.renderStudyLinksWidget(b, a, openModal, closeModal, toast),
+            quickdecide: (b, a) => TabletAddons?.renderQuickDecideWidget(b, a),
+            yeararc: (b, a) => TabletAddons?.renderYearArcWidget(b, a, () => _prefs)
         };
         map[id]?.(body, acts);
     }
@@ -2689,6 +2711,61 @@ const ThriveDesk = (() => {
         });
     }
 
+    function pushEditUndo() {
+        try {
+            _editHistory.push(JSON.stringify({ widgets: _prefs.widgets, presetColor: _prefs.presetColor || '', gridCols: _prefs.gridCols || 'auto' }));
+            if (_editHistory.length > 10) _editHistory.shift();
+        } catch {}
+        syncUndoBtn();
+    }
+    function syncUndoBtn() {
+        const b = document.getElementById('btn-edit-undo');
+        if (b) b.disabled = !_editHistory.length;
+    }
+    function undoEdit() {
+        const raw = _editHistory.pop();
+        if (!raw) return;
+        try {
+            const snap = JSON.parse(raw);
+            _prefs.widgets = snap.widgets || _prefs.widgets;
+            _prefs.presetColor = snap.presetColor || '';
+            _prefs.gridCols = snap.gridCols || 'auto';
+            _swapIdx = null; closeWidgetColorPop();
+            savePrefs(); applyPreferences(); syncEditToolkit(); updateEditBanner(); renderWidgetGrid(); renderStudioWidgetToggles();
+            toast('Undid last change');
+        } catch {}
+        syncUndoBtn();
+    }
+    function closeWidgetColorPop() {
+        _colorPopIdx = null;
+        document.getElementById('w-color-pop')?.classList.add('hidden');
+    }
+    function openWidgetColorPop(idx, anchorEl) {
+        const pop = document.getElementById('w-color-pop');
+        const w = _prefs.widgets[idx];
+        if (!pop || !w) return;
+        const def = WIDGET_DEFS.find(d => d.id === w.id);
+        _colorPopIdx = idx;
+        document.getElementById('wcp-title').textContent = `${def?.emoji || '◐'} ${def?.title || 'Widget'} Color`;
+        const curTint = w.tint || 'default';
+        pop.querySelectorAll('#wcp-tints button').forEach(b => b.classList.toggle('active', !w.color && b.dataset.wt === curTint));
+        const hexInp = document.getElementById('wcp-hex');
+        if (hexInp) hexInp.value = w.color || _prefs.accent || '#8B7CFF';
+        pop.classList.remove('hidden');
+        if (anchorEl) {
+            const r = anchorEl.getBoundingClientRect();
+            const left = Math.max(12, Math.min(window.innerWidth - 280, r.left - 80));
+            const top = Math.max(12, Math.min(window.innerHeight - 250, r.bottom + 8));
+            pop.style.left = `${left}px`; pop.style.top = `${top}px`;
+        }
+    }
+    function syncEditToolkit() {
+        document.querySelectorAll('#edit-preset-colors button').forEach(b => b.classList.toggle('active', (b.dataset.pc || '') === (_prefs.presetColor || '')));
+        document.querySelectorAll('#edit-grid-cols button').forEach(b => b.classList.toggle('active', (b.dataset.gc || 'auto') === (_prefs.gridCols || 'auto')));
+        const pcInp = document.getElementById('edit-preset-color');
+        if (pcInp && _prefs.presetColor) pcInp.value = _prefs.presetColor;
+        syncUndoBtn();
+    }
     function updateEditBanner() {
         const txt = document.getElementById('edit-banner-text');
         const cancelBtn = document.getElementById('btn-cancel-swap');
@@ -2708,6 +2785,8 @@ const ThriveDesk = (() => {
         document.getElementById('btn-edit-layout').classList.toggle('active', val);
         document.getElementById('edit-layout-label').textContent = val ? 'Editing' : 'Edit';
         updateEditBanner();
+        if (!val) closeWidgetColorPop();
+        if (val) syncEditToolkit();
         if (val && _activeView !== 'desk') switchView('desk');
         renderWidgetGrid();
     }
@@ -2796,7 +2875,117 @@ const ThriveDesk = (() => {
         document.getElementById('btn-cancel-swap')?.addEventListener('click', () => {
             _swapIdx = null; updateEditBanner(); renderWidgetGrid(); toast('Swap cancelled');
         });
-        document.getElementById('btn-reset-layout').onclick = () => { _swapIdx = null; updateEditBanner(); applyPreset(BUILTIN_PRESETS[0]); };
+        document.getElementById('btn-edit-undo')?.addEventListener('click', undoEdit);
+        document.getElementById('btn-edit-save-preset')?.addEventListener('click', () => {
+            openModal('Save Layout & Colors Preset', `
+                <form class="stack-form" id="ep-form" autocomplete="off">
+                    <input type="text" id="ep-name" placeholder="Preset name (e.g. Emerald Focus)" required maxlength="24">
+                    <button type="submit" class="btn-solid">Save Preset</button>
+                </form>`, b => {
+                b.querySelector('#ep-form').onsubmit = ev => {
+                    ev.preventDefault();
+                    const nm = b.querySelector('#ep-name').value.trim();
+                    if (!nm) return;
+                    const np = {
+                        id: 'cp_' + Date.now(), name: nm, desc: 'Saved from Edit Mode',
+                        theme: _prefs.theme, clockStyle: _prefs.clockStyle,
+                        widgets: _prefs.widgets.map(w => ({ ...w }))
+                    };
+                    _customPresets.push(np); _prefs.presetId = np.id;
+                    saveJSON(PRESETS_KEY, _customPresets); savePrefs();
+                    renderStudioPresets(); renderPresetChips(); closeModal();
+                    toast(`Saved preset “${nm}”`);
+                };
+            });
+        });
+        document.querySelectorAll('#edit-all-tints button').forEach(b => b.onclick = () => {
+            pushEditUndo();
+            const t = b.dataset.at || 'default';
+            _prefs.widgets.forEach(w => { w.tint = t; delete w.color; });
+            _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid();
+            toast(`All widgets → ${t}`);
+        });
+        document.getElementById('edit-all-color')?.addEventListener('change', e => {
+            pushEditUndo();
+            const col = e.target.value;
+            _prefs.widgets.forEach(w => { w.color = col; w.tint = 'default'; });
+            _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid();
+            toast(`Painted all widgets ${col}`);
+        });
+        document.querySelectorAll('#edit-preset-colors button').forEach(b => b.onclick = () => {
+            _prefs.presetColor = b.dataset.pc || '';
+            savePrefs(); applyPreferences(); syncEditToolkit();
+            toast(_prefs.presetColor ? `Presets color set` : 'Presets color → Auto');
+        });
+        document.getElementById('edit-preset-color')?.addEventListener('change', e => {
+            _prefs.presetColor = e.target.value;
+            savePrefs(); applyPreferences(); syncEditToolkit();
+        });
+        document.querySelectorAll('#edit-grid-cols button').forEach(b => b.onclick = () => {
+            pushEditUndo();
+            _prefs.gridCols = b.dataset.gc || 'auto';
+            savePrefs(); applyPreferences(); syncEditToolkit();
+            toast(`Columns: ${_prefs.gridCols}`);
+        });
+        let _sizeAllStep = 0;
+        document.getElementById('btn-edit-size-all')?.addEventListener('click', () => {
+            pushEditUndo();
+            _sizeAllStep = (_sizeAllStep + 1) % 3;
+            const target = _sizeAllStep === 1 ? 's' : _sizeAllStep === 2 ? 'w' : null;
+            _prefs.widgets.forEach(w => {
+                const def = WIDGET_DEFS.find(d => d.id === w.id);
+                w.size = target || (def?.defaultSize || 's');
+            });
+            _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid();
+            toast(target === 's' ? 'All widgets → 1×1' : target === 'w' ? 'All widgets → 2×1' : 'All widgets → Auto sizes');
+        });
+        document.getElementById('btn-edit-clear-colors')?.addEventListener('click', () => {
+            pushEditUndo();
+            _prefs.presetColor = '';
+            _prefs.widgets.forEach(w => { w.tint = 'default'; delete w.color; });
+            savePrefs(); applyPreferences(); syncEditToolkit(); renderWidgetGrid();
+            toast('All widget & preset colors cleared');
+        });
+        // Per-Widget Color Popover bindings
+        document.getElementById('wcp-close')?.addEventListener('click', closeWidgetColorPop);
+        document.querySelectorAll('#wcp-tints button').forEach(b => b.onclick = () => {
+            if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx]) return;
+            pushEditUndo();
+            const w = _prefs.widgets[_colorPopIdx];
+            w.tint = b.dataset.wt || 'default'; delete w.color;
+            _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid();
+            document.querySelectorAll('#wcp-tints button').forEach(x => x.classList.toggle('active', x === b));
+            toast(`Tint: ${w.tint}`);
+        });
+        document.getElementById('wcp-hex')?.addEventListener('change', e => {
+            if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx]) return;
+            pushEditUndo();
+            const w = _prefs.widgets[_colorPopIdx];
+            w.color = e.target.value; w.tint = 'default';
+            _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid();
+            document.querySelectorAll('#wcp-tints button').forEach(x => x.classList.remove('active'));
+        });
+        document.getElementById('wcp-clear-hex')?.addEventListener('click', () => {
+            if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx]) return;
+            pushEditUndo();
+            delete _prefs.widgets[_colorPopIdx].color;
+            savePrefs(); renderWidgetGrid(); closeWidgetColorPop();
+        });
+        document.getElementById('wcp-apply-all')?.addEventListener('click', () => {
+            if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx]) return;
+            pushEditUndo();
+            const src = _prefs.widgets[_colorPopIdx];
+            _prefs.widgets.forEach(w => { w.tint = src.tint || 'default'; if (src.color) w.color = src.color; else delete w.color; });
+            savePrefs(); renderWidgetGrid(); closeWidgetColorPop();
+            toast('Applied color to all widgets');
+        });
+        document.getElementById('wcp-reset-one')?.addEventListener('click', () => {
+            if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx]) return;
+            pushEditUndo();
+            _prefs.widgets[_colorPopIdx].tint = 'default'; delete _prefs.widgets[_colorPopIdx].color;
+            savePrefs(); renderWidgetGrid(); closeWidgetColorPop();
+        });
+        document.getElementById('btn-reset-layout').onclick = () => { pushEditUndo(); _swapIdx = null; closeWidgetColorPop(); updateEditBanner(); applyPreset(BUILTIN_PRESETS[0]); };
         document.getElementById('btn-edit-add-w').onclick = () => openDrawer('studio-drawer', 'widgets');
 
         document.getElementById('btn-open-studio').onclick = () => openDrawer('studio-drawer');

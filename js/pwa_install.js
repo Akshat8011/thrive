@@ -5,7 +5,7 @@
    ===================================================================== */
 
 const ThriveInstall = (() => {
-    const APP_VERSION = 'v42';
+    const APP_VERSION = 'v43';
     let _deferredPrompt = null;
     let _swReg = null;
     let _waitingWorker = null;
