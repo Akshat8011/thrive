@@ -569,11 +569,18 @@ body.in-focus-view .dynamic-island { display: none !important; }
 .w-icon-btn:hover { background: var(--accent-soft); color: var(--accent); }
 .w-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 
-/* Edit Mode */
-.editing .widget-card { border: 1.5px dashed var(--accent) !important; cursor: grab; }
+/* Edit Mode — Simple Tap-to-Swap Reordering */
+.editing .widget-card { border: 1.5px dashed var(--accent) !important; cursor: default; }
 .editing .widget-card .w-actions { opacity: 0.25; pointer-events: none; }
-.editing .widget-card.dragging { opacity: 0.5; transform: scale(0.97); z-index: 30; }
-.editing .widget-card.drag-over { border-style: solid !important; box-shadow: 0 0 0 3px var(--accent-soft); }
+.editing .widget-card.swap-selected {
+    border: 2.5px solid var(--accent) !important;
+    box-shadow: 0 0 0 4px var(--accent-soft), 0 12px 28px rgba(0, 0, 0, 0.28) !important;
+    z-index: 20;
+}
+.editing .widget-card.swap-target {
+    border: 1.5px dashed var(--accent) !important;
+    cursor: pointer;
+}
 .w-edit-bar {
     display: none; order: -1; align-items: center; gap: 4px;
     margin: -6px -6px 8px; padding: 4px;
@@ -582,14 +589,25 @@ body.in-focus-view .dynamic-island { display: none !important; }
 }
 .editing .w-edit-bar { display: flex; }
 .w-edit-bar button {
-    min-width: 28px; height: 26px; padding: 0 6px; border-radius: 8px;
+    min-width: 28px; height: 28px; padding: 0 7px; border-radius: 8px;
     font-size: 0.7rem; font-weight: 700; color: var(--text);
-    background: var(--input-bg); display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    background: var(--input-bg); display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    white-space: nowrap; cursor: pointer;
 }
-.w-edit-bar button[data-act="resize"] { flex: 1; }
+.w-edit-bar button[data-act="reorder"] { flex: 1.3; padding: 0 6px; font-size: 0.67rem; }
+.w-edit-bar button[data-act="resize"] { flex: 0.9; padding: 0 5px; font-size: 0.67rem; }
 .w-edit-bar button:hover { background: var(--accent); color: #fff; }
 .w-edit-bar button[data-act="hide"]:hover { background: var(--bad); }
-.w-drag-handle { cursor: grab; touch-action: none; }
+.w-reorder-btn.is-selected {
+    background: var(--accent) !important;
+    color: #fff !important;
+    box-shadow: 0 0 0 2px var(--accent-soft);
+}
+.w-reorder-btn.is-target {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+    border: 1px solid var(--accent);
+}
 
 .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 80px 20px; text-align: center; color: var(--text-2); }
 .empty-icon { font-size: 2.6rem; color: var(--accent); }

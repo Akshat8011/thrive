@@ -309,7 +309,7 @@ const ThriveDesk = (() => {
 
     let _activeView = 'desk';
     let _editMode = false;
-    let _dragIdx = null;
+    let _swapIdx = null;
     let _standbyOpen = false;
     let _standbyDim = false;
     let _wakeLock = null;
@@ -1882,12 +1882,19 @@ const ThriveDesk = (() => {
             card.className = 'widget-card';
             card.dataset.id = w.id; card.dataset.size = size; card.dataset.tint = tint; card.dataset.idx = idx;
 
+            const isSelected = _editMode && _swapIdx === idx;
+            const isTarget = _editMode && _swapIdx !== null && _swapIdx !== idx;
+            if (isSelected) card.classList.add('swap-selected');
+            else if (isTarget) card.classList.add('swap-target');
+            const reorderLabel = isSelected ? '✓ Picked' : (isTarget ? '⇄ Swap' : '⇄ Reorder');
+            const reorderCls = isSelected ? 'w-reorder-btn is-selected' : (isTarget ? 'w-reorder-btn is-target' : 'w-reorder-btn');
+
             card.innerHTML = `
                 <div class="w-edit-bar">
-                    <button class="w-drag-handle" title="Drag" data-act="drag">⠿</button>
-                    <button title="Cycle size" data-act="resize">⤢ ${SIZE_LABEL[size] || '1×1'}</button>
-                    <button title="Card tint (${tint})" data-act="tint">◐</button>
-                    <button title="Hide" data-act="hide">✕</button>
+                    <button type="button" class="${reorderCls}" title="${isSelected ? 'Cancel swap' : (isTarget ? 'Swap places with selected widget' : 'Select widget to reorder')}" data-act="reorder">${reorderLabel}</button>
+                    <button type="button" title="Cycle size" data-act="resize">⤢ ${SIZE_LABEL[size] || '1×1'}</button>
+                    <button type="button" title="Card tint (${tint})" data-act="tint">◐</button>
+                    <button type="button" title="Hide" data-act="hide">✕</button>
                 </div>
                 <div class="w-head">
                     <span class="w-title">${def.emoji} ${def.title}</span>
@@ -1909,40 +1916,40 @@ const ThriveDesk = (() => {
             };
             card.querySelector('[data-act="hide"]').onclick = e => {
                 e.stopPropagation();
+                _swapIdx = null;
                 _prefs.widgets = _prefs.widgets.filter(x => x.id !== w.id);
-                _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid(); renderStudioWidgetToggles(); renderPresetChips();
+                _prefs.presetId = 'custom'; savePrefs(); updateEditBanner(); renderWidgetGrid(); renderStudioWidgetToggles(); renderPresetChips();
             };
 
             if (_editMode) {
-                card.draggable = true;
-                card.addEventListener('dragstart', () => { _dragIdx = idx; card.classList.add('dragging'); });
-                card.addEventListener('dragend', () => { card.classList.remove('dragging'); document.querySelectorAll('.drag-over').forEach(x => x.classList.remove('drag-over')); });
-                card.addEventListener('dragover', e => { e.preventDefault(); if (_dragIdx !== idx) card.classList.add('drag-over'); });
-                card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
-                card.addEventListener('drop', e => {
-                    e.preventDefault(); card.classList.remove('drag-over');
-                    if (_dragIdx === null || _dragIdx === idx) return;
-                    const moved = _prefs.widgets.splice(_dragIdx, 1)[0];
-                    _prefs.widgets.splice(idx, 0, moved);
-                    _dragIdx = null; _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid();
-                });
-                card.querySelector('[data-act="drag"]').addEventListener('pointerdown', e => {
-                    if (e.pointerType === 'mouse') return; e.preventDefault(); _dragIdx = idx; card.classList.add('dragging');
-                    const onUp = ev => {
-                        card.classList.remove('dragging');
-                        const target = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.widget-card');
-                        if (target && target !== card) {
-                            const to = parseInt(target.dataset.idx, 10);
-                            if (!isNaN(to) && _dragIdx !== null) {
-                                const moved = _prefs.widgets.splice(_dragIdx, 1)[0];
-                                _prefs.widgets.splice(to, 0, moved);
-                                _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid();
-                            }
-                        }
-                        _dragIdx = null; window.removeEventListener('pointerup', onUp);
-                    };
-                    window.addEventListener('pointerup', onUp);
-                });
+                card.querySelector('[data-act="reorder"]').onclick = e => {
+                    e.stopPropagation();
+                    if (_swapIdx === null) {
+                        _swapIdx = idx;
+                        updateEditBanner();
+                        renderWidgetGrid();
+                        toast(`Selected “${def.title}” — tap Swap on another widget`);
+                    } else if (_swapIdx === idx) {
+                        _swapIdx = null;
+                        updateEditBanner();
+                        renderWidgetGrid();
+                        toast('Swap cancelled');
+                    } else {
+                        const fromW = _prefs.widgets[_swapIdx];
+                        const toW = _prefs.widgets[idx];
+                        if (!fromW || !toW) { _swapIdx = null; updateEditBanner(); renderWidgetGrid(); return; }
+                        const fromTitle = WIDGET_DEFS.find(d => d.id === fromW.id)?.title || fromW.id;
+                        const toTitle = def.title;
+                        _prefs.widgets[_swapIdx] = toW;
+                        _prefs.widgets[idx] = fromW;
+                        _swapIdx = null;
+                        _prefs.presetId = 'custom';
+                        savePrefs();
+                        updateEditBanner();
+                        renderWidgetGrid();
+                        toast(`Swapped “${fromTitle}” ⇄ “${toTitle}”`);
+                    }
+                };
             }
 
             frag.appendChild(card);
@@ -2682,11 +2689,25 @@ const ThriveDesk = (() => {
         });
     }
 
+    function updateEditBanner() {
+        const txt = document.getElementById('edit-banner-text');
+        const cancelBtn = document.getElementById('btn-cancel-swap');
+        if (_swapIdx !== null && _prefs.widgets[_swapIdx]) {
+            const name = WIDGET_DEFS.find(d => d.id === _prefs.widgets[_swapIdx].id)?.title || 'widget';
+            if (txt) txt.innerHTML = `<strong>Swapping “${esc(name)}”:</strong> Tap <strong>⇄ Swap</strong> on another widget to swap places`;
+            if (cancelBtn) cancelBtn.classList.remove('hidden');
+        } else {
+            if (txt) txt.innerHTML = `<strong>Customize Layout:</strong> Tap <strong>⇄ Reorder</strong> on a widget, then tap <strong>⇄ Swap</strong> on another to swap places`;
+            if (cancelBtn) cancelBtn.classList.add('hidden');
+        }
+    }
     function setEditMode(val) {
         _editMode = val;
+        _swapIdx = null;
         document.getElementById('edit-banner').classList.toggle('hidden', !val);
         document.getElementById('btn-edit-layout').classList.toggle('active', val);
         document.getElementById('edit-layout-label').textContent = val ? 'Editing' : 'Edit';
+        updateEditBanner();
         if (val && _activeView !== 'desk') switchView('desk');
         renderWidgetGrid();
     }
@@ -2772,7 +2793,10 @@ const ThriveDesk = (() => {
 
         document.getElementById('btn-edit-layout').onclick = () => setEditMode(!_editMode);
         document.getElementById('btn-done-edit').onclick = () => { setEditMode(false); toast('Layout saved ✓'); };
-        document.getElementById('btn-reset-layout').onclick = () => applyPreset(BUILTIN_PRESETS[0]);
+        document.getElementById('btn-cancel-swap')?.addEventListener('click', () => {
+            _swapIdx = null; updateEditBanner(); renderWidgetGrid(); toast('Swap cancelled');
+        });
+        document.getElementById('btn-reset-layout').onclick = () => { _swapIdx = null; updateEditBanner(); applyPreset(BUILTIN_PRESETS[0]); };
         document.getElementById('btn-edit-add-w').onclick = () => openDrawer('studio-drawer', 'widgets');
 
         document.getElementById('btn-open-studio').onclick = () => openDrawer('studio-drawer');

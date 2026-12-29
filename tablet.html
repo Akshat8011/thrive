@@ -130,7 +130,7 @@
                         <span id="battery-level">--%</span>
                     </div>
                     <div class="status-chip mono" id="topbar-mini-clock" title="Open StandBy Nightstand">--:--</div>
-                    <button class="chip-btn" id="btn-edit-layout" title="Drag, Resize & Tint Widgets">
+                    <button class="chip-btn" id="btn-edit-layout" title="Swap, Resize & Tint Widgets">
                         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                         <span id="edit-layout-label">Edit</span>
                     </button>
@@ -143,8 +143,9 @@
 
             <!-- EDIT MODE BANNER -->
             <div id="edit-banner" class="edit-banner hidden">
-                <span><strong>Customize Layout:</strong> Drag <strong>⠿</strong> to reorder • Tap size <strong>⤢</strong> • Tap <strong>◐</strong> to tint card • <strong>✕</strong> to hide</span>
+                <span id="edit-banner-text"><strong>Customize Layout:</strong> Tap <strong>⇄ Reorder</strong> on a widget, then tap <strong>⇄ Swap</strong> on another to swap places</span>
                 <div class="edit-banner-actions">
+                    <button class="chip-btn hidden" id="btn-cancel-swap">Cancel Swap</button>
                     <button class="chip-btn" id="btn-edit-add-w">＋ Widget</button>
                     <button class="chip-btn" id="btn-reset-layout">Reset</button>
                     <button class="chip-btn primary-chip" id="btn-done-edit">Done ✓</button>
@@ -1160,7 +1161,7 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v41</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v42</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-evening-review">🌙 Evening Review</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>
