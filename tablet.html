@@ -200,34 +200,55 @@
                                 <button type="button" class="link-btn" id="focus-cust-reset">Reset</button>
                             </div>
                             <div class="fcust-group">
-                                <span class="fcust-lbl">Dial Graphic</span>
+                                <span class="fcust-lbl">Quick Iconic Looks</span>
+                                <div class="fcust-pills fcust-preset-row" id="fcust-presets">
+                                    <button type="button" data-fpre="braun">Braun</button>
+                                    <button type="button" data-fpre="nothing">Nothing</button>
+                                    <button type="button" data-fpre="monolith">Monolith</button>
+                                    <button type="button" data-fpre="zenink">Zen Ink</button>
+                                    <button type="button" data-fpre="fliqlo">Fliqlo</button>
+                                </div>
+                            </div>
+                            <div class="fcust-group">
+                                <span class="fcust-lbl">Clock Look (11 Designs)</span>
                                 <div class="fcust-pills" id="fcust-dial-style">
                                     <button type="button" data-fdial="ring" class="active">Ring</button>
                                     <button type="button" data-fdial="segment">Segment</button>
                                     <button type="button" data-fdial="bold">Bold</button>
                                     <button type="button" data-fdial="orbit">Orbit</button>
+                                    <button type="button" data-fdial="chrono">Chrono</button>
                                     <button type="button" data-fdial="minimal">Minimal</button>
                                     <button type="button" data-fdial="flip">3D Flip</button>
+                                    <button type="button" data-fdial="matrix">Matrix</button>
+                                    <button type="button" data-fdial="stacked">Stacked</button>
+                                    <button type="button" data-fdial="liquid">Liquid</button>
+                                    <button type="button" data-fdial="horizon">Horizon</button>
                                 </div>
                             </div>
                             <div class="fcust-row-2">
                                 <div class="fcust-group">
-                                    <span class="fcust-lbl">Numeral Font</span>
+                                    <span class="fcust-lbl">Numeral Font (6)</span>
                                     <div class="fcust-pills" id="fcust-font">
                                         <button type="button" data-ffont="mono" class="active">Mono</button>
                                         <button type="button" data-ffont="display">Bold</button>
                                         <button type="button" data-ffont="serif">Serif</button>
                                         <button type="button" data-ffont="sans">Clean</button>
+                                        <button type="button" data-ffont="light">Light</button>
+                                        <button type="button" data-ffont="tall">Tall</button>
                                     </div>
                                 </div>
                                 <div class="fcust-group">
-                                    <span class="fcust-lbl">Stage Atmosphere</span>
+                                    <span class="fcust-lbl">Stage Atmosphere (9)</span>
                                     <div class="fcust-pills" id="fcust-atmo">
                                         <button type="button" data-fatmo="theme" class="active">Theme</button>
                                         <button type="button" data-fatmo="oled">OLED</button>
                                         <button type="button" data-fatmo="ink">Ink</button>
                                         <button type="button" data-fatmo="warm">Warm</button>
                                         <button type="button" data-fatmo="forest">Forest</button>
+                                        <button type="button" data-fatmo="sunset">Sunset</button>
+                                        <button type="button" data-fatmo="nord">Nord</button>
+                                        <button type="button" data-fatmo="sepia">Sepia</button>
+                                        <button type="button" data-fatmo="cloud">Cloud</button>
                                     </div>
                                 </div>
                             </div>
@@ -245,9 +266,18 @@
                                     </div>
                                 </div>
                                 <div class="fcust-group">
-                                    <span class="fcust-lbl">Dial Scale <b id="fcust-scale-val" class="mono">100%</b></span>
-                                    <input type="range" id="fcust-scale" min="82" max="124" value="100" class="focus-vol-slider">
+                                    <span class="fcust-lbl">Clock Frame</span>
+                                    <div class="fcust-pills" id="fcust-frame">
+                                        <button type="button" data-fframe="open" class="active">Open</button>
+                                        <button type="button" data-fframe="bezel">Bezel</button>
+                                        <button type="button" data-fframe="card">Console</button>
+                                        <button type="button" data-fframe="glow">Halo</button>
+                                    </div>
                                 </div>
+                            </div>
+                            <div class="fcust-group">
+                                <span class="fcust-lbl">Clock Scale <b id="fcust-scale-val" class="mono">100%</b></span>
+                                <input type="range" id="fcust-scale" min="82" max="112" value="100" class="focus-vol-slider">
                             </div>
                             <div class="fcust-toggles">
                                 <label class="fcust-chk"><input type="checkbox" id="fcust-show-eta" checked><span>ETA</span></label>
@@ -258,7 +288,20 @@
                                 <label class="fcust-chk"><input type="checkbox" id="fcust-show-quote" checked><span>Quote</span></label>
                                 <label class="fcust-chk"><input type="checkbox" id="fcust-count-up"><span>Elapsed</span></label>
                                 <label class="fcust-chk"><input type="checkbox" id="fcust-drain"><span>Drain Ring</span></label>
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-show-pct"><span>Progress %</span></label>
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-half-chime"><span>Half/5m Bell</span></label>
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-show-tools" checked><span>Focus Tools</span></label>
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-show-bbar" checked><span>Bottom Bar</span></label>
                             </div>
+                        </div>
+
+                        <!-- Floating Quick Thought Scratchpad Popover -->
+                        <div id="focus-scratch-pop" class="focus-scratch-pop hidden" aria-label="Quick thought scratchpad">
+                            <div class="fcust-head">
+                                <strong>Parking Lot Notes</strong>
+                                <button type="button" class="link-btn" id="focus-scratch-clear">Clear</button>
+                            </div>
+                            <textarea id="focus-scratch-ta" rows="4" placeholder="Park a stray thought here so you stay in flow… (autosaves)"></textarea>
                         </div>
 
                         <div class="focus-dial-area">
@@ -275,14 +318,42 @@
                                             <circle cx="302" cy="160" r="6.5" class="focus-knob-dot"/>
                                         </g>
                                     </g>
+                                    <g id="focus-chrono-hands" class="focus-chrono-hands" aria-hidden="true">
+                                        <g id="fch-min" transform="rotate(0 160 160)"><line x1="160" y1="168" x2="160" y2="62" class="fch-min-line"/></g>
+                                        <g id="fch-sec" transform="rotate(0 160 160)"><line x1="160" y1="184" x2="160" y2="38" class="fch-sec-line"/></g>
+                                        <circle cx="160" cy="160" r="6" class="fch-cap"/>
+                                    </g>
                                 </svg>
                                 <div class="focus-ring-center">
                                     <div class="focus-phase-pill" id="focus-phase-pill">
                                         <i class="focus-status-dot" aria-hidden="true"></i>
                                         <span id="focus-phase-label" class="focus-phase-label">READY</span>
+                                        <span id="focus-pct-pill" class="focus-pct-pill mono hidden">0%</span>
                                     </div>
                                     <div id="focus-big-time" class="focus-big-time">25:00</div>
                                     <div id="focus-flip-timer" class="focus-flip-timer hidden" aria-label="Focus Flip Timer"></div>
+                                    <div id="focus-stacked-timer" class="focus-stacked-timer" aria-hidden="true">
+                                        <span id="fstk-mm" class="fstk-mm">25</span>
+                                        <span class="fstk-sep-bar"></span>
+                                        <span id="fstk-ss" class="fstk-ss">00</span>
+                                    </div>
+                                    <div id="focus-matrix-timer" class="focus-matrix-timer" aria-hidden="true">
+                                        <div class="fmx-top"><span class="fmx-tag">CHRONO LED</span><span id="fmx-pct" class="fmx-pct mono">0%</span></div>
+                                        <div id="fmx-digits" class="fmx-digits mono">25:00</div>
+                                        <div class="fmx-bar"><i id="fmx-bar-fill"></i></div>
+                                    </div>
+                                    <div id="focus-liquid-timer" class="focus-liquid-timer" aria-hidden="true">
+                                        <div id="fliq-fill" class="fliq-fill"></div>
+                                        <div class="fliq-content">
+                                            <span id="fliq-time" class="fliq-time mono">25:00</span>
+                                            <span id="fliq-pct" class="fliq-pct mono">0%</span>
+                                        </div>
+                                    </div>
+                                    <div id="focus-horizon-timer" class="focus-horizon-timer" aria-hidden="true">
+                                        <div class="fhrz-ruler"><i id="fhrz-mark"></i></div>
+                                        <div id="fhrz-digits" class="fhrz-digits">25:00</div>
+                                        <div class="fhrz-ruler fhrz-ruler-bot"><i id="fhrz-fill"></i></div>
+                                    </div>
                                     <div id="focus-eta" class="focus-eta mono">Finishes --:--</div>
                                     <div class="focus-rounds-row" id="focus-rounds-row">
                                         <div id="focus-round-dots" class="focus-round-dots"></div>
@@ -292,6 +363,16 @@
                             </div>
                             <div class="focus-linear-bar" id="focus-linear-bar" aria-hidden="true"><i id="focus-linear-fill"></i></div>
                         </div>
+
+                        <div id="focus-addons-bar" class="focus-addons-bar" aria-label="Focus session tools">
+                            <button type="button" class="faddon-chip" id="focus-distract-btn" title="Tap when your mind drifts">
+                                <span>Drift</span> <b id="focus-distract-count" class="mono">0</b>
+                            </button>
+                            <button type="button" class="faddon-chip" id="focus-breathe-btn" title="Quick 4-4-4-4 calming breath reset">Breathe</button>
+                            <button type="button" class="faddon-chip" id="focus-note-btn" title="Park a stray thought without leaving focus">Note</button>
+                        </div>
+
+                        <div id="focus-bottom-bar" class="focus-bottom-bar" aria-hidden="true"><i id="focus-bottom-fill"></i></div>
 
                         <div id="focus-break-tip" class="focus-break-tip hidden">
                             <strong>20-20-20 Break Care</strong> — Look 20 ft away, relax your shoulders, sip water.
@@ -1079,7 +1160,7 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v39</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v41</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-evening-review">🌙 Evening Review</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>

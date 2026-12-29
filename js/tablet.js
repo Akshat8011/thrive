@@ -655,6 +655,11 @@ const ThriveDesk = (() => {
             showMit: false, mitText: '', mitDone: false, strictFocus: false,
             dailyQuotaMin: 240, shortBreakMin: 5, longBreakMin: 15, longEvery: 4,
             wakeHr: 6, sleepHr: 23, focusSound: 'off', chimeTone: 'chime',
+            focusDialStyle: 'ring', focusFont: 'mono', focusAtmo: 'theme', focusFrame: 'open',
+            focusAccent: '', focusScale: 100,
+            focusShowEta: true, focusShowRounds: true, focusShowClock: true, focusShowIntent: true,
+            focusShowPresets: true, focusShowQuote: true, focusCountUp: false, focusDrain: false,
+            focusShowPct: false, focusHalfChime: false, focusShowTools: true, focusShowBbar: true,
             presetId: 'signature',
             widgets: BUILTIN_PRESETS[0].widgets.map(w => ({ ...w }))
         };
@@ -1312,11 +1317,28 @@ const ThriveDesk = (() => {
         if (_pomo.mode === 'focus' && _prefs.focusSound && _prefs.focusSound !== 'off') {
             startSoundChannel(_prefs.focusSound, 0.55);
         }
-        _pomo.interval = setInterval(() => { _pomo.remaining--; if (_pomo.remaining <= 0) completePomo(); else updatePomoUI(); }, 1000);
+        _pomo.interval = setInterval(() => {
+            _pomo.remaining--;
+            if (_pomo.mode === 'focus' && _prefs.focusHalfChime) {
+                const half = Math.floor(_pomo.totalSec / 2);
+                if (_pomo.totalSec >= 120 && _pomo.remaining === half && !_pomo._halfRung) {
+                    _pomo._halfRung = true; playChime(); toast('Halfway through — steady focus');
+                }
+                if (_pomo.totalSec >= 600 && _pomo.remaining === 300 && !_pomo._fiveRung) {
+                    _pomo._fiveRung = true; playChime(); toast('5 minutes remaining');
+                }
+            }
+            if (_pomo.remaining <= 0) completePomo(); else updatePomoUI();
+        }, 1000);
         updatePomoUI();
     }
     function pausePomo() { _pomo.running = false; if (_pomo.interval) { clearInterval(_pomo.interval); _pomo.interval = null; } updatePomoUI(); }
-    function resetPomo() { pausePomo(); _pomo.remaining = _pomo.totalSec; updatePomoUI(); }
+    function resetPomo() {
+        pausePomo(); _pomo.remaining = _pomo.totalSec;
+        _pomo._halfRung = false; _pomo._fiveRung = false; _pomo._distractions = 0;
+        const dc = document.getElementById('focus-distract-count'); if (dc) dc.textContent = '0';
+        updatePomoUI();
+    }
     async function completePomo() {
         pausePomo(); playChime();
         if (_pomo.mode === 'focus') {
@@ -1334,7 +1356,12 @@ const ThriveDesk = (() => {
                 await dbPut('focusGarden', { id: 'collection', fruits: _pomo.collection });
                 _pomo.fruitProgressMin %= fruit.stageTime;
                 toast(`🎉 Harvested ${fruit.emoji} ${fruit.name}!`);
-            } else toast(`✅ Saved +${elapsedMin}m focus`);
+            } else {
+                const dTxt = _pomo._distractions ? ` • ${_pomo._distractions} drift${_pomo._distractions > 1 ? 's' : ''}` : '';
+                toast(`✅ Saved +${elapsedMin}m focus${dTxt}`);
+            }
+            _pomo._halfRung = false; _pomo._fiveRung = false; _pomo._distractions = 0;
+            const dc2 = document.getElementById('focus-distract-count'); if (dc2) dc2.textContent = '0';
             await dbPut('focusGarden', { id: 'today_progress', date: todayLocal(), fruitId: fruit.id, minutes: _pomo.fruitProgressMin });
             const every = Math.max(2, parseInt(_prefs.longEvery || 4, 10));
             const isLong = _pomo.session >= every;
@@ -1398,6 +1425,26 @@ const ThriveDesk = (() => {
         const linFill = document.getElementById('focus-linear-fill');
         if (linFill) linFill.style.width = `${Math.round(arcPct * 100)}%`;
 
+        const pctInt = Math.round(arcPct * 100);
+        const truePctInt = Math.round(pct * 100);
+        set('fstk-mm', mmPart); set('fstk-ss', ssPart);
+        set('fmx-digits', ts); set('fmx-pct', `${truePctInt}%`);
+        const fmxBar = document.getElementById('fmx-bar-fill'); if (fmxBar) fmxBar.style.width = `${pctInt}%`;
+        set('fliq-time', ts); set('fliq-pct', `${truePctInt}%`);
+        const fliq = document.getElementById('fliq-fill'); if (fliq) fliq.style.height = `${pctInt}%`;
+        set('fhrz-digits', ts);
+        const hMark = document.getElementById('fhrz-mark'); if (hMark) hMark.style.left = `${(pct * 100).toFixed(1)}%`;
+        const hFill = document.getElementById('fhrz-fill'); if (hFill) hFill.style.width = `${pctInt}%`;
+        const bFill = document.getElementById('focus-bottom-fill'); if (bFill) bFill.style.width = `${pctInt}%`;
+        const pctPill = document.getElementById('focus-pct-pill');
+        if (pctPill) { pctPill.textContent = `${truePctInt}%`; pctPill.classList.toggle('hidden', !_prefs.focusShowPct); }
+        document.getElementById('focus-addons-bar')?.classList.toggle('hidden', _prefs.focusShowTools === false);
+        document.getElementById('focus-bottom-bar')?.classList.toggle('hidden', _prefs.focusShowBbar === false);
+        // Chrono analog sweep hands (minute tracks session %, second tracks sec)
+        const secAngle = ((60 - (_pomo.remaining % 60)) % 60) * 6;
+        document.getElementById('fch-min')?.setAttribute('transform', `rotate(${(arcPct * 360).toFixed(2)} 160 160)`);
+        document.getElementById('fch-sec')?.setAttribute('transform', `rotate(${secAngle.toFixed(1)} 160 160)`);
+
         const stage = document.getElementById('focus-stage');
         const dialStyle = _prefs.focusDialStyle || 'ring';
         if (stage) {
@@ -1405,6 +1452,7 @@ const ThriveDesk = (() => {
             stage.dataset.dialStyle = dialStyle;
             stage.dataset.focusFont = _prefs.focusFont || 'mono';
             stage.dataset.focusAtmo = _prefs.focusAtmo || 'theme';
+            stage.dataset.focusFrame = _prefs.focusFrame || 'open';
             stage.style.setProperty('--focus-scale', ((_prefs.focusScale ?? 100) / 100).toFixed(2));
             if (_prefs.focusAccent && _pomo.mode === 'focus') {
                 stage.style.setProperty('--focus-accent', _prefs.focusAccent);
@@ -3231,10 +3279,12 @@ const ThriveDesk = (() => {
             const ds = _prefs.focusDialStyle || 'ring';
             const ff = _prefs.focusFont || 'mono';
             const fa = _prefs.focusAtmo || 'theme';
+            const ffr = _prefs.focusFrame || 'open';
             const facc = _prefs.focusAccent || '';
             document.querySelectorAll('#fcust-dial-style button').forEach(b => b.classList.toggle('active', b.dataset.fdial === ds));
             document.querySelectorAll('#fcust-font button').forEach(b => b.classList.toggle('active', b.dataset.ffont === ff));
             document.querySelectorAll('#fcust-atmo button').forEach(b => b.classList.toggle('active', b.dataset.fatmo === fa));
+            document.querySelectorAll('#fcust-frame button').forEach(b => b.classList.toggle('active', b.dataset.fframe === ffr));
             document.querySelectorAll('#fcust-accent button').forEach(b => b.classList.toggle('active', (b.dataset.facc || '') === facc));
             const sc = document.getElementById('fcust-scale');
             const scl = document.getElementById('fcust-scale-val');
@@ -3249,6 +3299,10 @@ const ThriveDesk = (() => {
             setChk('fcust-show-quote', _prefs.focusShowQuote !== false);
             setChk('fcust-count-up', Boolean(_prefs.focusCountUp));
             setChk('fcust-drain', Boolean(_prefs.focusDrain));
+            setChk('fcust-show-pct', Boolean(_prefs.focusShowPct));
+            setChk('fcust-half-chime', Boolean(_prefs.focusHalfChime));
+            setChk('fcust-show-tools', _prefs.focusShowTools !== false);
+            setChk('fcust-show-bbar', _prefs.focusShowBbar !== false);
         };
         syncFocusCust();
         const toggleCustPanel = () => {
@@ -3269,8 +3323,25 @@ const ThriveDesk = (() => {
         document.querySelectorAll('#fcust-atmo button').forEach(b => b.onclick = () => {
             _prefs.focusAtmo = b.dataset.fatmo; savePrefs(); syncFocusCust(); updatePomoUI();
         });
+        document.querySelectorAll('#fcust-frame button').forEach(b => b.onclick = () => {
+            _prefs.focusFrame = b.dataset.fframe; savePrefs(); syncFocusCust(); updatePomoUI();
+        });
         document.querySelectorAll('#fcust-accent button').forEach(b => b.onclick = () => {
             _prefs.focusAccent = b.dataset.facc || ''; savePrefs(); syncFocusCust(); updatePomoUI();
+        });
+        const FOCUS_PRESETS = {
+            braun:    { focusDialStyle: 'chrono',  focusFont: 'sans',    focusAtmo: 'warm',   focusFrame: 'bezel', focusAccent: '#F97316', focusScale: 100 },
+            nothing:  { focusDialStyle: 'matrix',  focusFont: 'mono',    focusAtmo: 'oled',   focusFrame: 'open',  focusAccent: '#FB7185', focusScale: 100 },
+            monolith: { focusDialStyle: 'stacked', focusFont: 'display', focusAtmo: 'ink',    focusFrame: 'open',  focusAccent: '#38BDF8', focusScale: 100 },
+            zenink:   { focusDialStyle: 'horizon', focusFont: 'serif',   focusAtmo: 'cloud',  focusFrame: 'open',  focusAccent: '#10B981', focusScale: 100 },
+            fliqlo:   { focusDialStyle: 'flip',    focusFont: 'mono',    focusAtmo: 'oled',   focusFrame: 'open',  focusAccent: '',        focusScale: 100 }
+        };
+        document.querySelectorAll('#fcust-presets button').forEach(b => b.onclick = () => {
+            const p = FOCUS_PRESETS[b.dataset.fpre];
+            if (!p) return;
+            Object.assign(_prefs, p);
+            savePrefs(); syncFocusCust(); buildFocusTicks(true); updatePomoUI();
+            toast(`Focus Look: ${b.textContent}`);
         });
         document.getElementById('fcust-scale')?.addEventListener('input', e => {
             _prefs.focusScale = parseInt(e.target.value, 10) || 100;
@@ -3282,7 +3353,9 @@ const ThriveDesk = (() => {
             ['fcust-show-eta', 'focusShowEta'], ['fcust-show-rounds', 'focusShowRounds'],
             ['fcust-show-clock', 'focusShowClock'], ['fcust-show-intent', 'focusShowIntent'],
             ['fcust-show-presets', 'focusShowPresets'], ['fcust-show-quote', 'focusShowQuote'],
-            ['fcust-count-up', 'focusCountUp'], ['fcust-drain', 'focusDrain']
+            ['fcust-count-up', 'focusCountUp'], ['fcust-drain', 'focusDrain'],
+            ['fcust-show-pct', 'focusShowPct'], ['fcust-half-chime', 'focusHalfChime'],
+            ['fcust-show-tools', 'focusShowTools'], ['fcust-show-bbar', 'focusShowBbar']
         ].forEach(([id, key]) => {
             document.getElementById(id)?.addEventListener('change', e => {
                 _prefs[key] = e.target.checked; savePrefs(); updatePomoUI();
@@ -3290,12 +3363,63 @@ const ThriveDesk = (() => {
         });
         document.getElementById('focus-cust-reset')?.addEventListener('click', () => {
             Object.assign(_prefs, {
-                focusDialStyle: 'ring', focusFont: 'mono', focusAtmo: 'theme', focusAccent: '', focusScale: 100,
+                focusDialStyle: 'ring', focusFont: 'mono', focusAtmo: 'theme', focusFrame: 'open', focusAccent: '', focusScale: 100,
                 focusShowEta: true, focusShowRounds: true, focusShowClock: true, focusShowIntent: true,
-                focusShowPresets: true, focusShowQuote: true, focusCountUp: false, focusDrain: false
+                focusShowPresets: true, focusShowQuote: true, focusCountUp: false, focusDrain: false,
+                focusShowPct: false, focusHalfChime: false, focusShowTools: true, focusShowBbar: true
             });
             savePrefs(); syncFocusCust(); buildFocusTicks(true); updatePomoUI();
             toast('Focus look reset');
+        });
+        // Deep Focus Addons: Distraction Counter, Parking-Lot Scratchpad, 4-4-4-4 Breathe Modal
+        document.getElementById('focus-distract-btn')?.addEventListener('click', () => {
+            _pomo._distractions = (_pomo._distractions || 0) + 1;
+            const dc = document.getElementById('focus-distract-count');
+            if (dc) dc.textContent = String(_pomo._distractions);
+            toast(`Drift logged (${_pomo._distractions}) — gently return to task`);
+        });
+        const scrPop = document.getElementById('focus-scratch-pop');
+        const scrBtn = document.getElementById('focus-note-btn');
+        const scrTa = document.getElementById('focus-scratch-ta');
+        if (scrTa) {
+            try { scrTa.value = localStorage.getItem('thrive_focus_scratch_v1') || ''; } catch {}
+            scrTa.oninput = () => { try { localStorage.setItem('thrive_focus_scratch_v1', scrTa.value); } catch {} };
+        }
+        scrBtn?.addEventListener('click', () => {
+            if (!scrPop) return;
+            const hidden = scrPop.classList.toggle('hidden');
+            scrBtn.classList.toggle('active', !hidden);
+            if (!hidden) scrTa?.focus();
+        });
+        document.getElementById('focus-scratch-clear')?.addEventListener('click', () => {
+            if (scrTa) scrTa.value = '';
+            try { localStorage.removeItem('thrive_focus_scratch_v1'); } catch {}
+            toast('Parking lot cleared');
+        });
+        document.getElementById('focus-breathe-btn')?.addEventListener('click', () => {
+            let bTimer = null;
+            openModal('4-4-4-4 Box Breathe Reset', `
+                <div class="fbreath-modal">
+                    <div class="fbreath-orb" id="fb-orb">4</div>
+                    <div class="fbreath-lbl" id="fb-lbl">Inhale slowly…</div>
+                    <button type="button" class="chip-btn primary-chip" id="fb-done">Back to Focus</button>
+                </div>`, b => {
+                const orb = b.querySelector('#fb-orb'), lbl = b.querySelector('#fb-lbl');
+                const phases = [['Inhale slowly…', true], ['Hold gently…', true], ['Exhale fully…', false], ['Rest empty…', false]];
+                let step = 0, sec = 4;
+                orb.classList.add('expand');
+                bTimer = setInterval(() => {
+                    if (!document.getElementById('fb-orb')) { clearInterval(bTimer); return; }
+                    sec--;
+                    if (sec <= 0) {
+                        step = (step + 1) % 4; sec = 4;
+                        lbl.textContent = phases[step][0];
+                        orb.classList.toggle('expand', phases[step][1]);
+                    }
+                    orb.textContent = String(sec);
+                }, 1000);
+                b.querySelector('#fb-done').onclick = () => { clearInterval(bTimer); closeModal(); };
+            });
         });
         // Keyboard shortcuts inside Deep Focus view
         window.addEventListener('keydown', e => {

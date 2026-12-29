@@ -2606,11 +2606,21 @@ body.standby-open .top-micro-bar { display: none !important; }
 }
 .focus-stage[data-focus-atmo="forest"] .focus-big-time { color: #E8FBF3; }
 
-/* 4 Timer Numeral Font Faces */
-.focus-stage[data-focus-font="mono"] .focus-big-time { font-family: var(--font-mono); letter-spacing: -0.045em; }
-.focus-stage[data-focus-font="display"] .focus-big-time { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.05em; }
+/* 6 Timer Numeral Font Faces applied across ALL non-flip clock looks */
+.focus-stage[data-focus-font="mono"] .focus-big-time,
+.focus-stage[data-focus-font="mono"] .fhrz-digits,
+.focus-stage[data-focus-font="mono"] .fliq-time { font-family: var(--font-mono); letter-spacing: -0.045em; }
+.focus-stage[data-focus-font="display"] .focus-big-time,
+.focus-stage[data-focus-font="display"] .fhrz-digits,
+.focus-stage[data-focus-font="display"] .fliq-time { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.05em; }
 .focus-stage[data-focus-font="serif"] .focus-big-time { font-family: var(--font-serif); font-weight: 400; font-style: italic; font-size: calc(var(--dial-time-size) * 1.18); letter-spacing: -0.02em; }
-.focus-stage[data-focus-font="sans"] .focus-big-time { font-family: var(--font-body); font-weight: 700; letter-spacing: -0.04em; }
+.focus-stage[data-focus-font="serif"] .fhrz-digits,
+.focus-stage[data-focus-font="serif"] .fliq-time,
+.focus-stage[data-focus-font="serif"] .fstk-mm,
+.focus-stage[data-focus-font="serif"] .fstk-ss { font-family: var(--font-serif); font-weight: 400; font-style: italic; letter-spacing: -0.02em; }
+.focus-stage[data-focus-font="sans"] .focus-big-time,
+.focus-stage[data-focus-font="sans"] .fhrz-digits,
+.focus-stage[data-focus-font="sans"] .fliq-time { font-family: var(--font-body); font-weight: 700; letter-spacing: -0.04em; }
 
 /* Extra Dial Graphics: Segment, Orbit, Minimal, 3D Flip */
 .focus-orbit-ring {
@@ -2976,5 +2986,393 @@ html[data-clock-weight="italic"] .stk-min { font-style: italic !important; }
     .bin-grid { gap: 6px; }
     .w-clock-addons-row { display: none; }
 }
+
+/* =====================================================================
+   v40: DEEP FOCUS STUDIO EXPANSION
+   11 Clock Looks (incl. Chrono, Matrix, Stacked, Liquid, Horizon)
+   6 Fonts • 9 Atmospheres • 4 Clock Frames • Focus Tools & Scratchpad
+   ===================================================================== */
+
+/* Quick Iconic Presets Bar */
+.fcust-preset-row button {
+    border-style: dashed;
+    font-weight: 700;
+}
+.fcust-preset-row button:hover {
+    border-style: solid;
+    border-color: var(--focus-accent);
+    color: var(--focus-accent);
+}
+
+/* 2 New Fonts: Light & Tall */
+.focus-stage[data-focus-font="light"] .focus-big-time,
+.focus-stage[data-focus-font="light"] .fhrz-digits,
+.focus-stage[data-focus-font="light"] .fliq-time { font-family: var(--font-display); font-weight: 200; letter-spacing: -0.02em; }
+.focus-stage[data-focus-font="tall"] .focus-big-time,
+.focus-stage[data-focus-font="tall"] .fhrz-digits,
+.focus-stage[data-focus-font="tall"] .fstk-mm,
+.focus-stage[data-focus-font="tall"] .fstk-ss { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.07em; transform: scaleY(1.12); display: inline-block; }
+
+/* 4 New Stage Atmospheres: Sunset, Nord, Sepia, Cloud */
+.focus-stage[data-focus-atmo="sunset"] .focus-left {
+    background: linear-gradient(155deg, #21121B 0%, #140B10 100%) !important; border-color: rgba(251,146,60,0.24);
+    --dial-surface: rgba(18,8,14,0.60); --dial-track: rgba(254,215,170,0.13);
+    --dial-tick: rgba(254,215,170,0.18); --dial-tick-major: rgba(254,215,170,0.44);
+    --dial-bezel-ring: rgba(251,146,60,0.20); color: #FFF1E6;
+}
+.focus-stage[data-focus-atmo="sunset"] .focus-big-time,
+.focus-stage[data-focus-atmo="sunset"] .fhrz-digits { color: #FFF1E6; }
+
+.focus-stage[data-focus-atmo="nord"] .focus-left {
+    background: linear-gradient(160deg, #1E2532 0%, #141922 100%) !important; border-color: rgba(136,192,208,0.24);
+    --dial-surface: rgba(18,24,34,0.62); --dial-track: rgba(216,222,233,0.14);
+    --dial-tick: rgba(216,222,233,0.18); --dial-tick-major: rgba(216,222,233,0.44);
+    --dial-bezel-ring: rgba(136,192,208,0.22); color: #ECEFF4;
+}
+.focus-stage[data-focus-atmo="nord"] .focus-big-time,
+.focus-stage[data-focus-atmo="nord"] .fhrz-digits { color: #ECEFF4; }
+
+.focus-stage[data-focus-atmo="sepia"] .focus-left {
+    background: linear-gradient(160deg, #1B1510 0%, #100C09 100%) !important; border-color: rgba(217,158,92,0.24);
+    --dial-surface: rgba(16,12,8,0.62); --dial-track: rgba(242,226,204,0.14);
+    --dial-tick: rgba(242,226,204,0.18); --dial-tick-major: rgba(242,226,204,0.42);
+    --dial-bezel-ring: rgba(217,158,92,0.20); color: #F5E6D3;
+}
+.focus-stage[data-focus-atmo="sepia"] .focus-big-time,
+.focus-stage[data-focus-atmo="sepia"] .fhrz-digits { color: #F5E6D3; }
+
+.focus-stage[data-focus-atmo="cloud"] .focus-left {
+    background: linear-gradient(160deg, #F8FAFC 0%, #E9EEF5 100%) !important; border-color: rgba(15,23,42,0.14);
+    --dial-surface: #FFFFFF; --dial-track: rgba(15,23,42,0.10);
+    --dial-tick: rgba(15,23,42,0.16); --dial-tick-major: rgba(15,23,42,0.38);
+    --dial-bezel-ring: rgba(15,23,42,0.12); --text: #0F172A; --text-2: #475569; --text-3: #64748B;
+    --input-bg: rgba(15,23,42,0.05); --border: rgba(15,23,42,0.10); --border-strong: rgba(15,23,42,0.20);
+    --card-solid: #FFFFFF; color: #0F172A;
+}
+.focus-stage[data-focus-atmo="cloud"] .focus-big-time,
+.focus-stage[data-focus-atmo="cloud"] .fhrz-digits,
+.focus-stage[data-focus-atmo="cloud"] .focus-task-input { color: #0F172A; }
+.focus-stage[data-focus-atmo="cloud"] .sf-card.sf-focus {
+    --sf-top-bg: linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 100%);
+    --sf-bot-bg: linear-gradient(180deg, #EBF0F6 0%, #E2E8F0 100%);
+    --sf-fg: #0F172A; --sf-border: rgba(15,23,42,0.14); --sf-seam: rgba(15,23,42,0.22); --sf-pin: #CBD5E1;
+    background: #CBD5E1;
+}
+
+/* 4 Clock Frame Finishes */
+.focus-stage[data-focus-frame="bezel"] .focus-dial-area {
+    padding: 20px 18px; border-radius: 26px;
+    border: 2px solid var(--border-strong);
+    box-shadow: inset 0 2px 10px rgba(0,0,0,0.26);
+    background: rgba(0,0,0,0.08);
+    margin: 4px 0;
+}
+.focus-stage[data-focus-frame="card"] .focus-dial-area {
+    padding: 20px 18px; border-radius: 22px;
+    border: 1px solid var(--border);
+    background: var(--input-bg);
+    margin: 4px 0;
+}
+.focus-stage[data-focus-frame="glow"] .focus-dial-area {
+    padding: 20px 18px; border-radius: 24px;
+    border: 1.5px solid var(--focus-accent);
+    box-shadow: inset 0 0 0 1px var(--focus-accent-soft);
+    margin: 4px 0;
+}
+.focus-stage[data-focus-atmo="warm"][data-focus-frame="bezel"] .focus-dial-area,
+.focus-stage[data-focus-atmo="cloud"][data-focus-frame="bezel"] .focus-dial-area {
+    background: rgba(0,0,0,0.03);
+    box-shadow: inset 0 1px 6px rgba(0,0,0,0.08);
+}
+
+/* Guarantee generous breathing room around clock so Drift/Breathe/Note & Rounds NEVER overlap! */
+.focus-dial-area {
+    flex: 1 0 auto;
+    padding: 16px 0 18px;
+}
+.focus-addons-bar {
+    position: relative;
+    z-index: 3;
+    margin: 6px auto 2px;
+}
+.focus-bottom-dock {
+    position: relative;
+    z-index: 3;
+}
+.focus-stage[data-dial-style="stacked"] .focus-ring-wrap,
+.focus-stage[data-dial-style="matrix"] .focus-ring-wrap,
+.focus-stage[data-dial-style="liquid"] .focus-ring-wrap,
+.focus-stage[data-dial-style="horizon"] .focus-ring-wrap {
+    margin-bottom: 10px;
+}
+
+/* Hide new clock variants by default */
+.focus-chrono-hands,
+.focus-stacked-timer,
+.focus-matrix-timer,
+.focus-liquid-timer,
+.focus-horizon-timer { display: none; }
+
+/* Look 7: Swiss Analog Chronograph Countdown */
+.focus-stage[data-dial-style="chrono"] .focus-chrono-hands { display: block; }
+.fch-min-line { stroke: var(--text); stroke-width: 6; stroke-linecap: round; }
+.fch-sec-line { stroke: var(--focus-accent); stroke-width: 2.6; stroke-linecap: round; }
+.fch-cap { fill: var(--focus-accent); stroke: var(--dial-surface); stroke-width: 2; }
+.focus-stage[data-dial-style="chrono"] .focus-ring-center {
+    justify-content: flex-end;
+    padding-bottom: 12%;
+    gap: 5px;
+}
+.focus-stage[data-dial-style="chrono"] .focus-big-time {
+    font-size: calc(var(--dial-time-size) * 0.62);
+    padding: 4px 12px;
+    border-radius: 99px;
+    background: var(--dial-surface);
+    border: 1px solid var(--border-strong);
+    position: relative; z-index: 4;
+}
+.focus-stage[data-dial-style="chrono"] .focus-phase-pill {
+    margin-bottom: auto; margin-top: 11%;
+    background: var(--dial-surface);
+    border-color: var(--border-strong);
+    position: relative; z-index: 4;
+}
+.focus-stage[data-dial-style="chrono"] .focus-rounds-row { display: none; }
+
+/* Shared non-ring layout reset for Stacked, Matrix, Liquid, Horizon */
+.focus-stage[data-dial-style="stacked"] .focus-dial-area,
+.focus-stage[data-dial-style="matrix"] .focus-dial-area,
+.focus-stage[data-dial-style="liquid"] .focus-dial-area,
+.focus-stage[data-dial-style="horizon"] .focus-dial-area {
+    flex-direction: column; justify-content: center; align-items: center;
+}
+.focus-stage[data-dial-style="stacked"] .focus-svg,
+.focus-stage[data-dial-style="stacked"] .focus-bezel,
+.focus-stage[data-dial-style="stacked"] .focus-orbit-ring,
+.focus-stage[data-dial-style="stacked"] .focus-big-time,
+.focus-stage[data-dial-style="matrix"] .focus-svg,
+.focus-stage[data-dial-style="matrix"] .focus-bezel,
+.focus-stage[data-dial-style="matrix"] .focus-orbit-ring,
+.focus-stage[data-dial-style="matrix"] .focus-big-time,
+.focus-stage[data-dial-style="liquid"] .focus-svg,
+.focus-stage[data-dial-style="liquid"] .focus-bezel,
+.focus-stage[data-dial-style="liquid"] .focus-orbit-ring,
+.focus-stage[data-dial-style="liquid"] .focus-big-time,
+.focus-stage[data-dial-style="horizon"] .focus-svg,
+.focus-stage[data-dial-style="horizon"] .focus-bezel,
+.focus-stage[data-dial-style="horizon"] .focus-orbit-ring,
+.focus-stage[data-dial-style="horizon"] .focus-big-time { display: none; }
+.focus-stage[data-dial-style="stacked"] .focus-ring-wrap,
+.focus-stage[data-dial-style="matrix"] .focus-ring-wrap,
+.focus-stage[data-dial-style="liquid"] .focus-ring-wrap,
+.focus-stage[data-dial-style="horizon"] .focus-ring-wrap {
+    width: 100%; height: auto; min-height: 196px;
+}
+.focus-stage[data-dial-style="stacked"] .focus-ring-center,
+.focus-stage[data-dial-style="matrix"] .focus-ring-center,
+.focus-stage[data-dial-style="liquid"] .focus-ring-center,
+.focus-stage[data-dial-style="horizon"] .focus-ring-center {
+    position: relative; left: auto; right: auto; top: auto; bottom: auto; inset: auto;
+    overflow: visible; width: 100%; gap: 10px;
+}
+
+/* Look 8: Architectural Stacked Poster Timer */
+.focus-stage[data-dial-style="stacked"] .focus-stacked-timer {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    line-height: 0.84; padding: 6px 26px;
+    border-left: 3px solid var(--focus-accent);
+    border-right: 3px solid var(--border);
+}
+.fstk-mm {
+    font-family: var(--font-display);
+    font-size: clamp(4.2rem, 8.2vw, 6.2rem);
+    font-weight: 800; letter-spacing: -0.055em; color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+.fstk-sep-bar {
+    width: 68px; height: 2px; border-radius: 99px;
+    background: var(--border-strong); margin: 5px 0;
+}
+.fstk-ss {
+    font-family: var(--font-display);
+    font-size: clamp(4.2rem, 8.2vw, 6.2rem);
+    font-weight: 800; letter-spacing: -0.055em; color: var(--focus-accent);
+    font-variant-numeric: tabular-nums;
+}
+.focus-stage.zen .fstk-mm,
+.focus-stage.zen .fstk-ss { font-size: clamp(5.8rem, 11vw, 8.6rem); }
+.focus-stage[data-dial-style="stacked"] .focus-linear-bar { display: block; width: min(280px, 70%); }
+
+/* Look 9: Dot-Matrix LED Scoreboard Timer */
+.focus-stage[data-dial-style="matrix"] .focus-matrix-timer {
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 16px 28px 18px; border-radius: 22px;
+    background-color: #090B0F;
+    background-image: radial-gradient(rgba(255,255,255,0.09) 1px, transparent 1px);
+    background-size: 7px 7px;
+    border: 1.5px solid rgba(255,255,255,0.14);
+    box-shadow: inset 0 3px 16px rgba(0,0,0,0.55);
+    min-width: min(360px, 86%);
+}
+.fmx-top { display: flex; justify-content: space-between; align-items: center; }
+.fmx-tag {
+    font-family: var(--font-mono); font-size: 0.62rem; font-weight: 700;
+    letter-spacing: 0.16em; color: rgba(255,255,255,0.45);
+}
+.fmx-pct {
+    font-size: 0.68rem; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+    background: rgba(255,255,255,0.1); color: #FFFFFF;
+}
+.fmx-digits {
+    font-size: clamp(3.8rem, 7.6vw, 5.6rem); font-weight: 800; line-height: 1;
+    letter-spacing: 0.05em; color: var(--focus-accent);
+    text-shadow: 0 0 18px var(--focus-accent-soft);
+    font-variant-numeric: tabular-nums;
+}
+.fmx-bar {
+    height: 6px; border-radius: 99px; background: rgba(255,255,255,0.10); overflow: hidden;
+}
+.fmx-bar i { display: block; height: 100%; width: 0%; background: var(--focus-accent); transition: width 0.35s linear; }
+.focus-stage.zen .fmx-digits { font-size: clamp(5.2rem, 11vw, 8.2rem); }
+
+/* Look 10: Glass Vessel / Liquid Fill Capsule */
+.focus-stage[data-dial-style="liquid"] .focus-liquid-timer {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    width: 230px; height: 244px;
+    border-radius: 40px;
+    background: var(--dial-surface);
+    border: 2px solid var(--border-strong);
+    overflow: hidden;
+    box-shadow: inset 0 2px 14px rgba(0,0,0,0.22);
+}
+.fliq-fill {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 0%;
+    background: var(--focus-accent);
+    opacity: 0.28;
+    border-top: 3px solid var(--focus-accent);
+    transition: height 0.45s ease-out;
+}
+.fliq-content {
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.fliq-time {
+    font-size: 3.1rem; font-weight: 800; letter-spacing: -0.04em;
+    color: var(--text); font-variant-numeric: tabular-nums; line-height: 1;
+}
+.fliq-pct {
+    font-size: 0.72rem; font-weight: 700; padding: 3px 9px; border-radius: 99px;
+    background: var(--input-bg); border: 1px solid var(--border-strong);
+    color: var(--focus-accent);
+}
+.focus-stage.zen .focus-liquid-timer { width: 290px; height: 320px; border-radius: 48px; }
+.focus-stage.zen .fliq-time { font-size: 4.1rem; }
+
+/* Look 11: Horizon Widescreen Editorial Ruler */
+.focus-stage[data-dial-style="horizon"] .focus-horizon-timer {
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+    width: min(540px, 94%);
+}
+.fhrz-ruler {
+    position: relative; width: 100%; height: 14px;
+    border-bottom: 1px solid var(--border-strong);
+    background: repeating-linear-gradient(90deg, var(--dial-tick-major) 0 1px, transparent 1px 16px);
+}
+.fhrz-ruler i {
+    position: absolute; top: -3px; bottom: -3px; left: 0%; width: 3px; border-radius: 99px;
+    background: var(--focus-accent); transition: left 0.35s linear;
+}
+.fhrz-ruler-bot {
+    border-bottom: none; border-top: 1px solid var(--border-strong); height: 8px; background: none;
+    overflow: hidden; border-radius: 99px;
+}
+.fhrz-ruler-bot i {
+    position: static; display: block; height: 100%; width: 0%;
+    background: var(--focus-accent); transition: width 0.35s linear;
+}
+.fhrz-digits {
+    font-family: var(--font-display);
+    font-size: clamp(4.2rem, 9vw, 6.8rem);
+    font-weight: 800; line-height: 0.94; letter-spacing: -0.055em;
+    color: var(--text); font-variant-numeric: tabular-nums;
+}
+.focus-stage.zen .fhrz-digits { font-size: clamp(5.8rem, 13vw, 9.8rem); }
+
+/* Progress % pill inside phase pill */
+.focus-pct-pill {
+    font-size: 0.6rem; font-weight: 700;
+    padding: 1px 5px; border-radius: 6px;
+    background: var(--focus-accent-soft); color: var(--focus-accent);
+}
+
+/* Focus Addons Micro-Bar (Drift, Breathe, Note) */
+.focus-addons-bar {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    margin: 0 auto 2px; flex-shrink: 0;
+}
+.faddon-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 99px;
+    background: var(--input-bg); border: 1px solid var(--border);
+    font-size: 0.69rem; font-weight: 600; color: var(--text-2);
+    cursor: pointer; transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.faddon-chip:hover, .faddon-chip.active {
+    border-color: var(--focus-accent); color: var(--focus-accent); background: var(--focus-accent-soft);
+}
+.faddon-chip b { color: var(--focus-accent); }
+
+/* Parking Lot Scratchpad Popover */
+.focus-scratch-pop {
+    position: absolute; top: 58px; right: 16px; z-index: 26;
+    width: min(300px, calc(100% - 32px));
+    padding: 12px 13px; border-radius: 16px;
+    background: var(--bg-elev-solid); border: 1px solid var(--border-strong);
+    box-shadow: 0 18px 42px rgba(0,0,0,0.48);
+    display: flex; flex-direction: column; gap: 8px;
+}
+.focus-scratch-pop textarea {
+    width: 100%; resize: vertical; min-height: 86px;
+    padding: 8px 10px; border-radius: 10px;
+    background: var(--input-bg); border: 1px solid var(--border);
+    color: var(--text); font-size: 0.78rem; line-height: 1.45; outline: none;
+}
+.focus-scratch-pop textarea:focus { border-color: var(--focus-accent); }
+
+/* Sleek Bottom Edge Progress Strip */
+.focus-bottom-bar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+    background: transparent; overflow: hidden; pointer-events: none;
+    border-bottom-left-radius: inherit; border-bottom-right-radius: inherit;
+}
+.focus-bottom-bar i {
+    display: block; height: 100%; width: 0%;
+    background: var(--focus-accent);
+    transition: width 0.35s linear;
+}
+
+/* Breathe Modal Orb inside Focus View */
+.fbreath-modal {
+    display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0 4px;
+}
+.fbreath-orb {
+    width: 112px; height: 112px; border-radius: 50%;
+    background: var(--focus-accent-soft, var(--accent-soft));
+    border: 2.5px solid var(--accent);
+    display: grid; place-items: center;
+    font-family: var(--font-mono); font-size: 1.65rem; font-weight: 800; color: var(--accent);
+    transition: transform 3.8s ease-in-out;
+}
+.fbreath-orb.expand { transform: scale(1.28); }
+.fbreath-lbl { font-size: 0.92rem; font-weight: 700; color: var(--text); letter-spacing: 0.04em; }
+
+@media (max-width: 720px) {
+    .fstk-mm, .fstk-ss { font-size: 3.4rem; }
+    .fmx-digits { font-size: 2.85rem; }
+    .focus-stage[data-dial-style="liquid"] .focus-liquid-timer { width: 186px; height: 204px; }
+    .fhrz-digits { font-size: 3.2rem; }
+}
+
 
 
