@@ -169,7 +169,7 @@
 
             <!-- VIEW: FULL FOCUS / POMODORO -->
             <section id="view-focus" class="desk-view">
-                <div class="focus-stage" id="focus-stage" data-pomo-mode="focus" data-dial-style="ring">
+                <div class="focus-stage" id="focus-stage" data-pomo-mode="focus" data-dial-style="ring" data-focus-font="mono" data-focus-atmo="theme">
                     <div class="focus-left">
                         <div class="focus-topbar">
                             <div class="focus-mode-tabs" id="focus-mode-tabs" role="tablist" aria-label="Timer mode">
@@ -180,8 +180,11 @@
                             </div>
                             <div class="focus-top-actions">
                                 <span id="focus-live-clock" class="focus-live-clock mono" title="Current time">--:--:--</span>
-                                <button class="focus-util-btn focus-style-btn" id="focus-dial-style" title="Switch Dial Style (Ring / Bold / Minimal)" aria-label="Switch Dial Style">Ring</button>
-                                <button class="focus-util-btn" id="focus-zen-toggle" title="Zen Fullscreen Timer" aria-label="Toggle Zen Mode" aria-pressed="false">
+                                <button class="focus-util-btn focus-style-btn" id="focus-cust-btn" title="Customize Focus Clock & Look (C)" aria-label="Customize Focus Window" aria-expanded="false">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+                                    <span>Look</span>
+                                </button>
+                                <button class="focus-util-btn" id="focus-zen-toggle" title="Zen Fullscreen Timer (Z)" aria-label="Toggle Zen Mode" aria-pressed="false">
                                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
                                 </button>
                                 <button class="focus-util-btn" id="focus-to-standby" title="Open in StandBy Mode" aria-label="Open in StandBy Mode">
@@ -190,9 +193,78 @@
                             </div>
                         </div>
 
+                        <!-- In-Window Focus Customizer Panel -->
+                        <div id="focus-cust-panel" class="focus-cust-panel hidden" aria-label="Focus Appearance Customizer">
+                            <div class="fcust-head">
+                                <strong>Focus Clock &amp; UX Customizer</strong>
+                                <button type="button" class="link-btn" id="focus-cust-reset">Reset</button>
+                            </div>
+                            <div class="fcust-group">
+                                <span class="fcust-lbl">Dial Graphic</span>
+                                <div class="fcust-pills" id="fcust-dial-style">
+                                    <button type="button" data-fdial="ring" class="active">Ring</button>
+                                    <button type="button" data-fdial="segment">Segment</button>
+                                    <button type="button" data-fdial="bold">Bold</button>
+                                    <button type="button" data-fdial="orbit">Orbit</button>
+                                    <button type="button" data-fdial="minimal">Minimal</button>
+                                    <button type="button" data-fdial="flip">3D Flip</button>
+                                </div>
+                            </div>
+                            <div class="fcust-row-2">
+                                <div class="fcust-group">
+                                    <span class="fcust-lbl">Numeral Font</span>
+                                    <div class="fcust-pills" id="fcust-font">
+                                        <button type="button" data-ffont="mono" class="active">Mono</button>
+                                        <button type="button" data-ffont="display">Bold</button>
+                                        <button type="button" data-ffont="serif">Serif</button>
+                                        <button type="button" data-ffont="sans">Clean</button>
+                                    </div>
+                                </div>
+                                <div class="fcust-group">
+                                    <span class="fcust-lbl">Stage Atmosphere</span>
+                                    <div class="fcust-pills" id="fcust-atmo">
+                                        <button type="button" data-fatmo="theme" class="active">Theme</button>
+                                        <button type="button" data-fatmo="oled">OLED</button>
+                                        <button type="button" data-fatmo="ink">Ink</button>
+                                        <button type="button" data-fatmo="warm">Warm</button>
+                                        <button type="button" data-fatmo="forest">Forest</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="fcust-row-2">
+                                <div class="fcust-group">
+                                    <span class="fcust-lbl">Clock Accent</span>
+                                    <div class="fcust-swatches" id="fcust-accent">
+                                        <button type="button" data-facc="" class="active" title="Theme default">Auto</button>
+                                        <button type="button" data-facc="#8B7CFF" style="background:#8B7CFF" title="Violet"></button>
+                                        <button type="button" data-facc="#38BDF8" style="background:#38BDF8" title="Sky"></button>
+                                        <button type="button" data-facc="#10B981" style="background:#10B981" title="Emerald"></button>
+                                        <button type="button" data-facc="#F59E0B" style="background:#F59E0B" title="Amber"></button>
+                                        <button type="button" data-facc="#FB7185" style="background:#FB7185" title="Rose"></button>
+                                        <button type="button" data-facc="#F97316" style="background:#F97316" title="Tangerine"></button>
+                                    </div>
+                                </div>
+                                <div class="fcust-group">
+                                    <span class="fcust-lbl">Dial Scale <b id="fcust-scale-val" class="mono">100%</b></span>
+                                    <input type="range" id="fcust-scale" min="82" max="124" value="100" class="focus-vol-slider">
+                                </div>
+                            </div>
+                            <div class="fcust-toggles">
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-show-eta" checked><span>ETA</span></label>
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-show-rounds" checked><span>Rounds</span></label>
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-show-clock" checked><span>Wall Clock</span></label>
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-show-intent" checked><span>Intention</span></label>
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-show-presets" checked><span>Presets</span></label>
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-show-quote" checked><span>Quote</span></label>
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-count-up"><span>Elapsed</span></label>
+                                <label class="fcust-chk"><input type="checkbox" id="fcust-drain"><span>Drain Ring</span></label>
+                            </div>
+                        </div>
+
                         <div class="focus-dial-area">
-                            <div class="focus-ring-wrap">
+                            <div class="focus-ring-wrap" id="focus-ring-wrap">
                                 <div class="focus-bezel" aria-hidden="true"></div>
+                                <div class="focus-orbit-ring" aria-hidden="true"></div>
                                 <svg viewBox="0 0 320 320" width="320" height="320" class="focus-svg" aria-hidden="true">
                                     <g id="focus-dial-rot" transform="rotate(-90 160 160)">
                                         <g id="focus-dial-ticks" class="focus-dial-ticks"></g>
@@ -209,14 +281,16 @@
                                         <i class="focus-status-dot" aria-hidden="true"></i>
                                         <span id="focus-phase-label" class="focus-phase-label">READY</span>
                                     </div>
-                                    <div id="focus-big-time" class="focus-big-time mono">25:00</div>
+                                    <div id="focus-big-time" class="focus-big-time">25:00</div>
+                                    <div id="focus-flip-timer" class="focus-flip-timer hidden" aria-label="Focus Flip Timer"></div>
                                     <div id="focus-eta" class="focus-eta mono">Finishes --:--</div>
-                                    <div class="focus-rounds-row">
+                                    <div class="focus-rounds-row" id="focus-rounds-row">
                                         <div id="focus-round-dots" class="focus-round-dots"></div>
                                         <span id="focus-round-text" class="focus-round-text">Round 1 of 4</span>
                                     </div>
                                 </div>
                             </div>
+                            <div class="focus-linear-bar" id="focus-linear-bar" aria-hidden="true"><i id="focus-linear-fill"></i></div>
                         </div>
 
                         <div id="focus-break-tip" class="focus-break-tip hidden">
@@ -947,7 +1021,7 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v35</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v37</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-evening-review">🌙 Evening Review</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>

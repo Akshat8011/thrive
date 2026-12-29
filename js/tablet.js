@@ -1337,25 +1337,33 @@ const ThriveDesk = (() => {
         }
         renderGarden();
     }
-    function buildFocusTicks() {
+    function buildFocusTicks(force = false) {
         const g = document.getElementById('focus-dial-ticks');
-        if (!g || g.childElementCount) return;
+        if (!g || (g.childElementCount && !force)) return;
+        g.innerHTML = '';
         const ns = 'http://www.w3.org/2000/svg';
         const frag = document.createDocumentFragment();
+        const isSeg = (_prefs.focusDialStyle || 'ring') === 'segment';
         for (let i = 0; i < 60; i++) {
             const major = i % 5 === 0;
             const ang = (i * 6) * Math.PI / 180;
-            const rOuter = 154;
-            const rInner = major ? 148 : 151;
+            const rOuter = isSeg ? 151 : 154;
+            const rInner = isSeg ? 133 : (major ? 148 : 151);
             const line = document.createElementNS(ns, 'line');
             line.setAttribute('x1', (160 + rInner * Math.cos(ang)).toFixed(2));
             line.setAttribute('y1', (160 + rInner * Math.sin(ang)).toFixed(2));
             line.setAttribute('x2', (160 + rOuter * Math.cos(ang)).toFixed(2));
             line.setAttribute('y2', (160 + rOuter * Math.sin(ang)).toFixed(2));
-            if (major) line.setAttribute('class', 'major');
+            if (major && !isSeg) line.setAttribute('class', 'major');
             frag.appendChild(line);
         }
         g.appendChild(frag);
+        const rot = document.getElementById('focus-dial-rot');
+        const inner = rot?.querySelector('.focus-inner-ring');
+        if (rot && inner) {
+            if (isSeg) rot.insertBefore(g, inner);
+            else rot.insertBefore(g, rot.firstChild);
+        }
     }
     function fmtETA(secLeft) {
         const end = new Date(Date.now() + Math.max(0, secLeft) * 1000);
@@ -1365,32 +1373,68 @@ const ThriveDesk = (() => {
         return `${h12}:${m} ${h >= 12 ? 'PM' : 'AM'}`;
     }
     function updatePomoUI() {
-        const ts = fmtMMSS(_pomo.remaining);
-        const pct = _pomo.totalSec ? Math.min(1, Math.max(0, (_pomo.totalSec - _pomo.remaining) / _pomo.totalSec)) : 0;
+        const elapsedSec = Math.max(0, _pomo.totalSec - _pomo.remaining);
+        const displaySec = _prefs.focusCountUp ? elapsedSec : _pomo.remaining;
+        const ts = fmtMMSS(displaySec);
+        const [mmPart, ssPart] = ts.split(':');
+        const pct = _pomo.totalSec ? Math.min(1, Math.max(0, elapsedSec / _pomo.totalSec)) : 0;
+        const arcPct = _prefs.focusDrain ? (1 - pct) : pct;
         const isPaused = !_pomo.running && _pomo.remaining < _pomo.totalSec;
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
         set('focus-big-time', ts);
-        const arcFill = document.getElementById('focus-arc-fill');
-        if (arcFill) {
-            arcFill.setAttribute('stroke-dashoffset', (892.21 * (1 - pct)).toFixed(2));
-            const stageEl = document.getElementById('focus-stage');
-            const themeAccent = stageEl ? getComputedStyle(stageEl).getPropertyValue('--accent').trim() : '';
-            const fallbackStroke = (_pomo.mode === 'short' || _pomo.mode === 'long') ? '#10B981' : (_prefs.accent || themeAccent || '#8B7CFF');
-            arcFill.setAttribute('stroke', fallbackStroke);
-        }
-        document.getElementById('focus-arc-knob')?.setAttribute('transform', `rotate(${(pct * 360).toFixed(2)} 160 160)`);
+        const linFill = document.getElementById('focus-linear-fill');
+        if (linFill) linFill.style.width = `${Math.round(arcPct * 100)}%`;
+
         const stage = document.getElementById('focus-stage');
+        const dialStyle = _prefs.focusDialStyle || 'ring';
         if (stage) {
             stage.dataset.pomoMode = _pomo.mode;
-            stage.dataset.dialStyle = _prefs.focusDialStyle || 'ring';
+            stage.dataset.dialStyle = dialStyle;
+            stage.dataset.focusFont = _prefs.focusFont || 'mono';
+            stage.dataset.focusAtmo = _prefs.focusAtmo || 'theme';
+            stage.style.setProperty('--focus-scale', ((_prefs.focusScale ?? 100) / 100).toFixed(2));
+            if (_prefs.focusAccent && _pomo.mode === 'focus') {
+                stage.style.setProperty('--focus-accent', _prefs.focusAccent);
+                stage.style.setProperty('--focus-accent-soft', hexAlpha(_prefs.focusAccent, 0.16));
+            } else {
+                stage.style.removeProperty('--focus-accent');
+                stage.style.removeProperty('--focus-accent-soft');
+            }
         }
+        // Smart visibility toggles
+        document.getElementById('focus-eta')?.classList.toggle('hidden', _prefs.focusShowEta === false);
+        document.getElementById('focus-rounds-row')?.classList.toggle('hidden', _prefs.focusShowRounds === false);
+        document.getElementById('focus-live-clock')?.classList.toggle('hidden', _prefs.focusShowClock === false);
+        document.querySelector('.focus-intention-bar')?.classList.toggle('hidden', _prefs.focusShowIntent === false);
+        document.getElementById('focus-intent-chips')?.classList.toggle('hidden', _prefs.focusShowIntent === false);
+        document.getElementById('focus-presets')?.classList.toggle('hidden', _prefs.focusShowPresets === false);
+        document.querySelector('.focus-quote-strip')?.classList.toggle('hidden', _prefs.focusShowQuote === false);
+
+        // Real 3D Flip Countdown mode inside Deep Focus
+        const fFlip = document.getElementById('focus-flip-timer');
+        if (fFlip) {
+            const isFlip = dialStyle === 'flip';
+            fFlip.classList.toggle('hidden', !isFlip);
+            if (isFlip) {
+                if (!document.getElementById('ff-mm')) {
+                    fFlip.innerHTML = `${buildSplitFlapUnit('ff-mm', mmPart, 'sf-focus')}<span class="sf-sep">:</span>${buildSplitFlapUnit('ff-ss', ssPart, 'sf-focus')}`;
+                } else {
+                    flipSplitFlap('ff-mm', mmPart, false);
+                    flipSplitFlap('ff-ss', ssPart, false);
+                }
+            }
+        }
+
+        const arcFill = document.getElementById('focus-arc-fill');
+        if (arcFill) {
+            arcFill.setAttribute('stroke-dashoffset', (892.21 * (1 - arcPct)).toFixed(2));
+            const themeAccent = stage ? getComputedStyle(stage).getPropertyValue('--accent').trim() : '';
+            const fallbackStroke = (_pomo.mode === 'short' || _pomo.mode === 'long') ? '#10B981' : (_prefs.focusAccent || _prefs.accent || themeAccent || '#8B7CFF');
+            arcFill.setAttribute('stroke', fallbackStroke);
+        }
+        document.getElementById('focus-arc-knob')?.setAttribute('transform', `rotate(${(arcPct * 360).toFixed(2)} 160 160)`);
         const btip = document.getElementById('focus-break-tip');
         if (btip) btip.classList.toggle('hidden', _pomo.mode === 'focus');
-        const dsBtn = document.getElementById('focus-dial-style');
-        if (dsBtn) {
-            const st = _prefs.focusDialStyle || 'ring';
-            dsBtn.textContent = st === 'bold' ? 'Bold' : st === 'minimal' ? 'Min' : 'Ring';
-        }
         const fl = document.querySelector('.focus-left');
         if (fl) {
             fl.classList.toggle('running', _pomo.running);
@@ -2925,13 +2969,90 @@ const ThriveDesk = (() => {
             updatePomoUI();
             toast('Extended +5 minutes');
         });
-        document.getElementById('focus-dial-style')?.addEventListener('click', () => {
-            const order = ['ring', 'bold', 'minimal'];
-            const cur = _prefs.focusDialStyle || 'ring';
-            _prefs.focusDialStyle = order[(order.indexOf(cur) + 1) % order.length];
-            savePrefs();
-            updatePomoUI();
-            toast(`Dial: ${_prefs.focusDialStyle.charAt(0).toUpperCase() + _prefs.focusDialStyle.slice(1)}`);
+        // In-Window Focus Clock & UX Customizer Panel
+        const fPanel = document.getElementById('focus-cust-panel');
+        const fCustBtn = document.getElementById('focus-cust-btn');
+        const syncFocusCust = () => {
+            const ds = _prefs.focusDialStyle || 'ring';
+            const ff = _prefs.focusFont || 'mono';
+            const fa = _prefs.focusAtmo || 'theme';
+            const facc = _prefs.focusAccent || '';
+            document.querySelectorAll('#fcust-dial-style button').forEach(b => b.classList.toggle('active', b.dataset.fdial === ds));
+            document.querySelectorAll('#fcust-font button').forEach(b => b.classList.toggle('active', b.dataset.ffont === ff));
+            document.querySelectorAll('#fcust-atmo button').forEach(b => b.classList.toggle('active', b.dataset.fatmo === fa));
+            document.querySelectorAll('#fcust-accent button').forEach(b => b.classList.toggle('active', (b.dataset.facc || '') === facc));
+            const sc = document.getElementById('fcust-scale');
+            const scl = document.getElementById('fcust-scale-val');
+            if (sc) sc.value = _prefs.focusScale ?? 100;
+            if (scl) scl.textContent = `${_prefs.focusScale ?? 100}%`;
+            const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v; };
+            setChk('fcust-show-eta', _prefs.focusShowEta !== false);
+            setChk('fcust-show-rounds', _prefs.focusShowRounds !== false);
+            setChk('fcust-show-clock', _prefs.focusShowClock !== false);
+            setChk('fcust-show-intent', _prefs.focusShowIntent !== false);
+            setChk('fcust-show-presets', _prefs.focusShowPresets !== false);
+            setChk('fcust-show-quote', _prefs.focusShowQuote !== false);
+            setChk('fcust-count-up', Boolean(_prefs.focusCountUp));
+            setChk('fcust-drain', Boolean(_prefs.focusDrain));
+        };
+        syncFocusCust();
+        const toggleCustPanel = () => {
+            if (!fPanel) return;
+            const open = fPanel.classList.toggle('hidden');
+            fCustBtn?.classList.toggle('active', !open);
+            fCustBtn?.setAttribute('aria-expanded', String(!open));
+        };
+        fCustBtn?.addEventListener('click', toggleCustPanel);
+        document.querySelectorAll('#fcust-dial-style button').forEach(b => b.onclick = () => {
+            _prefs.focusDialStyle = b.dataset.fdial;
+            savePrefs(); syncFocusCust(); buildFocusTicks(true); updatePomoUI();
+            toast(`Dial: ${b.textContent}`);
+        });
+        document.querySelectorAll('#fcust-font button').forEach(b => b.onclick = () => {
+            _prefs.focusFont = b.dataset.ffont; savePrefs(); syncFocusCust(); updatePomoUI();
+        });
+        document.querySelectorAll('#fcust-atmo button').forEach(b => b.onclick = () => {
+            _prefs.focusAtmo = b.dataset.fatmo; savePrefs(); syncFocusCust(); updatePomoUI();
+        });
+        document.querySelectorAll('#fcust-accent button').forEach(b => b.onclick = () => {
+            _prefs.focusAccent = b.dataset.facc || ''; savePrefs(); syncFocusCust(); updatePomoUI();
+        });
+        document.getElementById('fcust-scale')?.addEventListener('input', e => {
+            _prefs.focusScale = parseInt(e.target.value, 10) || 100;
+            const scl = document.getElementById('fcust-scale-val');
+            if (scl) scl.textContent = `${_prefs.focusScale}%`;
+            savePrefs(); updatePomoUI();
+        });
+        [
+            ['fcust-show-eta', 'focusShowEta'], ['fcust-show-rounds', 'focusShowRounds'],
+            ['fcust-show-clock', 'focusShowClock'], ['fcust-show-intent', 'focusShowIntent'],
+            ['fcust-show-presets', 'focusShowPresets'], ['fcust-show-quote', 'focusShowQuote'],
+            ['fcust-count-up', 'focusCountUp'], ['fcust-drain', 'focusDrain']
+        ].forEach(([id, key]) => {
+            document.getElementById(id)?.addEventListener('change', e => {
+                _prefs[key] = e.target.checked; savePrefs(); updatePomoUI();
+            });
+        });
+        document.getElementById('focus-cust-reset')?.addEventListener('click', () => {
+            Object.assign(_prefs, {
+                focusDialStyle: 'ring', focusFont: 'mono', focusAtmo: 'theme', focusAccent: '', focusScale: 100,
+                focusShowEta: true, focusShowRounds: true, focusShowClock: true, focusShowIntent: true,
+                focusShowPresets: true, focusShowQuote: true, focusCountUp: false, focusDrain: false
+            });
+            savePrefs(); syncFocusCust(); buildFocusTicks(true); updatePomoUI();
+            toast('Focus look reset');
+        });
+        // Keyboard shortcuts inside Deep Focus view
+        window.addEventListener('keydown', e => {
+            if (_activeView !== 'focus') return;
+            const tag = (e.target?.tagName || '').toLowerCase();
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.metaKey || e.ctrlKey || e.altKey) return;
+            const k = e.key.toLowerCase();
+            if (k === ' ') { e.preventDefault(); togglePomo(); }
+            else if (k === 'r') { resetPomo(); toast('Timer reset'); }
+            else if (k === 'z') { document.getElementById('focus-zen-toggle')?.click(); }
+            else if (k === 'e') { document.getElementById('focus-extend')?.click(); }
+            else if (k === 'c') { toggleCustPanel(); }
         });
         const fVol = document.getElementById('focus-sound-vol');
         const fVolLbl = document.getElementById('focus-sound-vol-lbl');
@@ -3067,7 +3188,7 @@ const ThriveDesk = (() => {
         renderStudioAccents();
         renderPresetChips();
         wireEvents();
-        buildFocusTicks();
+        buildFocusTicks(true);
         renderWidgetGrid();
         updateQuoteDisplays();
         tickClock(true);
