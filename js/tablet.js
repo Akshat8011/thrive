@@ -668,6 +668,7 @@ const ThriveDesk = (() => {
             focusShowPresets: true, focusShowQuote: true, focusCountUp: false, focusDrain: false,
             focusShowPct: false, focusHalfChime: false, focusShowTools: true, focusShowBbar: true,
             presetColor: '', gridCols: 'auto',
+            globalTextColor: '', globalTitleColor: '', globalBorderColor: '', cardPad: 'normal',
             presetId: 'signature',
             widgets: BUILTIN_PRESETS[0].widgets.map(w => ({ ...w }))
         };
@@ -818,6 +819,30 @@ const ThriveDesk = (() => {
         root.setAttribute('data-grid-cols', _prefs.gridCols || 'auto');
         if (_prefs.presetColor) root.style.setProperty('--preset-color', _prefs.presetColor);
         else root.style.removeProperty('--preset-color');
+        root.setAttribute('data-card-pad', _prefs.cardPad || 'normal');
+        if (_prefs.globalTextColor) {
+            root.style.setProperty('--text', _prefs.globalTextColor);
+            root.style.setProperty('--text-2', hexAlpha(_prefs.globalTextColor, 0.72));
+            root.style.setProperty('--text-3', hexAlpha(_prefs.globalTextColor, 0.52));
+        } else {
+            root.style.removeProperty('--text');
+            root.style.removeProperty('--text-2');
+            root.style.removeProperty('--text-3');
+        }
+        if (_prefs.globalTitleColor) {
+            root.setAttribute('data-custom-titles', '1');
+            root.style.setProperty('--w-title-color', _prefs.globalTitleColor === 'accent' ? 'var(--accent)' : _prefs.globalTitleColor);
+        } else {
+            root.removeAttribute('data-custom-titles');
+            root.style.removeProperty('--w-title-color');
+        }
+        if (_prefs.globalBorderColor) {
+            root.setAttribute('data-custom-borders', '1');
+            root.style.setProperty('--w-border-color', _prefs.globalBorderColor === 'accent' ? 'var(--accent)' : _prefs.globalBorderColor);
+        } else {
+            root.removeAttribute('data-custom-borders');
+            root.style.removeProperty('--w-border-color');
+        }
         root.setAttribute('data-clock-align', _prefs.clockAlign || 'left');
         root.setAttribute('data-clock-weight', _prefs.clockWeight || 'normal');
         root.setAttribute('data-clock-frame', _prefs.clockFrame || 'none');
@@ -1896,6 +1921,12 @@ const ThriveDesk = (() => {
                 card.style.background = `linear-gradient(145deg, ${hexAlpha(w.color, 0.32)}, rgba(10,12,20,0.88))`;
                 card.style.borderColor = hexAlpha(w.color, 0.55);
             }
+            if (w.textColor) {
+                card.style.setProperty('--text', w.textColor);
+                card.style.setProperty('--text-2', hexAlpha(w.textColor, 0.74));
+                card.style.setProperty('--text-3', hexAlpha(w.textColor, 0.52));
+                card.style.color = w.textColor;
+            }
 
             const isSelected = _editMode && _swapIdx === idx;
             const isTarget = _editMode && _swapIdx !== null && _swapIdx !== idx;
@@ -1904,15 +1935,16 @@ const ThriveDesk = (() => {
             const reorderLabel = isSelected ? '✓ Picked' : (isTarget ? '⇄ Swap' : '⇄ Reorder');
             const reorderCls = isSelected ? 'w-reorder-btn is-selected' : (isTarget ? 'w-reorder-btn is-target' : 'w-reorder-btn');
 
+            const tStyle = w.titleColor ? ` style="color:${esc(w.titleColor)} !important"` : '';
             card.innerHTML = `
                 <div class="w-edit-bar">
                     <button type="button" class="${reorderCls}" title="${isSelected ? 'Cancel swap' : (isTarget ? 'Swap places with selected widget' : 'Select widget to reorder')}" data-act="reorder">${reorderLabel}</button>
                     <button type="button" title="Cycle size" data-act="resize">⤢ ${SIZE_LABEL[size] || '1×1'}</button>
-                    <button type="button" class="${(tint !== 'default' || w.color) ? 'has-tint' : ''}" title="Widget color & tint" data-act="tint">◐</button>
+                    <button type="button" class="${(tint !== 'default' || w.color || w.textColor || w.titleColor) ? 'has-tint' : ''}" title="Widget color, text & position" data-act="tint">◐</button>
                     <button type="button" title="Hide" data-act="hide">✕</button>
                 </div>
                 <div class="w-head">
-                    <span class="w-title">${def.emoji} ${def.title}</span>
+                    <span class="w-title"${tStyle}>${def.emoji} ${def.title}</span>
                     <div class="w-actions" id="wa-${w.id}"></div>
                 </div>
                 <div class="w-body" id="wb-${w.id}"></div>
@@ -2713,7 +2745,21 @@ const ThriveDesk = (() => {
 
     function pushEditUndo() {
         try {
-            _editHistory.push(JSON.stringify({ widgets: _prefs.widgets, presetColor: _prefs.presetColor || '', gridCols: _prefs.gridCols || 'auto' }));
+            _editHistory.push(JSON.stringify({
+                widgets: _prefs.widgets,
+                presetColor: _prefs.presetColor || '',
+                gridCols: _prefs.gridCols || 'auto',
+                globalTextColor: _prefs.globalTextColor || '',
+                globalTitleColor: _prefs.globalTitleColor || '',
+                globalBorderColor: _prefs.globalBorderColor || '',
+                cardPad: _prefs.cardPad || 'normal',
+                cardAlpha: _prefs.cardAlpha ?? 72,
+                radius: _prefs.radius ?? 22,
+                gridGap: _prefs.gridGap ?? 15,
+                borderW: _prefs.borderW || 'norm',
+                whead: _prefs.whead || 'full',
+                shadowD: _prefs.shadowD || 'soft'
+            }));
             if (_editHistory.length > 10) _editHistory.shift();
         } catch {}
         syncUndoBtn();
@@ -2727,9 +2773,21 @@ const ThriveDesk = (() => {
         if (!raw) return;
         try {
             const snap = JSON.parse(raw);
-            _prefs.widgets = snap.widgets || _prefs.widgets;
-            _prefs.presetColor = snap.presetColor || '';
-            _prefs.gridCols = snap.gridCols || 'auto';
+            Object.assign(_prefs, {
+                widgets: snap.widgets || _prefs.widgets,
+                presetColor: snap.presetColor || '',
+                gridCols: snap.gridCols || 'auto',
+                globalTextColor: snap.globalTextColor || '',
+                globalTitleColor: snap.globalTitleColor || '',
+                globalBorderColor: snap.globalBorderColor || '',
+                cardPad: snap.cardPad || 'normal',
+                cardAlpha: snap.cardAlpha ?? 72,
+                radius: snap.radius ?? 22,
+                gridGap: snap.gridGap ?? 15,
+                borderW: snap.borderW || 'norm',
+                whead: snap.whead || 'full',
+                shadowD: snap.shadowD || 'soft'
+            });
             _swapIdx = null; closeWidgetColorPop();
             savePrefs(); applyPreferences(); syncEditToolkit(); updateEditBanner(); renderWidgetGrid(); renderStudioWidgetToggles();
             toast('Undid last change');
@@ -2751,19 +2809,36 @@ const ThriveDesk = (() => {
         pop.querySelectorAll('#wcp-tints button').forEach(b => b.classList.toggle('active', !w.color && b.dataset.wt === curTint));
         const hexInp = document.getElementById('wcp-hex');
         if (hexInp) hexInp.value = w.color || _prefs.accent || '#8B7CFF';
+        const txInp = document.getElementById('wcp-text-hex');
+        if (txInp) txInp.value = w.textColor || _prefs.globalTextColor || '#FFFFFF';
+        const ttInp = document.getElementById('wcp-title-hex');
+        if (ttInp) ttInp.value = w.titleColor || _prefs.globalTitleColor || '#8B7CFF';
         pop.classList.remove('hidden');
         if (anchorEl) {
             const r = anchorEl.getBoundingClientRect();
             const left = Math.max(12, Math.min(window.innerWidth - 280, r.left - 80));
-            const top = Math.max(12, Math.min(window.innerHeight - 250, r.bottom + 8));
+            const top = Math.max(12, Math.min(window.innerHeight - 330, r.bottom + 8));
             pop.style.left = `${left}px`; pop.style.top = `${top}px`;
         }
     }
     function syncEditToolkit() {
         document.querySelectorAll('#edit-preset-colors button').forEach(b => b.classList.toggle('active', (b.dataset.pc || '') === (_prefs.presetColor || '')));
+        document.querySelectorAll('#edit-text-colors button').forEach(b => b.classList.toggle('active', (b.dataset.tc || '') === (_prefs.globalTextColor || '')));
+        document.querySelectorAll('#edit-title-colors button').forEach(b => b.classList.toggle('active', (b.dataset.hc || '') === (_prefs.globalTitleColor || '')));
+        document.querySelectorAll('#edit-border-colors button').forEach(b => b.classList.toggle('active', (b.dataset.bc || '') === (_prefs.globalBorderColor || '')));
         document.querySelectorAll('#edit-grid-cols button').forEach(b => b.classList.toggle('active', (b.dataset.gc || 'auto') === (_prefs.gridCols || 'auto')));
-        const pcInp = document.getElementById('edit-preset-color');
-        if (pcInp && _prefs.presetColor) pcInp.value = _prefs.presetColor;
+        document.querySelectorAll('#edit-card-pad button').forEach(b => b.classList.toggle('active', b.dataset.cp === (_prefs.cardPad || 'normal')));
+        document.querySelectorAll('#edit-border-w button').forEach(b => b.classList.toggle('active', b.dataset.ebw === (_prefs.borderW || 'norm')));
+        document.querySelectorAll('#edit-whead button').forEach(b => b.classList.toggle('active', b.dataset.ewh === (_prefs.whead || 'full')));
+        document.querySelectorAll('#edit-shadow-d button').forEach(b => b.classList.toggle('active', b.dataset.esd === (_prefs.shadowD || 'soft')));
+        const setSl = (id, lbl, val, sfx) => { const el = document.getElementById(id), l = document.getElementById(lbl); if (el) el.value = val; if (l) l.textContent = `${val}${sfx}`; };
+        setSl('edit-card-alpha', 'edit-alpha-val', _prefs.cardAlpha ?? 72, '%');
+        setSl('edit-card-radius', 'edit-rad-val', _prefs.radius ?? 22, 'px');
+        setSl('edit-grid-gap', 'edit-gap-val', _prefs.gridGap ?? 15, 'px');
+        const pcInp = document.getElementById('edit-preset-color'); if (pcInp) pcInp.value = (_prefs.presetColor && _prefs.presetColor.startsWith('#')) ? _prefs.presetColor : (_prefs.accent || '#8B7CFF');
+        const tcInp = document.getElementById('edit-text-color'); if (tcInp) tcInp.value = (_prefs.globalTextColor && _prefs.globalTextColor.startsWith('#')) ? _prefs.globalTextColor : '#FFFFFF';
+        const hcInp = document.getElementById('edit-title-color'); if (hcInp) hcInp.value = (_prefs.globalTitleColor && _prefs.globalTitleColor.startsWith('#')) ? _prefs.globalTitleColor : (_prefs.accent || '#8B7CFF');
+        const bcInp = document.getElementById('edit-border-color'); if (bcInp) bcInp.value = (_prefs.globalBorderColor && _prefs.globalBorderColor.startsWith('#')) ? _prefs.globalBorderColor : (_prefs.accent || '#8B7CFF');
         syncUndoBtn();
     }
     function updateEditBanner() {
@@ -2942,9 +3017,94 @@ const ThriveDesk = (() => {
         document.getElementById('btn-edit-clear-colors')?.addEventListener('click', () => {
             pushEditUndo();
             _prefs.presetColor = '';
-            _prefs.widgets.forEach(w => { w.tint = 'default'; delete w.color; });
+            _prefs.globalTextColor = '';
+            _prefs.globalTitleColor = '';
+            _prefs.globalBorderColor = '';
+            _prefs.widgets.forEach(w => { w.tint = 'default'; delete w.color; delete w.textColor; delete w.titleColor; });
             savePrefs(); applyPreferences(); syncEditToolkit(); renderWidgetGrid();
-            toast('All widget & preset colors cleared');
+            toast('All widget, text & preset colors cleared');
+        });
+        // Overall Text, Titles, Borders & Advanced Drawer
+        document.getElementById('btn-edit-adv')?.addEventListener('click', () => {
+            const pAdv = document.getElementById('edit-adv-panel');
+            const btn = document.getElementById('btn-edit-adv');
+            if (!pAdv) return;
+            const hidden = pAdv.classList.toggle('hidden');
+            btn?.classList.toggle('active', !hidden);
+            btn?.setAttribute('aria-expanded', String(!hidden));
+            if (!hidden) syncEditToolkit();
+        });
+        const bindColorRow = (sel, attr, inpId, key, label) => {
+            document.querySelectorAll(`${sel} button`).forEach(b => b.onclick = () => {
+                pushEditUndo();
+                _prefs[key] = b.dataset[attr] || '';
+                savePrefs(); applyPreferences(); syncEditToolkit();
+                toast(`${label}: ${_prefs[key] ? _prefs[key] : 'Auto'}`);
+            });
+            document.getElementById(inpId)?.addEventListener('change', e => {
+                pushEditUndo();
+                _prefs[key] = e.target.value;
+                savePrefs(); applyPreferences(); syncEditToolkit();
+            });
+        };
+        bindColorRow('#edit-text-colors', 'tc', 'edit-text-color', 'globalTextColor', 'Text color');
+        bindColorRow('#edit-title-colors', 'hc', 'edit-title-color', 'globalTitleColor', 'Titles color');
+        bindColorRow('#edit-border-colors', 'bc', 'edit-border-color', 'globalBorderColor', 'Borders color');
+        const HARMONIES = {
+            midnightgold: { tint: 'oled',    presetColor: '#F59E0B', globalTextColor: '#FDE68A', globalTitleColor: '#F59E0B', globalBorderColor: '#F59E0B' },
+            cyberice:     { tint: 'sky',     presetColor: '#38BDF8', globalTextColor: '#E0F2FE', globalTitleColor: '#38BDF8', globalBorderColor: '#38BDF8' },
+            botanical:    { tint: 'emerald', presetColor: '#10B981', globalTextColor: '#ECFDF5', globalTitleColor: '#34D399', globalBorderColor: '#10B981' },
+            sakura:       { tint: 'rose',    presetColor: '#FB7185', globalTextColor: '#FFF1F2', globalTitleColor: '#FB7185', globalBorderColor: '#FB7185' },
+            paperink:     { tint: 'clear',   presetColor: '#334155', globalTextColor: '#1E293B', globalTitleColor: '#334155', globalBorderColor: '#64748B' }
+        };
+        document.querySelectorAll('#edit-harmonies button').forEach(b => b.onclick = () => {
+            const h = HARMONIES[b.dataset.hm]; if (!h) return;
+            pushEditUndo();
+            _prefs.widgets.forEach(w => { w.tint = h.tint; delete w.color; delete w.textColor; delete w.titleColor; });
+            Object.assign(_prefs, {
+                presetColor: h.presetColor,
+                globalTextColor: h.globalTextColor,
+                globalTitleColor: h.globalTitleColor,
+                globalBorderColor: h.globalBorderColor
+            });
+            savePrefs(); applyPreferences(); syncEditToolkit(); renderWidgetGrid();
+            toast(`Harmony: ${b.textContent}`);
+        });
+        const bindEditSl = (id, lblId, key, sfx) => {
+            const el = document.getElementById(id), lbl = document.getElementById(lblId);
+            if (!el) return;
+            el.oninput = () => {
+                _prefs[key] = parseInt(el.value, 10);
+                if (lbl) lbl.textContent = `${_prefs[key]}${sfx}`;
+                applyPreferences(); savePrefs();
+            };
+        };
+        bindEditSl('edit-card-alpha', 'edit-alpha-val', 'cardAlpha', '%');
+        bindEditSl('edit-card-radius', 'edit-rad-val', 'radius', 'px');
+        bindEditSl('edit-grid-gap', 'edit-gap-val', 'gridGap', 'px');
+        const bindEditSeg = (sel, attr, key) => {
+            document.querySelectorAll(`${sel} button`).forEach(b => b.onclick = () => {
+                pushEditUndo();
+                _prefs[key] = b.dataset[attr];
+                savePrefs(); applyPreferences(); syncEditToolkit();
+            });
+        };
+        bindEditSeg('#edit-card-pad', 'cp', 'cardPad');
+        bindEditSeg('#edit-border-w', 'ebw', 'borderW');
+        bindEditSeg('#edit-whead', 'ewh', 'whead');
+        bindEditSeg('#edit-shadow-d', 'esd', 'shadowD');
+        document.getElementById('btn-edit-copy-style')?.addEventListener('click', () => {
+            const snap = {
+                theme: _prefs.theme, presetColor: _prefs.presetColor, gridCols: _prefs.gridCols,
+                globalTextColor: _prefs.globalTextColor, globalTitleColor: _prefs.globalTitleColor,
+                globalBorderColor: _prefs.globalBorderColor, cardPad: _prefs.cardPad,
+                cardAlpha: _prefs.cardAlpha, radius: _prefs.radius, gridGap: _prefs.gridGap,
+                borderW: _prefs.borderW, whead: _prefs.whead, shadowD: _prefs.shadowD,
+                widgets: _prefs.widgets.map(w => ({ id: w.id, size: w.size, tint: w.tint, color: w.color, textColor: w.textColor, titleColor: w.titleColor }))
+            };
+            const txt = JSON.stringify(snap, null, 2);
+            if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('Style JSON copied!')).catch(() => toast('Copy blocked by browser'));
+            else toast('Clipboard unavailable');
         });
         // Per-Widget Color Popover bindings
         document.getElementById('wcp-close')?.addEventListener('click', closeWidgetColorPop);
@@ -2971,18 +3131,64 @@ const ThriveDesk = (() => {
             delete _prefs.widgets[_colorPopIdx].color;
             savePrefs(); renderWidgetGrid(); closeWidgetColorPop();
         });
+        document.getElementById('wcp-text-hex')?.addEventListener('change', e => {
+            if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx]) return;
+            pushEditUndo();
+            _prefs.widgets[_colorPopIdx].textColor = e.target.value;
+            savePrefs(); renderWidgetGrid();
+        });
+        document.getElementById('wcp-clear-text')?.addEventListener('click', () => {
+            if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx]) return;
+            pushEditUndo();
+            delete _prefs.widgets[_colorPopIdx].textColor;
+            savePrefs(); renderWidgetGrid();
+        });
+        document.getElementById('wcp-title-hex')?.addEventListener('change', e => {
+            if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx]) return;
+            pushEditUndo();
+            _prefs.widgets[_colorPopIdx].titleColor = e.target.value;
+            savePrefs(); renderWidgetGrid();
+        });
+        document.getElementById('wcp-clear-title')?.addEventListener('click', () => {
+            if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx]) return;
+            pushEditUndo();
+            delete _prefs.widgets[_colorPopIdx].titleColor;
+            savePrefs(); renderWidgetGrid();
+        });
+        document.getElementById('wcp-move-first')?.addEventListener('click', () => {
+            if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx] || _colorPopIdx === 0) return;
+            pushEditUndo();
+            const moved = _prefs.widgets.splice(_colorPopIdx, 1)[0];
+            _prefs.widgets.unshift(moved);
+            _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid(); closeWidgetColorPop();
+            toast('Moved widget to top');
+        });
+        document.getElementById('wcp-move-last')?.addEventListener('click', () => {
+            if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx] || _colorPopIdx === _prefs.widgets.length - 1) return;
+            pushEditUndo();
+            const moved = _prefs.widgets.splice(_colorPopIdx, 1)[0];
+            _prefs.widgets.push(moved);
+            _prefs.presetId = 'custom'; savePrefs(); renderWidgetGrid(); closeWidgetColorPop();
+            toast('Moved widget to end');
+        });
         document.getElementById('wcp-apply-all')?.addEventListener('click', () => {
             if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx]) return;
             pushEditUndo();
             const src = _prefs.widgets[_colorPopIdx];
-            _prefs.widgets.forEach(w => { w.tint = src.tint || 'default'; if (src.color) w.color = src.color; else delete w.color; });
+            _prefs.widgets.forEach(w => {
+                w.tint = src.tint || 'default';
+                if (src.color) w.color = src.color; else delete w.color;
+                if (src.textColor) w.textColor = src.textColor; else delete w.textColor;
+                if (src.titleColor) w.titleColor = src.titleColor; else delete w.titleColor;
+            });
             savePrefs(); renderWidgetGrid(); closeWidgetColorPop();
-            toast('Applied color to all widgets');
+            toast('Applied colors to all widgets');
         });
         document.getElementById('wcp-reset-one')?.addEventListener('click', () => {
             if (_colorPopIdx === null || !_prefs.widgets[_colorPopIdx]) return;
             pushEditUndo();
-            _prefs.widgets[_colorPopIdx].tint = 'default'; delete _prefs.widgets[_colorPopIdx].color;
+            const w = _prefs.widgets[_colorPopIdx];
+            w.tint = 'default'; delete w.color; delete w.textColor; delete w.titleColor;
             savePrefs(); renderWidgetGrid(); closeWidgetColorPop();
         });
         document.getElementById('btn-reset-layout').onclick = () => { pushEditUndo(); _swapIdx = null; closeWidgetColorPop(); updateEditBanner(); applyPreset(BUILTIN_PRESETS[0]); };

@@ -194,8 +194,105 @@
                         </div>
                     </div>
                     <div class="etool-group">
+                        <span class="etool-lbl">Text Color</span>
+                        <div class="etool-swatches" id="edit-text-colors">
+                            <button type="button" data-tc="" title="Theme default">Auto</button>
+                            <button type="button" data-tc="#FFFFFF" style="background:#FFFFFF" title="White"></button>
+                            <button type="button" data-tc="#FDE68A" style="background:#FDE68A" title="Warm Gold"></button>
+                            <button type="button" data-tc="#D1FAE5" style="background:#D1FAE5" title="Mint"></button>
+                            <button type="button" data-tc="#E0F2FE" style="background:#E0F2FE" title="Ice"></button>
+                            <button type="button" data-tc="#FCE7F3" style="background:#FCE7F3" title="Blush"></button>
+                            <button type="button" data-tc="#1E293B" style="background:#1E293B" title="Dark Ink"></button>
+                            <input type="color" id="edit-text-color" class="etool-color-inp" value="#FFFFFF" title="Custom overall text color" aria-label="Custom overall text color">
+                        </div>
+                    </div>
+                    <div class="etool-group">
                         <button type="button" class="chip-btn etool-mini-btn" id="btn-edit-size-all">⤢ Size All</button>
                         <button type="button" class="chip-btn etool-mini-btn" id="btn-edit-clear-colors">↺ Colors</button>
+                        <button type="button" class="chip-btn etool-mini-btn" id="btn-edit-adv" aria-expanded="false">⚙ Advanced ▾</button>
+                    </div>
+                </div>
+
+                <!-- Collapsible Advanced Styling Panel inside Edit Mode -->
+                <div class="edit-adv-panel hidden" id="edit-adv-panel">
+                    <div class="eadv-row">
+                        <div class="etool-group">
+                            <span class="etool-lbl">Titles / Headings</span>
+                            <div class="etool-swatches" id="edit-title-colors">
+                                <button type="button" data-hc="" title="Theme default">Auto</button>
+                                <button type="button" data-hc="accent" style="background:var(--accent)" title="Accent"></button>
+                                <button type="button" data-hc="#FFFFFF" style="background:#FFFFFF" title="White"></button>
+                                <button type="button" data-hc="#F59E0B" style="background:#F59E0B" title="Gold"></button>
+                                <button type="button" data-hc="#10B981" style="background:#10B981" title="Emerald"></button>
+                                <button type="button" data-hc="#38BDF8" style="background:#38BDF8" title="Sky"></button>
+                                <button type="button" data-hc="#FB7185" style="background:#FB7185" title="Rose"></button>
+                                <input type="color" id="edit-title-color" class="etool-color-inp" value="#8B7CFF" title="Custom heading color" aria-label="Custom heading color">
+                            </div>
+                        </div>
+                        <div class="etool-group">
+                            <span class="etool-lbl">Card Borders</span>
+                            <div class="etool-swatches" id="edit-border-colors">
+                                <button type="button" data-bc="" title="Theme default">Auto</button>
+                                <button type="button" data-bc="accent" style="background:var(--accent)" title="Accent"></button>
+                                <button type="button" data-bc="#FFFFFF" style="background:#FFFFFF" title="White"></button>
+                                <button type="button" data-bc="#10B981" style="background:#10B981" title="Emerald"></button>
+                                <button type="button" data-bc="#38BDF8" style="background:#38BDF8" title="Sky"></button>
+                                <button type="button" data-bc="#F59E0B" style="background:#F59E0B" title="Gold"></button>
+                                <button type="button" data-bc="#FB7185" style="background:#FB7185" title="Rose"></button>
+                                <input type="color" id="edit-border-color" class="etool-color-inp" value="#8B7CFF" title="Custom border color" aria-label="Custom border color">
+                            </div>
+                        </div>
+                        <div class="etool-group">
+                            <span class="etool-lbl">Harmonies</span>
+                            <div class="etool-seg" id="edit-harmonies">
+                                <button type="button" data-hm="midnightgold">Gold</button>
+                                <button type="button" data-hm="cyberice">Ice</button>
+                                <button type="button" data-hm="botanical">Leaf</button>
+                                <button type="button" data-hm="sakura">Rose</button>
+                                <button type="button" data-hm="paperink">Ink</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="eadv-row eadv-sliders">
+                        <label class="eadv-slider"><span>Opacity <b id="edit-alpha-val" class="mono">72%</b></span><input type="range" id="edit-card-alpha" min="0" max="100" value="72"></label>
+                        <label class="eadv-slider"><span>Radius <b id="edit-rad-val" class="mono">22px</b></span><input type="range" id="edit-card-radius" min="0" max="34" value="22"></label>
+                        <label class="eadv-slider"><span>Gap <b id="edit-gap-val" class="mono">15px</b></span><input type="range" id="edit-grid-gap" min="4" max="28" value="15"></label>
+                    </div>
+                    <div class="eadv-row">
+                        <div class="etool-group">
+                            <span class="etool-lbl">Padding</span>
+                            <div class="etool-seg" id="edit-card-pad">
+                                <button type="button" data-cp="tight">Tight</button>
+                                <button type="button" data-cp="normal">Normal</button>
+                                <button type="button" data-cp="airy">Airy</button>
+                            </div>
+                        </div>
+                        <div class="etool-group">
+                            <span class="etool-lbl">Border</span>
+                            <div class="etool-seg" id="edit-border-w">
+                                <button type="button" data-ebw="none">None</button>
+                                <button type="button" data-ebw="hair">Hair</button>
+                                <button type="button" data-ebw="norm">Norm</button>
+                                <button type="button" data-ebw="bold">Bold</button>
+                            </div>
+                        </div>
+                        <div class="etool-group">
+                            <span class="etool-lbl">Titles</span>
+                            <div class="etool-seg" id="edit-whead">
+                                <button type="button" data-ewh="full">Full</button>
+                                <button type="button" data-ewh="minimal">Min</button>
+                                <button type="button" data-ewh="hidden">Hide</button>
+                            </div>
+                        </div>
+                        <div class="etool-group">
+                            <span class="etool-lbl">Shadow</span>
+                            <div class="etool-seg" id="edit-shadow-d">
+                                <button type="button" data-esd="none">None</button>
+                                <button type="button" data-esd="soft">Soft</button>
+                                <button type="button" data-esd="deep">Deep</button>
+                            </div>
+                        </div>
+                        <button type="button" class="chip-btn etool-mini-btn" id="btn-edit-copy-style" title="Copy style JSON to clipboard">⧉ Copy Style</button>
                     </div>
                 </div>
             </div>
@@ -1209,7 +1306,7 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v43</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v44</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-evening-review">🌙 Evening Review</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>
@@ -1346,11 +1443,23 @@
             <button type="button" data-wt="violet" style="background:#7C3AED;color:#fff">Violet</button>
         </div>
         <div class="wcp-custom-row">
-            <label for="wcp-hex">Custom Color</label>
+            <label for="wcp-hex">Card Color</label>
             <input type="color" id="wcp-hex" class="etool-color-inp" value="#8B7CFF">
             <button type="button" class="chip-btn" id="wcp-clear-hex">Clear</button>
         </div>
+        <div class="wcp-custom-row">
+            <label for="wcp-text-hex">Text Color</label>
+            <input type="color" id="wcp-text-hex" class="etool-color-inp" value="#FFFFFF">
+            <button type="button" class="chip-btn" id="wcp-clear-text">Clear</button>
+        </div>
+        <div class="wcp-custom-row">
+            <label for="wcp-title-hex">Title Color</label>
+            <input type="color" id="wcp-title-hex" class="etool-color-inp" value="#8B7CFF">
+            <button type="button" class="chip-btn" id="wcp-clear-title">Clear</button>
+        </div>
         <div class="wcp-actions">
+            <button type="button" class="chip-btn" id="wcp-move-first">↑ Move Top</button>
+            <button type="button" class="chip-btn" id="wcp-move-last">↓ Move End</button>
             <button type="button" class="chip-btn" id="wcp-apply-all">Apply to All</button>
             <button type="button" class="chip-btn" id="wcp-reset-one">Reset Card</button>
         </div>

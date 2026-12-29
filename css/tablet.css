@@ -3432,7 +3432,7 @@ html[data-clock-weight="italic"] .stk-min { font-style: italic !important; }
 /* =====================================================================
    v43: 10 WIDGET SURFACE TINTS, COLUMNS, COLOR POPOVER & 5 NEW WIDGETS
    ===================================================================== */
-.widget-card[data-tint="oled"]    { background: #070709 !important; border-color: rgba(255,255,255,0.14) !important; color: #F4F5F8; }
+.widget-card[data-tint="oled"]    { background: #070709 !important; border-color: rgba(255,255,255,0.14) !important; color: var(--text); }
 .widget-card[data-tint="indigo"]  { background: linear-gradient(145deg, rgba(67,56,202,0.34), rgba(15,18,36,0.92)) !important; border-color: rgba(129,140,248,0.42) !important; }
 .widget-card[data-tint="emerald"] { background: linear-gradient(145deg, rgba(5,150,105,0.30), rgba(10,28,22,0.92)) !important; border-color: rgba(52,211,153,0.40) !important; }
 .widget-card[data-tint="amber"]   { background: linear-gradient(145deg, rgba(217,119,6,0.30), rgba(32,21,8,0.92)) !important; border-color: rgba(251,191,36,0.40) !important; }
@@ -3556,6 +3556,54 @@ html[data-grid-cols="4"] .widget-card[data-size="f"] { grid-column: span 4 !impo
 .yarc-row b { color: var(--text); }
 .yarc-row i { display: block; height: 6px; border-radius: 99px; background: var(--input-bg); overflow: hidden; }
 .yarc-row u { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); text-decoration: none; }
+
+/* =====================================================================
+   v44: GLOBAL TEXT, TITLE & BORDER COLORS + ADVANCED EDIT MODE LAB
+   ===================================================================== */
+html[data-custom-titles="1"] .w-title,
+html[data-custom-titles="1"] .card-head h3,
+html[data-custom-titles="1"] .card-head h4,
+html[data-custom-titles="1"] .drawer-label {
+    color: var(--w-title-color) !important;
+}
+html[data-custom-borders="1"] .widget-card,
+html[data-custom-borders="1"] .desk-card {
+    border-color: var(--w-border-color) !important;
+}
+[data-border-w="none"] .widget-card,
+[data-border-w="none"] .desk-card {
+    border-width: 0 !important;
+}
+[data-card-pad="tight"] { --card-pad: 11px 13px; }
+[data-card-pad="normal"] { --card-pad: 16px 18px; }
+[data-card-pad="airy"] { --card-pad: 22px 24px; }
+
+.edit-adv-panel {
+    display: flex; flex-direction: column; gap: 9px;
+    padding-top: 8px; margin-top: 2px;
+    border-top: 1px dashed var(--border-strong);
+}
+.eadv-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap;
+}
+.eadv-sliders {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
+}
+.eadv-slider {
+    display: flex; flex-direction: column; gap: 4px;
+    font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--text-2);
+}
+.eadv-slider > span { display: flex; justify-content: space-between; align-items: center; }
+.eadv-slider b { color: var(--accent); font-size: 0.68rem; }
+.eadv-slider input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+#btn-edit-adv.active { background: var(--accent); color: #fff; border-color: transparent; }
+
+@media (max-width: 720px) {
+    .eadv-sliders { grid-template-columns: 1fr; }
+}
+
 
 
 
