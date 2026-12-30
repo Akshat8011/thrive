@@ -101,7 +101,8 @@ const ThriveDesk = (() => {
         { id: 'affirmation', title: 'Affirmation',    emoji: '💬', desc: 'Tap-to-cycle calm focus mantra card with custom edit',        defaultSize: 's' },
         { id: 'studylinks',  title: 'Speed Links',    emoji: '⚡', desc: 'Compact 4-pill study bookmark launcher (1×1)',                defaultSize: 's' },
         { id: 'quickdecide', title: 'Quick Decide',   emoji: '🎲', desc: '1-tap Coin Flip, Dice (1–6) & Yes/No break decider',          defaultSize: 's' },
-        { id: 'yeararc',     title: 'Timeline Arc',   emoji: '⏳', desc: 'Day, Week & Year progress bars with hours & days remaining',  defaultSize: 's' }
+        { id: 'yeararc',     title: 'Timeline Arc',   emoji: '⏳', desc: 'Day, Week & Year progress bars with hours & days remaining',  defaultSize: 's' },
+        { id: 'squad',       title: 'Squad Quota',    emoji: '🤝', desc: 'Live shared daily quota comparing Akshat & Utkarsh in real time', defaultSize: 's' }
     ];
 
     const SIZE_CYCLE = ['s', 'w', 'l', 't', 'f'];
@@ -1364,11 +1365,14 @@ const ThriveDesk = (() => {
                     _pomo._fiveRung = true; playChime(); toast('5 minutes remaining');
                 }
             }
+            if (_pomo.remaining % 20 === 0 && _pomo.remaining > 0) sendSquadHeartbeat();
             if (_pomo.remaining <= 0) completePomo(); else updatePomoUI();
         }, 1000);
         updatePomoUI();
+        const taskLbl = document.getElementById('focus-task-input')?.value?.trim() || 'Deep Focus';
+        sendSquadHeartbeat({ emoji: '▶️', text: `started ${_pomo.mode === 'focus' ? Math.round(_pomo.totalSec/60) + 'm ' + taskLbl : 'break'}` });
     }
-    function pausePomo() { _pomo.running = false; if (_pomo.interval) { clearInterval(_pomo.interval); _pomo.interval = null; } updatePomoUI(); }
+    function pausePomo() { _pomo.running = false; if (_pomo.interval) { clearInterval(_pomo.interval); _pomo.interval = null; } updatePomoUI(); sendSquadHeartbeat(); }
     function resetPomo() {
         pausePomo(); _pomo.remaining = _pomo.totalSec;
         _pomo._halfRung = false; _pomo._fiveRung = false; _pomo._distractions = 0;
@@ -1384,8 +1388,9 @@ const ThriveDesk = (() => {
             await dbPut('pomodoro', entry);
             _pomo.todayLog = [entry, ...(_pomo.todayLog || [])];
             _pomo.sessionsToday++; _pomo.minsToday += elapsedMin; _pomo.fruitProgressMin += elapsedMin;
-            // Immediately mirror focus session to Triple-Vault!
+            // Immediately mirror focus session to Triple-Vault & Shared Squad Quota!
             flushVault(false).catch(() => {});
+            sendSquadHeartbeat({ emoji: '✅', text: `logged ${elapsedMin}m • ${task}` });
             const fruit = FRUITS.find(f => f.id === _pomo.fruitId) || FRUITS[0];
             if (_pomo.fruitProgressMin >= fruit.stageTime) {
                 _pomo.collection[fruit.id] = (_pomo.collection[fruit.id] || 0) + 1;
@@ -2056,7 +2061,13 @@ const ThriveDesk = (() => {
             affirmation: (b, a) => TabletAddons?.renderAffirmationWidget(b, a, openModal, closeModal, toast),
             studylinks: (b, a) => TabletAddons?.renderStudyLinksWidget(b, a, openModal, closeModal, toast),
             quickdecide: (b, a) => TabletAddons?.renderQuickDecideWidget(b, a),
-            yeararc: (b, a) => TabletAddons?.renderYearArcWidget(b, a, () => _prefs)
+            yeararc: (b, a) => TabletAddons?.renderYearArcWidget(b, a, () => _prefs),
+            squad: (b, a) => {
+                a.innerHTML = `<button class="link-btn" id="w-sq-open">Open →</button>`;
+                a.querySelector('#w-sq-open').onclick = () => switchView('squad');
+                renderSquadMiniWidget(b);
+                if (!_squadData) fetchSquadData();
+            }
         };
         map[id]?.(body, acts);
     }
@@ -2874,7 +2885,7 @@ const ThriveDesk = (() => {
         _activeView = view;
         document.querySelectorAll('.rail-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
         document.querySelectorAll('.desk-view').forEach(v => v.classList.toggle('active', v.id === `view-${view}`));
-        const titles = { desk: 'Desk Studio', focus: 'Deep Focus', calendar: 'Calendar & Agenda', games: 'Mind Games', quotes: 'Quotes Studio', planner: 'Daily Planner' };
+        const titles = { desk: 'Desk Studio', focus: 'Deep Focus', calendar: 'Calendar & Agenda', games: 'Mind Games', quotes: 'Quotes Studio', planner: 'Daily Planner', squad: 'Shared Daily Quota' };
         document.getElementById('topbar-title').textContent = titles[view] || 'Thrive Desk';
         document.getElementById('preset-chips').classList.toggle('hidden', view !== 'desk');
         document.getElementById('btn-edit-layout').classList.toggle('hidden', view !== 'desk');
@@ -2885,6 +2896,189 @@ const ThriveDesk = (() => {
         if (view === 'games' && typeof TabletGames !== 'undefined') TabletGames.renderLobby();
         if (view === 'quotes') renderQuotesView();
         if (view === 'planner') renderPlannerView();
+        if (view === 'squad') { sendSquadHeartbeat(); fetchSquadData(); }
+    }
+
+    /* ===== SHARED DAILY QUOTA (SQUAD: AKSHAT <-> UTKARSH) ===== */
+    const SQUAD_ROOM = 'akshat-utkarsh';
+    const SQUAD_CHEER_SEEN = 'thrive_ak_last_cheer_v1';
+    let _squadData = null;
+    let _squadPoll = null;
+    function fmtSqMins(m) {
+        m = Math.max(0, Math.round(m || 0));
+        if (m < 60) return `${m}m`;
+        const h = Math.floor(m / 60), r = m % 60;
+        return r ? `${h}h ${r}m` : `${h}h`;
+    }
+    async function buildAkLast7() {
+        let rows = [];
+        try { rows = await dbGetAll('pomodoro'); } catch {}
+        const byDay = {};
+        rows.forEach(r => {
+            const m = parseInt(r.durationMin || Math.round((r.duration || 0) / 60), 10) || 0;
+            if (r.date && m > 0) byDay[r.date] = (byDay[r.date] || 0) + m;
+        });
+        return Array.from({ length: 7 }, (_, i) => {
+            const d = new Date(); d.setDate(d.getDate() - (6 - i));
+            const k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+            return { date: k, label: d.toLocaleDateString('en-US', { weekday: 'narrow' }), mins: byDay[k] || 0 };
+        });
+    }
+    async function sendSquadHeartbeat(event = null) {
+        if (!navigator.onLine) return;
+        const last7 = await buildAkLast7();
+        const status = _pomo.running ? (_pomo.mode === 'focus' ? 'focusing' : 'break') : (_pomo.remaining < _pomo.totalSec ? 'paused' : 'idle');
+        const todayLog = (_pomo.todayLog || []).slice(0, 10).map(l => ({
+            task: l.task || 'Deep Focus',
+            durationMin: parseInt(l.durationMin || Math.round((l.duration || 0) / 60), 10) || 0,
+            completedAt: l.completedAt || 0
+        }));
+        try {
+            await fetch('/api/squad/heartbeat', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    roomId: SQUAD_ROOM,
+                    userId: 'akshat',
+                    displayName: _prefs.owner || 'Akshat',
+                    avatarColor: _prefs.accent || '#8B7CFF',
+                    dailyQuotaMin: parseInt(_prefs.dailyQuotaMin || 240, 10),
+                    minsToday: _pomo.minsToday || 0,
+                    sessionsToday: _pomo.sessionsToday || 0,
+                    streak: _pomo.streak || 0,
+                    status,
+                    liveTask: (document.getElementById('focus-task-input')?.value || '').trim() || 'Deep Focus',
+                    liveRemainingSec: _pomo.remaining || 0,
+                    liveTotalSec: _pomo.totalSec || 0,
+                    todayLog,
+                    last7Days: last7,
+                    event
+                }), cache: 'no-store'
+            });
+        } catch {}
+    }
+    async function fetchSquadData() {
+        try {
+            const res = await fetch(`/api/squad/${SQUAD_ROOM}?_=${Date.now()}`, { cache: 'no-store' });
+            if (!res.ok) return;
+            _squadData = await res.json();
+            renderSquadView();
+            const wb = document.getElementById('wb-squad');
+            if (wb) renderSquadMiniWidget(wb);
+            const partnerLive = (_squadData.members || []).some(m => m.userId !== 'akshat' && m.isLive);
+            document.getElementById('rail-squad-dot')?.classList.toggle('hidden', !partnerLive);
+            const cheers = _squadData.cheers || [];
+            const seen = parseInt(localStorage.getItem(SQUAD_CHEER_SEEN) || '0', 10);
+            const latest = cheers.find(c => c.toId === 'akshat' && c.fromId !== 'akshat' && (c.ts || 0) > seen);
+            if (latest) {
+                localStorage.setItem(SQUAD_CHEER_SEEN, String(latest.ts));
+                if (seen > 0) {
+                    document.getElementById('ak-cheer-em').textContent = latest.emoji || '🔥';
+                    document.getElementById('ak-cheer-from').textContent = latest.fromName || 'Utkarsh';
+                    document.getElementById('ak-cheer-msg').textContent = latest.message || '';
+                    const bn = document.getElementById('ak-cheer-banner');
+                    bn?.classList.remove('hidden');
+                    setTimeout(() => bn?.classList.add('hidden'), 6500);
+                    playChime();
+                }
+            } else if (!seen && cheers[0]?.ts) {
+                localStorage.setItem(SQUAD_CHEER_SEEN, String(cheers[0].ts));
+            }
+        } catch {}
+    }
+    function renderSquadMiniWidget(body) {
+        const members = _squadData?.members || [];
+        if (!members.length) { body.innerHTML = `<small style="color:var(--text-3)">Syncing Akshat &amp; Utkarsh…</small>`; return; }
+        body.innerHTML = `<div class="sq-widget-list">${members.slice(0, 3).map(m => {
+            const pct = Math.min(100, Math.round(((m.minsToday || 0) / Math.max(1, m.dailyQuotaMin || 240)) * 100));
+            return `<div class="sq-w-row">
+                <div><span>${m.isLive ? '🟢 ' : ''}<strong>${esc(m.displayName)}</strong></span><span class="mono">${fmtSqMins(m.minsToday)} / ${fmtSqMins(m.dailyQuotaMin)}</span></div>
+                <div class="sq-w-bar"><i style="width:${pct}%;background:${esc(m.avatarColor || '#38BDF8')}"></i></div>
+            </div>`;
+        }).join('')}</div>`;
+    }
+    function renderSquadView() {
+        const d = _squadData; if (!d) return;
+        const members = d.members || [];
+        const q = Math.max(1, d.combinedQuotaMin || 480);
+        const tot = d.combinedMinsToday || 0;
+        const pct = Math.min(100, Math.round((tot / q) * 100));
+        const combEl = document.getElementById('sq-combined');
+        if (combEl) combEl.textContent = `${fmtSqMins(tot)} / ${fmtSqMins(q)} (${pct}%)`;
+        const sorted = [...members].sort((a, b) => (b.minsToday || 0) - (a.minsToday || 0));
+        const leadEl = document.getElementById('sq-lead');
+        if (leadEl) {
+            if (sorted.length >= 2) {
+                const diff = (sorted[0].minsToday || 0) - (sorted[1].minsToday || 0);
+                leadEl.textContent = diff > 0
+                    ? `${sorted[0].displayName} leads by +${fmtSqMins(diff)} today — push harder!`
+                    : (tot > 0 ? `Tied at ${fmtSqMins(sorted[0].minsToday)}! Break the tie.` : 'Start a focus block to ignite the scoreboard!');
+            } else leadEl.textContent = 'Share /utkarsh with your friend to join!';
+        }
+        const m0 = members[0], m1 = members[1];
+        const rA = document.getElementById('sq-race-a'), rB = document.getElementById('sq-race-b');
+        if (rA && m0) { rA.style.width = `${Math.min(100, Math.round((m0.minsToday||0)/q*100))}%`; rA.style.background = m0.avatarColor || '#8B7CFF'; }
+        if (rB && m1) { rB.style.width = `${Math.min(100, Math.round((m1.minsToday||0)/q*100))}%`; rB.style.background = m1.avatarColor || '#38BDF8'; }
+        const leg = document.getElementById('sq-legend');
+        if (leg) leg.innerHTML = members.map(m => `<span><b style="color:${esc(m.avatarColor||'#38BDF8')}">●</b> ${esc(m.displayName)}: ${fmtSqMins(m.minsToday)} / ${fmtSqMins(m.dailyQuotaMin)}</span>`).join('');
+        const other = members.find(m => m.userId !== 'akshat') || members[0];
+        const tgt = document.getElementById('sq-cheer-target'); if (tgt && other) tgt.textContent = `to ${other.displayName}`;
+        const mWrap = document.getElementById('sq-members');
+        if (mWrap) mWrap.innerHTML = members.map(m => {
+            const mp = Math.min(100, Math.round(((m.minsToday||0)/Math.max(1, m.dailyQuotaMin||240))*100));
+            const circ = 188.5, off = (circ*(1 - mp/100)).toFixed(2);
+            const st = m.isLive ? `● FOCUSING${m.liveTask ? ' · ' + m.liveTask : ''} · ${fmtMMSS(m.liveRemainingSec||0)} left` : (m.status === 'paused' ? 'Paused timer' : (m.status === 'break' ? 'On break' : (m.minsToday ? 'Active today' : 'Idle')));
+            const logs = (m.todayLog || []).slice(0, 4).map(l => `<div class="sq-m-log-row"><span>${esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small style="color:var(--text-3)">No sessions logged today yet.</small>';
+            return `<div class="desk-card sq-member-card ${m.isLive?'is-live':''}">
+                <div class="sq-m-top">
+                    <span class="sq-m-avatar" style="background:${esc(m.avatarColor||'#38BDF8')}">${esc((m.displayName||'U')[0].toUpperCase())}</span>
+                    <div class="sq-m-info">
+                        <h3>${esc(m.displayName)} ${m.userId==='akshat'?'<span class="badge">You</span>':''}</h3>
+                        <div class="sq-m-status ${m.isLive?'live':''}">${esc(st)}</div>
+                    </div>
+                    <div class="sq-m-ring">
+                        <svg viewBox="0 0 70 70" width="68" height="68"><g transform="rotate(-90 35 35)">
+                            <circle cx="35" cy="35" r="30" fill="none" stroke="var(--input-bg)" stroke-width="6"/>
+                            <circle cx="35" cy="35" r="30" fill="none" stroke="${esc(m.avatarColor||'#38BDF8')}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/>
+                        </g></svg>
+                        <span>${mp}%</span>
+                    </div>
+                </div>
+                <div class="sq-m-stats">
+                    <div><b>${fmtSqMins(m.minsToday)}</b><small>Logged</small></div>
+                    <div><b>${fmtSqMins(m.dailyQuotaMin)}</b><small>Quota</small></div>
+                    <div><b>${m.sessionsToday||0}</b><small>Sessions</small></div>
+                    <div><b>${m.streak||0}d</b><small>Streak</small></div>
+                </div>
+                <div class="sq-m-logs">${logs}</div>
+            </div>`;
+        }).join('');
+        const chart = document.getElementById('sq-h2h-chart');
+        if (chart) {
+            const labels = (m0?.last7Days?.length ? m0.last7Days : (m1?.last7Days || [])).map(x => x.label);
+            const a7 = m0?.last7Days || [], b7 = m1?.last7Days || [];
+            const maxM = Math.max(30, ...a7.map(x => x.mins||0), ...b7.map(x => x.mins||0));
+            chart.innerHTML = (labels.length ? labels : ['M','T','W','T','F','S','S']).map((lbl, i) => {
+                const am = a7[i]?.mins||0, bm = b7[i]?.mins||0;
+                return `<div class="sq-h2h-col"><div class="sq-h2h-pair">
+                    <i title="${esc(m0?.displayName||'A')}: ${am}m" style="height:${am?Math.max(10,Math.round(am/maxM*100)):4}%;background:${esc(m0?.avatarColor||'#8B7CFF')}"></i>
+                    <i title="${esc(m1?.displayName||'B')}: ${bm}m" style="height:${bm?Math.max(10,Math.round(bm/maxM*100)):4}%;background:${esc(m1?.avatarColor||'#38BDF8')}"></i>
+                </div><span>${lbl}</span></div>`;
+            }).join('');
+        }
+        const feed = document.getElementById('sq-feed');
+        if (feed) feed.innerHTML = (d.feed || []).map(f => {
+            const s = Math.max(0, Math.round(((d.serverNowMs||Date.now()) - (f.ts||0))/1000));
+            const ago = s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s/60)}m` : `${Math.floor(s/3600)}h`;
+            return `<div class="sq-feed-item"><span>${esc(f.emoji||'⚡')}</span><strong style="color:${esc(f.color||'var(--accent)')}">${esc(f.name)}</strong><span>${esc(f.text)}</span><small>${ago} ago</small></div>`;
+        }).join('') || '<small style="color:var(--text-3)">No activity yet — start focusing or send Utkarsh a cheer!</small>';
+    }
+    function startSquadPolling() {
+        if (_squadPoll) clearInterval(_squadPoll);
+        sendSquadHeartbeat();
+        fetchSquadData();
+        _squadPoll = setInterval(() => {
+            if (!document.hidden) fetchSquadData();
+        }, 6000);
     }
 
     function openStandBy() {
@@ -3950,6 +4144,25 @@ const ThriveDesk = (() => {
             await dbPut('expenses', { id:'ex_'+Date.now(), amount:amt, category:cat, description:desc, date:today, month:today.slice(0,7), createdAt:Date.now() });
             e.target.reset(); renderPlannerView(); hydrateWidget('finance'); toast(`Logged ₹${amt}`);
         };
+        const sendAkCheer = async (emoji, message) => {
+            const other = (_squadData?.members || []).find(m => m.userId !== 'akshat');
+            const toId = other?.userId || 'utkarsh';
+            try {
+                await fetch('/api/squad/cheer', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ roomId: SQUAD_ROOM, fromId: 'akshat', fromName: _prefs.owner || 'Akshat', toId, emoji, message })
+                });
+                toast(`Sent ${emoji} to ${other?.displayName || 'Utkarsh'}!`);
+                fetchSquadData();
+            } catch { toast('Offline — cheer not sent'); }
+        };
+        document.querySelectorAll('.sq-cheer-quick button').forEach(b => b.onclick = () => sendAkCheer(b.dataset.em, b.dataset.msg));
+        document.getElementById('sq-cheer-form')?.addEventListener('submit', e => {
+            e.preventDefault(); const inp = document.getElementById('sq-cheer-inp');
+            sendAkCheer('🔥', inp.value.trim()); inp.value = '';
+        });
+        document.getElementById('btn-sq-refresh')?.addEventListener('click', () => { sendSquadHeartbeat(); fetchSquadData(); toast('Squad synced'); });
+        document.getElementById('ak-cheer-close')?.addEventListener('click', () => document.getElementById('ak-cheer-banner')?.classList.add('hidden'));
         document.getElementById('tmodal-close').onclick = closeModal;
         document.getElementById('tmodal-backdrop').onclick = e => { if (e.target.id === 'tmodal-backdrop') closeModal(); };
     }
@@ -3998,13 +4211,15 @@ const ThriveDesk = (() => {
             await seedIfEmpty();
             await reconcileVaultOnBoot();
             _prefs.widgets.forEach(w => {
-                if (['todos','goals','calendar','agenda','milestones','finance','metrics'].includes(w.id)) hydrateWidget(w.id);
+                if (['todos','goals','calendar','agenda','milestones','finance','metrics','squad'].includes(w.id)) hydrateWidget(w.id);
             });
+            startSquadPolling();
         })();
         // Flush Triple-Vault safely whenever leaving/updating the tab
         window.addEventListener('pagehide', () => { flushVault(true); });
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'hidden') flushVault(true);
+            else fetchSquadData();
         });
         const defer = fn => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 900 }) : setTimeout(fn, 180));
         defer(() => {
@@ -4021,7 +4236,7 @@ const ThriveDesk = (() => {
         });
         const h = (location.hash || '').replace('#', '');
         if (h === 'standby') openStandBy();
-        else if (['desk','focus','calendar','games','quotes','planner'].includes(h)) switchView(h);
+        else if (['desk','focus','calendar','games','quotes','planner','squad'].includes(h)) switchView(h);
         const updNet = () => { const dot = document.getElementById('live-status-dot'); if (dot) dot.style.background = navigator.onLine ? 'var(--good)' : 'var(--warn)'; };
         window.addEventListener('online', updNet); window.addEventListener('offline', updNet); updNet();
     }

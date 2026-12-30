@@ -5,7 +5,7 @@
    ===================================================================== */
 
 const ThriveInstall = (() => {
-    const APP_VERSION = 'v44';
+    const APP_VERSION = 'v45';
     let _deferredPrompt = null;
     let _swReg = null;
     let _waitingWorker = null;
@@ -57,6 +57,7 @@ const ThriveInstall = (() => {
         window.navigator.standalone === true;
 
     const isTabletPage = () => /tablet|desk/i.test(location.pathname);
+    const isUtkarshPage = () => /utkarsh|^\/u\/|squad/i.test(location.pathname);
 
     function injectStyles() {
         if (document.getElementById('thrive-pwa-styles')) return;
@@ -185,11 +186,11 @@ const ThriveInstall = (() => {
             }
             return;
         }
-        if (!isTabletPage()) {
+        if (!isTabletPage() && !isUtkarshPage()) {
             location.href = '/tablet?install=1';
             return;
         }
-        setMsg('Use your browser menu below to add Thrive Desk to your home screen.');
+        setMsg('Use your browser menu below to add Thrive to your home screen.');
     }
 
     function openModal() {
@@ -198,41 +199,44 @@ const ThriveInstall = (() => {
 
         const installed = isInstalled();
         const onTablet = isTabletPage();
+        const onUtkarsh = isUtkarshPage();
         const hasPrompt = Boolean(_deferredPrompt);
+        const appName = onUtkarsh ? 'Thrive — Utkarsh' : 'Thrive Desk OS';
+        const appDesc = onUtkarsh
+            ? 'Install your own minimal <strong>Thrive Workspace</strong> app on phone, tablet, or laptop with live <strong>Shared Daily Quota</strong> sync.'
+            : 'Install <strong>Thrive Desk</strong> directly on your <strong>Samsung Galaxy Tab A 10.1</strong> as a fullscreen landscape app.';
 
         const wrap = document.createElement('div');
         wrap.className = 'pwa-backdrop';
         wrap.innerHTML = `
-            <div class="pwa-card" role="dialog" aria-modal="true" aria-label="Download Thrive Desk Tablet OS">
+            <div class="pwa-card" role="dialog" aria-modal="true" aria-label="Download ${appName}">
                 <div class="pwa-head">
-                    <h3>📲 Thrive Desk OS <span class="pwa-ver">${APP_VERSION}</span></h3>
+                    <h3>📲 ${appName} <span class="pwa-ver">${APP_VERSION}</span></h3>
                     <button class="pwa-close" aria-label="Close">✕</button>
                 </div>
-                <p class="pwa-desc">
-                    Install <strong>Thrive Desk</strong> directly on your <strong>Samsung Galaxy Tab A 10.1</strong> as a fullscreen landscape app.
-                </p>
+                <p class="pwa-desc">${appDesc}</p>
                 <div class="pwa-perks">
                     <div class="pwa-perk">⚡ <span><strong>Auto-Updates Forever:</strong> Never delete & reinstall — every new update arrives automatically.</span></div>
-                    <div class="pwa-perk">📴 <span><strong>Works Offline:</strong> All widgets, timers, sounds & games stay cached locally.</span></div>
-                    <div class="pwa-perk">🖥️ <span><strong>Fullscreen Desk OS:</strong> Launches clean in landscape with no browser bar.</span></div>
+                    <div class="pwa-perk">📴 <span><strong>Works Offline:</strong> All widgets, timers, goals &amp; notes stay cached locally.</span></div>
+                    <div class="pwa-perk">🤝 <span><strong>Live Squad Sync:</strong> Real-time shared daily quota with Akshat &amp; Utkarsh.</span></div>
                 </div>
                 ${!installed ? `
                 <div class="pwa-steps">
-                    <strong>How to install on Samsung Tab A 10.1:</strong><br>
+                    <strong>How to install on Android / Tablet / Phone:</strong><br>
                     • <strong>Chrome:</strong> Tap <strong>⋮</strong> → <strong>Install app</strong> (or <strong>Add to Home screen</strong>)<br>
                     • <strong>Samsung Internet:</strong> Tap <strong>≡</strong> → <strong>Add page to</strong> → <strong>Home screen</strong><br>
-                    • <strong>iPad / Safari:</strong> Tap <strong>Share</strong> → <strong>Add to Home Screen</strong>
+                    • <strong>iPad / iPhone Safari:</strong> Tap <strong>Share</strong> → <strong>Add to Home Screen</strong>
                 </div>` : ''}
                 <div class="pwa-actions">
                     ${installed
                         ? `<span class="pwa-btn good">✓ Already Installed</span>`
-                        : onTablet
+                        : (onTablet || onUtkarsh)
                             ? `<button class="pwa-btn primary" id="pwa-do-install">${hasPrompt ? '⬇ Install App Now' : '⬇ Open Install Guide'}</button>`
-                            : `<a class="pwa-btn primary" href="/tablet?install=1">⬇ Open & Install Tablet OS</a>`
+                            : `<a class="pwa-btn primary" href="/tablet?install=1">⬇ Akshat Tablet OS</a><a class="pwa-btn" href="/utkarsh">⬇ Utkarsh Thrive</a>`
                     }
                     <button class="pwa-btn" id="pwa-do-update">🔄 Check Updates</button>
                 </div>
-                <div class="pwa-status" id="pwa-status">${installed ? 'Auto-updates enabled via live Vercel sync.' : 'Tip: Install from /tablet so it launches straight into Desk OS.'}</div>
+                <div class="pwa-status" id="pwa-status">${installed ? 'Auto-updates enabled via live Vercel sync.' : (onUtkarsh ? 'Installs straight to your own Thrive ID.' : 'Tip: Install from /tablet so it launches straight into Desk OS.')}</div>
             </div>`;
 
         const close = () => { wrap.remove(); _modalEl = null; };

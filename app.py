@@ -1,8 +1,12 @@
 import os
 import re
+import time
+import hashlib
+import secrets
 import sqlite3
 import json
 import gzip
+from datetime import datetime, timedelta
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
@@ -101,6 +105,14 @@ def serve_tablet():
     response.headers['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=86400'
     return response
 
+@app.route('/utkarsh')
+@app.route('/u/<user_id>')
+@app.route('/squad')
+def serve_utkarsh(user_id=None):
+    response = send_from_directory(basedir, 'utkarsh.html')
+    response.headers['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=86400'
+    return response
+
 @app.route('/api/version', methods=['GET'])
 def api_version():
     ver = 'unknown'
@@ -121,7 +133,7 @@ def serve_static(path):
     target = os.path.join(basedir, path)
     if os.path.exists(target):
         response = send_from_directory(basedir, path)
-        if path in ('sw.js', 'js/pwa_install.js', 'manifest-tablet.json', 'manifest.json'):
+        if path in ('sw.js', 'js/pwa_install.js', 'manifest-tablet.json', 'manifest-utkarsh.json', 'manifest.json'):
             # Critical: NEVER cache service worker or updater script so updates are detected instantly!
             response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
             response.headers['Pragma'] = 'no-cache'
@@ -301,6 +313,14 @@ def save_desk_vault():
     # Non-destructive UNION merge for custom presets
     merged['customPresets'] = _merge_by_id(existing.get('customPresets'), incoming.get('customPresets'), lambda x: str(x.get('id') or x.get('name') or ''))
 
+    # Merge goals & todos (used by /utkarsh multi-user vaults)
+    if 'goals' in incoming or 'goals' in existing:
+        merged['goals'] = _merge_by_id(existing.get('goals'), incoming.get('goals'), lambda x: str(x.get('id') or ''))
+    if 'todos' in incoming or 'todos' in existing:
+        merged['todos'] = _merge_by_id(existing.get('todos'), incoming.get('todos'), lambda x: str(x.get('id') or ''))
+    if 'reminders' in incoming or 'reminders' in existing:
+        merged['reminders'] = _merge_by_id(existing.get('reminders'), incoming.get('reminders'), lambda x: str(x.get('id') or ''))
+
     # Keep newest prefs by _updatedAt timestamp
     ex_prefs = existing.get('prefs') if isinstance(existing.get('prefs'), dict) else {}
     in_prefs = incoming.get('prefs') if isinstance(incoming.get('prefs'), dict) else {}
@@ -346,6 +366,377 @@ def save_desk_vault():
     except Exception as e:
         print(f"Vault write error: {e}")
         return jsonify({"status": "error", "message": str(e)}), 500
+
+# ===== MULTI-USER PROFILES & REAL-TIME SHARED SQUAD QUOTA =====
+def _safe_id(raw, fallback='user'):
+    cleaned = re.sub(r'[^a-zA-Z0-9_-]', '', str(raw or '').strip().lower())[:32]
+    return cleaned or fallback
+
+def _hash_pin(pin, salt_hex):
+    return hashlib.pbkdf2_hmac('sha256', str(pin).encode('utf-8'), bytes.fromhex(salt_hex), 60000).hex()
+
+def _public_profile(prof):
+    if not isinstance(prof, dict):
+        return None
+    return {
+        "userId": prof.get("userId", ""),
+        "displayName": prof.get("displayName", ""),
+        "avatarColor": prof.get("avatarColor", "#38BDF8"),
+        "dailyQuotaMin": int(prof.get("dailyQuotaMin") or 240),
+        "roomId": prof.get("roomId", "akshat-utkarsh"),
+        "hasPin": bool(prof.get("pinHash")),
+        "createdAt": prof.get("createdAt", 0)
+    }
+
+def _calc_pomo_summary(pomo_list):
+    today_str = datetime.now().strftime('%Y-%m-%d')
+    mins_by_day = {}
+    today_log = []
+    today_mins = 0
+    today_sessions = 0
+    for r in (pomo_list or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get('date') or '')
+        m = int(r.get('durationMin') or round((int(r.get('duration') or 0)) / 60) or 0)
+        if m <= 0:
+            continue
+        if d:
+            mins_by_day[d] = mins_by_day.get(d, 0) + m
+        if d == today_str:
+            today_mins += m
+            today_sessions += 1
+            today_log.append({
+                "task": str(r.get('task') or 'Deep Focus')[:48],
+                "durationMin": m,
+                "completedAt": int(r.get('completedAt') or 0)
+            })
+    last7 = []
+    base = datetime.now()
+    for i in range(6, -1, -1):
+        dt = base - timedelta(days=i)
+        k = dt.strftime('%Y-%m-%d')
+        last7.append({"date": k, "label": dt.strftime('%a')[0], "mins": mins_by_day.get(k, 0)})
+    streak = 0
+    cur = base if mins_by_day.get(today_str, 0) > 0 else (base - timedelta(days=1))
+    for _ in range(365):
+        k = cur.strftime('%Y-%m-%d')
+        if mins_by_day.get(k, 0) > 0:
+            streak += 1
+            cur -= timedelta(days=1)
+        else:
+            break
+    today_log.sort(key=lambda x: x.get('completedAt') or 0, reverse=True)
+    return today_mins, today_sessions, streak, today_log[:12], last7
+
+def _ensure_room_defaults(room_id):
+    squad_key = f'squad::{room_id}'
+    data = _read_vault_raw(squad_key)
+    if not isinstance(data, dict):
+        data = {}
+    members = data.get('members') if isinstance(data.get('members'), dict) else {}
+    # Seed starter entries cleanly for Akshat & Utkarsh if room is brand new
+    if room_id == 'akshat-utkarsh':
+        if 'akshat' not in members:
+            # Auto-hydrate from Akshat's existing vault if present
+            vault_ak = _read_vault_raw('desk_vault::default') or _read_vault_raw('desk_vault::akshat') or {}
+            tm, ts, st, tlog, l7 = _calc_pomo_summary(vault_ak.get('pomodoro'))
+            ak_prefs = vault_ak.get('prefs') if isinstance(vault_ak.get('prefs'), dict) else {}
+            members['akshat'] = {
+                "userId": "akshat",
+                "displayName": str(ak_prefs.get('owner') or 'Akshat')[:24],
+                "avatarColor": "#8B7CFF",
+                "dailyQuotaMin": int(ak_prefs.get('dailyQuotaMin') or 240),
+                "minsToday": tm,
+                "sessionsToday": ts,
+                "goalsDone": 0,
+                "goalsTotal": 0,
+                "streak": st,
+                "status": "idle",
+                "liveTask": "",
+                "liveRemainingSec": 0,
+                "liveTotalSec": 0,
+                "todayLog": tlog,
+                "last7Days": l7,
+                "todayDate": datetime.now().strftime('%Y-%m-%d'),
+                "updatedAtMs": int(time.time() * 1000) if tm or ts else 0
+            }
+        if 'utkarsh' not in members:
+            vault_ut = _read_vault_raw('desk_vault::utkarsh') or {}
+            tm, ts, st, tlog, l7 = _calc_pomo_summary(vault_ut.get('pomodoro'))
+            ut_prefs = vault_ut.get('prefs') if isinstance(vault_ut.get('prefs'), dict) else {}
+            members['utkarsh'] = {
+                "userId": "utkarsh",
+                "displayName": str(ut_prefs.get('owner') or 'Utkarsh')[:24],
+                "avatarColor": "#38BDF8",
+                "dailyQuotaMin": int(ut_prefs.get('dailyQuotaMin') or 240),
+                "minsToday": tm,
+                "sessionsToday": ts,
+                "goalsDone": 0,
+                "goalsTotal": 0,
+                "streak": st,
+                "status": "idle",
+                "liveTask": "",
+                "liveRemainingSec": 0,
+                "liveTotalSec": 0,
+                "todayLog": tlog,
+                "last7Days": l7,
+                "todayDate": datetime.now().strftime('%Y-%m-%d'),
+                "updatedAtMs": int(time.time() * 1000) if tm or ts else 0
+            }
+    data['roomId'] = room_id
+    data['members'] = members
+    data['feed'] = data.get('feed') if isinstance(data.get('feed'), list) else []
+    data['cheers'] = data.get('cheers') if isinstance(data.get('cheers'), list) else []
+    return data
+
+def _no_store(resp):
+    resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    resp.headers['Pragma'] = 'no-cache'
+    return resp
+
+@app.route('/api/users/list', methods=['GET'])
+def list_users():
+    directory = _read_vault_raw('user_directory::global') or {}
+    items = directory.get('users') if isinstance(directory.get('users'), list) else []
+    # Always include Akshat and Utkarsh quick profiles
+    seen = {x.get('userId') for x in items if isinstance(x, dict)}
+    defaults = [
+        {"userId": "akshat", "displayName": "Akshat", "avatarColor": "#8B7CFF", "roomId": "akshat-utkarsh", "hasPin": False},
+        {"userId": "utkarsh", "displayName": "Utkarsh", "avatarColor": "#38BDF8", "roomId": "akshat-utkarsh", "hasPin": False}
+    ]
+    out = [d for d in defaults if d['userId'] not in seen] + [x for x in items if isinstance(x, dict)]
+    return _no_store(jsonify({"status": "success", "users": out[:30]}))
+
+@app.route('/api/users/register', methods=['POST'])
+def register_user():
+    req = request.get_json(silent=True) or {}
+    user_id = _safe_id(req.get('userId'), '')
+    if not user_id or len(user_id) < 2:
+        return _no_store(jsonify({"status": "error", "message": "User ID must be at least 2 letters/numbers."})), 400
+    display_name = str(req.get('displayName') or user_id.capitalize()).strip()[:24] or user_id.capitalize()
+    avatar_color = str(req.get('avatarColor') or '#38BDF8').strip()
+    if not re.match(r'^#[0-9a-fA-F]{6}$', avatar_color):
+        avatar_color = '#38BDF8'
+    daily_quota = max(30, min(960, int(req.get('dailyQuotaMin') or 240)))
+    room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
+    pin = str(req.get('pin') or '').strip()
+
+    prof_key = f'user_profile::{user_id}'
+    existing = _read_vault_raw(prof_key) or {}
+    if existing.get('pinHash'):
+        # Require matching PIN if updating an already PIN-protected ID
+        if not pin or _hash_pin(pin, existing.get('pinSalt', '')) != existing.get('pinHash'):
+            return _no_store(jsonify({"status": "error", "message": "This ID already exists and is PIN-protected. Sign in with its PIN."})), 409
+
+    prof = {
+        "userId": user_id,
+        "displayName": display_name,
+        "avatarColor": avatar_color,
+        "dailyQuotaMin": daily_quota,
+        "roomId": room_id,
+        "pinSalt": existing.get('pinSalt', ''),
+        "pinHash": existing.get('pinHash', ''),
+        "createdAt": existing.get('createdAt') or int(time.time() * 1000),
+        "updatedAt": int(time.time() * 1000)
+    }
+    if pin and re.match(r'^\d{4,8}$', pin):
+        salt = secrets.token_hex(16)
+        prof['pinSalt'] = salt
+        prof['pinHash'] = _hash_pin(pin, salt)
+
+    try:
+        storage = _write_vault_raw(prof_key, prof)
+        # Update public directory (no secrets!)
+        directory = _read_vault_raw('user_directory::global') or {}
+        users = [u for u in (directory.get('users') or []) if isinstance(u, dict) and u.get('userId') != user_id]
+        users.append(_public_profile(prof))
+        _write_vault_raw('user_directory::global', {"users": users[-30:]})
+
+        # Ensure member exists in shared squad room
+        squad = _ensure_room_defaults(room_id)
+        m = squad['members'].get(user_id) or {}
+        squad['members'][user_id] = {
+            "userId": user_id,
+            "displayName": display_name,
+            "avatarColor": avatar_color,
+            "dailyQuotaMin": daily_quota,
+            "minsToday": int(m.get('minsToday') or 0),
+            "sessionsToday": int(m.get('sessionsToday') or 0),
+            "goalsDone": int(m.get('goalsDone') or 0),
+            "goalsTotal": int(m.get('goalsTotal') or 0),
+            "streak": int(m.get('streak') or 0),
+            "status": m.get('status') or 'idle',
+            "liveTask": m.get('liveTask') or '',
+            "liveRemainingSec": int(m.get('liveRemainingSec') or 0),
+            "liveTotalSec": int(m.get('liveTotalSec') or 0),
+            "todayLog": m.get('todayLog') or [],
+            "last7Days": m.get('last7Days') or [],
+            "todayDate": m.get('todayDate') or datetime.now().strftime('%Y-%m-%d'),
+            "updatedAtMs": int(m.get('updatedAtMs') or int(time.time() * 1000))
+        }
+        _write_vault_raw(f'squad::{room_id}', squad)
+        return _no_store(jsonify({"status": "success", "storage": storage, "profile": _public_profile(prof)}))
+    except Exception as e:
+        return _no_store(jsonify({"status": "error", "message": str(e)})), 500
+
+@app.route('/api/users/login', methods=['POST'])
+def login_user():
+    req = request.get_json(silent=True) or {}
+    user_id = _safe_id(req.get('userId'), '')
+    pin = str(req.get('pin') or '').strip()
+    if not user_id:
+        return _no_store(jsonify({"status": "error", "message": "Enter a valid User ID."})), 400
+    prof = _read_vault_raw(f'user_profile::{user_id}') or {}
+    if not prof:
+        return _no_store(jsonify({"status": "not_found", "message": f"ID '{user_id}' not found yet. Create it!"})), 404
+    if prof.get('pinHash'):
+        if not pin or _hash_pin(pin, prof.get('pinSalt', '')) != prof.get('pinHash'):
+            return _no_store(jsonify({"status": "error", "message": "Incorrect PIN for this ID."})), 401
+    return _no_store(jsonify({"status": "success", "profile": _public_profile(prof)}))
+
+@app.route('/api/squad/<room_id>', methods=['GET'])
+def get_squad(room_id):
+    safe_room = _safe_id(room_id, 'akshat-utkarsh')
+    data = _ensure_room_defaults(safe_room)
+    now_ms = int(time.time() * 1000)
+    today_str = datetime.now().strftime('%Y-%m-%d')
+    members_out = []
+    combined_quota = 0
+    combined_mins = 0
+    for uid, m in data['members'].items():
+        if not isinstance(m, dict):
+            continue
+        item = dict(m)
+        # Reset displayed daily count automatically if snapshot is from a previous date
+        if item.get('todayDate') and item.get('todayDate') != today_str:
+            item['minsToday'] = 0
+            item['sessionsToday'] = 0
+            item['todayLog'] = []
+        updated = int(item.get('updatedAtMs') or 0)
+        age_sec = max(0, (now_ms - updated) // 1000) if updated else 999999
+        is_live = item.get('status') == 'focusing' and age_sec < 90
+        if item.get('status') == 'focusing' and not is_live:
+            item['status'] = 'idle'
+        if is_live and item.get('liveRemainingSec', 0) > 0:
+            item['liveRemainingSec'] = max(0, int(item['liveRemainingSec']) - age_sec)
+        item['isLive'] = is_live
+        item['ageSec'] = age_sec
+        combined_quota += int(item.get('dailyQuotaMin') or 240)
+        combined_mins += int(item.get('minsToday') or 0)
+        members_out.append(item)
+    members_out.sort(key=lambda x: (-int(x.get('minsToday') or 0), x.get('displayName', '')))
+    storage = 'cloud' if get_supabase_client() else 'local-db'
+    return _no_store(jsonify({
+        "status": "success",
+        "storage": storage,
+        "serverNowMs": now_ms,
+        "roomId": safe_room,
+        "combinedQuotaMin": combined_quota,
+        "combinedMinsToday": combined_mins,
+        "members": members_out,
+        "feed": (data.get('feed') or [])[-20:][::-1],
+        "cheers": (data.get('cheers') or [])[-20:][::-1]
+    }))
+
+@app.route('/api/squad/heartbeat', methods=['POST'])
+def squad_heartbeat():
+    req = request.get_json(silent=True) or {}
+    room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
+    user_id = _safe_id(req.get('userId') or 'akshat', 'akshat')
+    now_ms = int(time.time() * 1000)
+    today_str = datetime.now().strftime('%Y-%m-%d')
+
+    squad = _ensure_room_defaults(room_id)
+    prev = squad['members'].get(user_id) if isinstance(squad['members'].get(user_id), dict) else {}
+
+    avatar_color = str(req.get('avatarColor') or prev.get('avatarColor') or ('#8B7CFF' if user_id == 'akshat' else '#38BDF8')).strip()
+    if not re.match(r'^#[0-9a-fA-F]{6}$', avatar_color):
+        avatar_color = prev.get('avatarColor') or '#38BDF8'
+
+    member = {
+        "userId": user_id,
+        "displayName": str(req.get('displayName') or prev.get('displayName') or user_id.capitalize())[:24],
+        "avatarColor": avatar_color,
+        "dailyQuotaMin": max(30, min(960, int(req.get('dailyQuotaMin') or prev.get('dailyQuotaMin') or 240))),
+        "minsToday": max(0, min(1440, int(req.get('minsToday') if req.get('minsToday') is not None else (prev.get('minsToday') or 0)))),
+        "sessionsToday": max(0, int(req.get('sessionsToday') if req.get('sessionsToday') is not None else (prev.get('sessionsToday') or 0))),
+        "goalsDone": max(0, int(req.get('goalsDone') if req.get('goalsDone') is not None else (prev.get('goalsDone') or 0))),
+        "goalsTotal": max(0, int(req.get('goalsTotal') if req.get('goalsTotal') is not None else (prev.get('goalsTotal') or 0))),
+        "streak": max(0, int(req.get('streak') if req.get('streak') is not None else (prev.get('streak') or 0))),
+        "status": req.get('status') if req.get('status') in ('focusing', 'paused', 'break', 'idle') else (prev.get('status') or 'idle'),
+        "liveTask": str(req.get('liveTask') if req.get('liveTask') is not None else (prev.get('liveTask') or ''))[:48],
+        "liveRemainingSec": max(0, int(req.get('liveRemainingSec') if req.get('liveRemainingSec') is not None else (prev.get('liveRemainingSec') or 0))),
+        "liveTotalSec": max(0, int(req.get('liveTotalSec') if req.get('liveTotalSec') is not None else (prev.get('liveTotalSec') or 0))),
+        "todayLog": (req.get('todayLog') if isinstance(req.get('todayLog'), list) else (prev.get('todayLog') or []))[:12],
+        "last7Days": (req.get('last7Days') if isinstance(req.get('last7Days'), list) else (prev.get('last7Days') or []))[:7],
+        "todayDate": today_str,
+        "updatedAtMs": now_ms
+    }
+    squad['members'][user_id] = member
+
+    ev = req.get('event')
+    if isinstance(ev, dict) and ev.get('text'):
+        feed = list(squad.get('feed') or [])
+        feed.append({
+            "id": f"ev_{now_ms}_{secrets.token_hex(2)}",
+            "userId": user_id,
+            "name": member['displayName'],
+            "color": member['avatarColor'],
+            "emoji": str(ev.get('emoji') or '⚡')[:4],
+            "text": str(ev.get('text'))[:120],
+            "ts": now_ms
+        })
+        squad['feed'] = feed[-25:]
+
+    try:
+        storage = _write_vault_raw(f'squad::{room_id}', squad)
+        return _no_store(jsonify({"status": "success", "storage": storage, "serverNowMs": now_ms}))
+    except Exception as e:
+        return _no_store(jsonify({"status": "error", "message": str(e)})), 500
+
+@app.route('/api/squad/cheer', methods=['POST'])
+def squad_cheer():
+    req = request.get_json(silent=True) or {}
+    room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
+    from_id = _safe_id(req.get('fromId') or 'akshat', 'akshat')
+    to_id = _safe_id(req.get('toId') or 'utkarsh', 'utkarsh')
+    from_name = str(req.get('fromName') or from_id.capitalize())[:24]
+    emoji = str(req.get('emoji') or '🔥')[:4]
+    message = str(req.get('message') or 'Keep pushing!').strip()[:120]
+    now_ms = int(time.time() * 1000)
+
+    squad = _ensure_room_defaults(room_id)
+    cheer = {
+        "id": f"ch_{now_ms}_{secrets.token_hex(2)}",
+        "fromId": from_id,
+        "fromName": from_name,
+        "toId": to_id,
+        "emoji": emoji,
+        "message": message,
+        "ts": now_ms
+    }
+    cheers = list(squad.get('cheers') or [])
+    cheers.append(cheer)
+    squad['cheers'] = cheers[-30:]
+
+    feed = list(squad.get('feed') or [])
+    feed.append({
+        "id": cheer['id'],
+        "userId": from_id,
+        "name": from_name,
+        "color": (squad['members'].get(from_id) or {}).get('avatarColor') or '#8B7CFF',
+        "emoji": emoji,
+        "text": f"to {to_id.capitalize()}: {message}",
+        "ts": now_ms
+    })
+    squad['feed'] = feed[-25:]
+
+    try:
+        storage = _write_vault_raw(f'squad::{room_id}', squad)
+        return _no_store(jsonify({"status": "success", "storage": storage, "cheer": cheer}))
+    except Exception as e:
+        return _no_store(jsonify({"status": "error", "message": str(e)})), 500
 
 @app.route('/api/vapid_public_key', methods=['GET'])
 def get_vapid_key():

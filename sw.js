@@ -3,7 +3,7 @@
    while silently fetching fresh updates in the background.
    Cache-first for icons, images, and static assets.
 */
-const CACHE_NAME = 'thrive-v44';
+const CACHE_NAME = 'thrive-v45';
 
 self.addEventListener('message', (e) => {
     if (!e.data) return;
@@ -19,6 +19,7 @@ self.addEventListener('message', (e) => {
 const STATIC_ASSETS = [
     '/manifest.json',
     '/manifest-tablet.json',
+    '/manifest-utkarsh.json',
     '/icons/icon-192.png',
     '/icons/icon-512.png'
 ];
@@ -48,6 +49,8 @@ self.addEventListener('fetch', (e) => {
         url.pathname === '/' ||
         url.pathname === '/tablet' ||
         url.pathname === '/desk' ||
+        url.pathname === '/utkarsh' ||
+        url.pathname === '/squad' ||
         url.pathname.endsWith('.html') ||
         url.pathname.endsWith('.js') ||
         url.pathname.endsWith('.css');

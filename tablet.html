@@ -87,6 +87,11 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                     <span>Planner</span>
                 </button>
+                <button class="rail-btn" data-view="squad" title="Shared Daily Quota (Akshat & Utkarsh)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    <span>Squad</span>
+                    <em class="tool-dot hidden" id="rail-squad-dot" style="top:8px;right:8px;background:var(--good)"></em>
+                </button>
             </nav>
 
             <div class="rail-tools">
@@ -850,6 +855,58 @@
                     </div>
                 </div>
             </section>
+            <!-- VIEW: SHARED DAILY QUOTA (AKSHAT <-> UTKARSH REAL-TIME) -->
+            <section id="view-squad" class="desk-view">
+                <div class="desk-card sq-hero-card">
+                    <div class="sq-hero-top">
+                        <div>
+                            <span class="sq-kicker">LIVE SHARED DAILY QUOTA</span>
+                            <h2 id="sq-combined">0m / 8.0h</h2>
+                            <p id="sq-lead" style="font-size:0.82rem;color:var(--text-2)">Syncing with Utkarsh…</p>
+                        </div>
+                        <div class="sq-hero-acts">
+                            <span class="sq-live-pill"><i class="sq-pulse-dot"></i> Live</span>
+                            <button type="button" class="chip-btn" id="btn-sq-refresh">↻ Sync</button>
+                            <a href="/utkarsh" class="chip-btn primary-chip" style="text-decoration:none">Utkarsh’s Thrive ↗</a>
+                        </div>
+                    </div>
+                    <div class="sq-race-bar">
+                        <div class="sq-race-seg" id="sq-race-a" style="width:0%"></div>
+                        <div class="sq-race-seg" id="sq-race-b" style="width:0%"></div>
+                    </div>
+                    <div class="sq-race-legend mono" id="sq-legend"></div>
+                </div>
+
+                <div class="sq-members-grid" id="sq-members"></div>
+
+                <div class="sq-bottom-grid">
+                    <div class="desk-card">
+                        <div class="card-head">
+                            <h4>Motivate &amp; Push</h4>
+                            <span class="badge" id="sq-cheer-target">to Utkarsh</span>
+                        </div>
+                        <div class="sq-cheer-quick">
+                            <button type="button" data-em="🔥" data-msg="Keep pushing — unstoppable today!">🔥 Keep Pushing</button>
+                            <button type="button" data-em="💪" data-msg="One more focus block, let’s go!">💪 One More Block</button>
+                            <button type="button" data-em="🎯" data-msg="Locked in! Respect the grind.">🎯 Respect</button>
+                            <button type="button" data-em="☕" data-msg="Drink water &amp; take a quick stretch.">☕ Break Check</button>
+                        </div>
+                        <form id="sq-cheer-form" class="inline-form" style="margin:0">
+                            <input type="text" id="sq-cheer-inp" class="drawer-input" placeholder="Send a motivational note…" maxlength="100" required>
+                            <button type="submit" class="chip-btn primary-chip">Send</button>
+                        </form>
+                    </div>
+                    <div class="desk-card">
+                        <div class="card-head"><h4>7-Day Head-to-Head</h4><span class="mono" style="font-size:0.7rem;color:var(--text-3)">mins / day</span></div>
+                        <div id="sq-h2h-chart" class="sq-h2h-chart"></div>
+                    </div>
+                </div>
+
+                <div class="desk-card" style="margin-top:14px">
+                    <div class="card-head"><h4>Live Activity Feed</h4><span class="mono" style="font-size:0.7rem;color:var(--text-3)" id="sq-room-badge">akshat-utkarsh</span></div>
+                    <div id="sq-feed" class="sq-feed-list"></div>
+                </div>
+            </section>
         </main>
     </div>
 
@@ -1306,7 +1363,7 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v44</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v45</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-evening-review">🌙 Evening Review</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>
@@ -1463,6 +1520,13 @@
             <button type="button" class="chip-btn" id="wcp-apply-all">Apply to All</button>
             <button type="button" class="chip-btn" id="wcp-reset-one">Reset Card</button>
         </div>
+    </div>
+
+    <!-- Incoming Squad Cheer Banner -->
+    <div id="ak-cheer-banner" class="ak-cheer-banner hidden" role="status">
+        <span id="ak-cheer-em">🔥</span>
+        <div><strong id="ak-cheer-from">Utkarsh</strong> <span id="ak-cheer-msg">Keep pushing!</span></div>
+        <button type="button" id="ak-cheer-close" aria-label="Dismiss">✕</button>
     </div>
 
     <script src="js/tablet_games.js" defer></script>
