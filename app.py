@@ -4,6 +4,7 @@ import time
 import hashlib
 import secrets
 import sqlite3
+import tempfile
 import json
 import gzip
 from datetime import datetime, timedelta
@@ -53,42 +54,94 @@ from buy_routes import buy_bp
 app.register_blueprint(buy_bp)
 
 # Fetch Supabase REST API credentials
-SUPABASE_URL = os.environ.get("SUPABASE_URL")
-SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
+SUPABASE_URL = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
+SUPABASE_KEY = (os.environ.get("SUPABASE_KEY") or "").strip()
+_supabase_client = None
+_sb_session = None
+_mem_vault = {}
+_resolved_db_path = None
+
+def _is_serverless():
+    return bool(
+        os.environ.get('VERCEL') or
+        os.environ.get('VERCEL_ENV') or
+        os.environ.get('AWS_LAMBDA_FUNCTION_NAME') or
+        os.environ.get('NOW_REGION')
+    )
 
 def get_supabase_client():
+    global _supabase_client
     if SUPABASE_URL and SUPABASE_KEY:
-        from supabase import create_client
-        return create_client(SUPABASE_URL, SUPABASE_KEY)
+        if _supabase_client is None:
+            from supabase import create_client
+            _supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        return _supabase_client
     return None
 
-def get_local_db_path():
-    # Use a persistent file beside app.py when writable (local dev), else /tmp (Vercel serverless)
-    local_candidate = os.path.join(basedir, 'thrive_local.db')
-    if os.environ.get('VERCEL') or not os.access(basedir, os.W_OK):
-        return os.path.join('/tmp', 'thrive.db')
-    return local_candidate
+def _get_sb_session():
+    global _sb_session
+    if _sb_session is None:
+        import requests
+        s = requests.Session()
+        s.headers.update({
+            "apikey": SUPABASE_KEY,
+            "Authorization": f"Bearer {SUPABASE_KEY}",
+            "Content-Type": "application/json"
+        })
+        _sb_session = s
+    return _sb_session
 
-def init_db():
-    # Only initialize SQLite if we are NOT using Supabase (local fallback)
-    if not SUPABASE_URL:
-        DB_PATH = get_local_db_path()
-        conn = sqlite3.connect(DB_PATH)
-        cursor = conn.cursor()
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS sync_data (
-                user_id TEXT PRIMARY KEY,
-                data TEXT NOT NULL
-            )
-        ''')
-        cursor.execute('''
-            CREATE TABLE IF NOT EXISTS push_subs (
-                user_id TEXT PRIMARY KEY,
-                subscription TEXT NOT NULL
-            )
-        ''')
+def get_local_db_path():
+    global _resolved_db_path
+    if _resolved_db_path:
+        return _resolved_db_path
+    tmp_candidate = os.path.join(tempfile.gettempdir(), 'thrive_runtime.db')
+    local_candidate = os.path.join(basedir, 'thrive_local.db')
+    if _is_serverless() or not os.access(basedir, os.W_OK):
+        _resolved_db_path = tmp_candidate
+        return _resolved_db_path
+    try:
+        # Probe writability cleanly (handles OneDrive locks & read-only mounts)
+        conn = sqlite3.connect(local_candidate, timeout=10)
+        conn.execute('PRAGMA journal_mode=DELETE')
+        conn.execute('CREATE TABLE IF NOT EXISTS sync_data (user_id TEXT PRIMARY KEY, data TEXT NOT NULL)')
+        conn.execute('CREATE TABLE IF NOT EXISTS push_subs (user_id TEXT PRIMARY KEY, subscription TEXT NOT NULL)')
         conn.commit()
         conn.close()
+        _resolved_db_path = local_candidate
+        return _resolved_db_path
+    except Exception:
+        _resolved_db_path = tmp_candidate
+        return _resolved_db_path
+
+def _open_sqlite_safe():
+    candidates = [get_local_db_path(), os.path.join(tempfile.gettempdir(), 'thrive_runtime.db')]
+    seen = set()
+    last_err = None
+    for path in candidates:
+        if path in seen:
+            continue
+        seen.add(path)
+        try:
+            conn = sqlite3.connect(path, timeout=15)
+            conn.execute('PRAGMA journal_mode=DELETE')
+            conn.execute('PRAGMA busy_timeout=8000')
+            conn.execute('CREATE TABLE IF NOT EXISTS sync_data (user_id TEXT PRIMARY KEY, data TEXT NOT NULL)')
+            conn.execute('CREATE TABLE IF NOT EXISTS push_subs (user_id TEXT PRIMARY KEY, subscription TEXT NOT NULL)')
+            return conn
+        except Exception as e:
+            last_err = e
+            continue
+    raise last_err or RuntimeError('SQLite unavailable')
+
+def init_db():
+    if not (SUPABASE_URL and SUPABASE_KEY):
+        try:
+            conn = _open_sqlite_safe()
+            conn.commit()
+            conn.close()
+        except Exception as e:
+            print(f"SQLite init warning (will retry lazily): {e}")
 
 init_db()
 
@@ -230,43 +283,108 @@ def get_sync_data(user_id):
     return jsonify({"status": "empty", "data": {}})
 
 def _read_vault_raw(user_key):
-    supabase = get_supabase_client()
-    if supabase:
+    if SUPABASE_URL and SUPABASE_KEY:
+        # Fast direct PostgREST GET (avoids supabase-py / httpx EBUSY issues on serverless!)
         try:
-            r = supabase.table('sync_data').select('data').eq('user_id', user_key).execute()
-            if r.data and len(r.data) > 0:
-                return json.loads(r.data[0]['data'])
+            s = _get_sb_session()
+            r = s.get(
+                f"{SUPABASE_URL}/rest/v1/sync_data",
+                params={"select": "data", "user_id": f"eq.{user_key}", "limit": "1"},
+                timeout=8
+            )
+            if r.status_code == 200:
+                rows = r.json()
+                if rows and isinstance(rows, list) and rows[0].get('data'):
+                    return json.loads(rows[0]['data'])
+                return {}
         except Exception as e:
-            print(f"Supabase vault fetch error: {e}")
-        return {}
-    DB_PATH = get_local_db_path()
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute('SELECT data FROM sync_data WHERE user_id = ?', (user_key,))
-    row = cursor.fetchone()
-    conn.close()
-    try:
-        return json.loads(row[0]) if row else {}
-    except Exception:
-        return {}
+            print(f"Supabase REST read error: {e}")
+        try:
+            supabase = get_supabase_client()
+            if supabase:
+                r = supabase.table('sync_data').select('data').eq('user_id', user_key).execute()
+                if r.data and len(r.data) > 0:
+                    return json.loads(r.data[0]['data'])
+        except Exception as e:
+            print(f"Supabase client read error: {e}")
+        return _mem_vault.get(user_key, {})
+
+    for attempt in range(3):
+        conn = None
+        try:
+            conn = _open_sqlite_safe()
+            row = conn.execute('SELECT data FROM sync_data WHERE user_id = ?', (user_key,)).fetchone()
+            return json.loads(row[0]) if row and row[0] else {}
+        except (OSError, sqlite3.Error) as e:
+            print(f"SQLite read retry {attempt+1}: {e}")
+            time.sleep(0.08 * (attempt + 1))
+        except Exception:
+            return {}
+        finally:
+            if conn:
+                try: conn.close()
+                except Exception: pass
+    return _mem_vault.get(user_key, {})
 
 def _write_vault_raw(user_key, data_obj):
     payload_json = json.dumps(data_obj)
-    supabase = get_supabase_client()
-    if supabase:
-        supabase.table('sync_data').upsert({'user_id': user_key, 'data': payload_json}).execute()
-        return 'cloud'
-    DB_PATH = get_local_db_path()
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute('''
-        INSERT INTO sync_data (user_id, data)
-        VALUES (?, ?)
-        ON CONFLICT(user_id) DO UPDATE SET data=excluded.data
-    ''', (user_key, payload_json))
-    conn.commit()
-    conn.close()
-    return 'local-db'
+    if SUPABASE_URL and SUPABASE_KEY:
+        # Fast direct PostgREST UPSERT (zero repeated client init, zero EBUSY!)
+        try:
+            s = _get_sb_session()
+            r = s.post(
+                f"{SUPABASE_URL}/rest/v1/sync_data",
+                params={"on_conflict": "user_id"},
+                headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
+                json={"user_id": user_key, "data": payload_json},
+                timeout=8
+            )
+            if r.status_code in (200, 201, 204):
+                _mem_vault[user_key] = data_obj
+                return 'cloud'
+            print(f"Supabase REST write status {r.status_code}: {r.text[:200]}")
+        except Exception as e:
+            print(f"Supabase REST write error: {e}")
+        try:
+            supabase = get_supabase_client()
+            if supabase:
+                supabase.table('sync_data').upsert({'user_id': user_key, 'data': payload_json}).execute()
+                _mem_vault[user_key] = data_obj
+                return 'cloud'
+        except Exception as e:
+            print(f"Supabase client write error: {e}")
+
+    for attempt in range(3):
+        conn = None
+        try:
+            conn = _open_sqlite_safe()
+            conn.execute('''
+                INSERT INTO sync_data (user_id, data)
+                VALUES (?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET data=excluded.data
+            ''', (user_key, payload_json))
+            conn.commit()
+            _mem_vault[user_key] = data_obj
+            return 'local-db'
+        except (OSError, sqlite3.Error) as e:
+            print(f"SQLite write retry {attempt+1}: {e}")
+            time.sleep(0.08 * (attempt + 1))
+        finally:
+            if conn:
+                try: conn.close()
+                except Exception: pass
+    # Last-resort non-crashing fallback so registration / heartbeats never throw Errno 16!
+    _mem_vault[user_key] = data_obj
+    return 'memory'
+
+@app.route('/api/storage_status', methods=['GET'])
+def storage_status():
+    return _no_store(jsonify({
+        "hasSupabaseUrl": bool(SUPABASE_URL),
+        "hasSupabaseKey": bool(SUPABASE_KEY),
+        "serverless": _is_serverless(),
+        "storage": "cloud" if (SUPABASE_URL and SUPABASE_KEY) else "local-db"
+    }))
 
 def _merge_by_id(server_list, client_list, id_fn):
     merged = {}
@@ -461,7 +579,7 @@ def _ensure_room_defaults(room_id):
                 "todayDate": datetime.now().strftime('%Y-%m-%d'),
                 "updatedAtMs": int(time.time() * 1000) if tm or ts else 0
             }
-        if 'utkarsh' not in members:
+        if 'utkarsh' not in members and not any(k.startswith('utkarsh') for k in members):
             vault_ut = _read_vault_raw('desk_vault::utkarsh') or {}
             tm, ts, st, tlog, l7 = _calc_pomo_summary(vault_ut.get('pomodoro'))
             ut_prefs = vault_ut.get('prefs') if isinstance(vault_ut.get('prefs'), dict) else {}
@@ -555,6 +673,11 @@ def register_user():
 
         # Ensure member exists in shared squad room
         squad = _ensure_room_defaults(room_id)
+        # If Utkarsh registers a custom ID (e.g. utkarsh9856), drop the empty placeholder row
+        if room_id == 'akshat-utkarsh' and user_id != 'utkarsh' and user_id.startswith('utkarsh'):
+            ph = squad['members'].get('utkarsh')
+            if isinstance(ph, dict) and not ph.get('minsToday') and not ph.get('sessionsToday') and not ph.get('updatedAtMs'):
+                squad['members'].pop('utkarsh', None)
         m = squad['members'].get(user_id) or {}
         squad['members'][user_id] = {
             "userId": user_id,
