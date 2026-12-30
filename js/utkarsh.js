@@ -876,9 +876,13 @@ const ThriveU = (() => {
         document.getElementById('uwcp-tx').value = w.textColor || '#FFFFFF';
         document.getElementById('uwcp-tt').value = w.titleColor || _prefs.accent;
         pop.classList.remove('hidden');
-        const r = anchor.getBoundingClientRect();
-        pop.style.left = `${Math.max(10, Math.min(window.innerWidth - 268, r.left - 80))}px`;
-        pop.style.top = `${Math.max(10, Math.min(window.innerHeight - 280, r.bottom + 8))}px`;
+        if (window.innerWidth <= 640) {
+            pop.style.left = ''; pop.style.top = '';
+        } else {
+            const r = anchor.getBoundingClientRect();
+            pop.style.left = `${Math.max(10, Math.min(window.innerWidth - 268, r.left - 80))}px`;
+            pop.style.top = `${Math.max(10, Math.min(window.innerHeight - 280, r.bottom + 8))}px`;
+        }
     }
 
     function renderStudioControls() {
