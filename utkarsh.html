@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en" data-u-theme="obsidian" data-u-font="clean">
+<html lang="en" data-u-theme="obsidian" data-u-font="clean" data-u-backdrop="glow" data-u-material="solid" data-u-density="balanced" data-u-rail="left">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="description" content="Thrive — Minimal, hyper-customizable personal workspace with live shared daily quota for Utkarsh & Akshat.">
+    <meta name="description" content="Thrive — Minimal, hyper-customizable personal workspace with Mind Games, Quotes, 22 Widgets & live Shared Daily Quota.">
     <meta name="theme-color" content="#0A0C10" id="u-meta-theme">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,14 +15,16 @@
     <link rel="apple-touch-icon" href="/icons/icon-512.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/utkarsh.css">
 </head>
 <body>
+    <div id="u-wallpaper" class="u-wallpaper" aria-hidden="true"></div>
     <div class="u-ambient" aria-hidden="true"></div>
+    <div class="u-pattern" aria-hidden="true"></div>
     <div id="u-toasts" class="u-toasts" aria-live="polite"></div>
 
-    <!-- Live Incoming Cheer Banner -->
+    <!-- Incoming Live Squad Cheer Banner -->
     <div id="u-cheer-banner" class="u-cheer-banner hidden" role="status">
         <span id="u-cheer-em">🔥</span>
         <div><strong id="u-cheer-from">Akshat</strong> <span id="u-cheer-msg">Keep pushing!</span></div>
@@ -36,15 +38,13 @@
                 <div class="u-logo-mark">T</div>
                 <div>
                     <h2>Thrive Workspace</h2>
-                    <p>Minimal, personal &amp; synced live with your squad.</p>
+                    <p>Hyper-customizable personal OS &amp; live squad quota.</p>
                 </div>
             </div>
-
             <div class="u-auth-tabs" role="tablist">
                 <button type="button" class="u-auth-tab active" data-atab="create">Create / Setup ID</button>
                 <button type="button" class="u-auth-tab" data-atab="signin">Sign In</button>
             </div>
-
             <form id="u-form-create" class="u-auth-form" autocomplete="off">
                 <div class="u-quick-pills">
                     <button type="button" class="u-pill-ghost" id="u-quick-utkarsh">Use “utkarsh”</button>
@@ -87,7 +87,6 @@
                 <button type="submit" class="u-btn u-btn-primary u-btn-full">Launch My Thrive →</button>
                 <p id="ua-err" class="u-auth-err"></p>
             </form>
-
             <form id="u-form-signin" class="u-auth-form hidden" autocomplete="off">
                 <label class="u-field">
                     <span>Existing User ID</span>
@@ -129,6 +128,14 @@
                     <span>Squad</span>
                     <em class="u-live-dot hidden" id="u-rail-squad-dot" title="Friend is focusing now"></em>
                 </button>
+                <button type="button" class="u-nav-btn" data-view="games" title="Mind Games">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a7 7 0 0 0-7 7c0 2.5 1.3 4.7 3.3 6l.7 3h6l.7-3c2-1.3 3.3-3.5 3.3-6a7 7 0 0 0-7-7Z"/><path d="M9 21h6"/></svg>
+                    <span>Games</span>
+                </button>
+                <button type="button" class="u-nav-btn" data-view="quotes" title="Quotes Library">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21c3 0 7-1 7-8V5H3v7h3v1c0 1-1 2-2 2v6zM15 21c3 0 7-1 7-8V5h-7v7h3v1c0 1-1 2-2 2v6z"/></svg>
+                    <span>Quotes</span>
+                </button>
                 <button type="button" class="u-nav-btn" data-view="calendar" title="Calendar">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                     <span>Plan</span>
@@ -145,7 +152,7 @@
             <header class="u-topbar">
                 <div class="u-topbar-left">
                     <h1 id="u-topbar-title">Desk</h1>
-                    <span class="u-user-chip" id="u-user-chip" title="Tap to switch ID or open profile">
+                    <span class="u-user-chip" id="u-user-chip" title="Tap to switch ID or profile">
                         <i id="u-sync-dot"></i>
                         <span id="u-user-label">Utkarsh</span>
                     </span>
@@ -161,14 +168,17 @@
                 </div>
             </header>
 
-            <!-- EDIT MODE BAR (Tap-to-Swap + Paint All + Text Color + Columns) -->
+            <!-- UPGRADED EDIT MODE BAR -->
             <div id="u-edit-bar" class="u-edit-bar hidden">
                 <div class="u-edit-top">
                     <span id="u-edit-msg"><strong>Edit Mode:</strong> Tap <strong>⇄ Reorder</strong> then <strong>⇄ Swap</strong> on another card</span>
                     <div class="u-edit-actions">
                         <button type="button" class="u-chip-btn hidden" id="u-cancel-swap">Cancel</button>
-                        <button type="button" class="u-chip-btn" id="u-edit-cols-btn" data-act="cols">Cols: Auto</button>
-                        <button type="button" class="u-chip-btn" id="u-edit-clear-colors">↺ Colors</button>
+                        <button type="button" class="u-chip-btn" id="u-edit-undo" disabled>↺ Undo</button>
+                        <button type="button" class="u-chip-btn" id="u-edit-addw">+ Widget</button>
+                        <button type="button" class="u-chip-btn" id="u-edit-size-all">⤢ Size All</button>
+                        <button type="button" class="u-chip-btn" id="u-edit-cols-btn">Cols: Auto</button>
+                        <button type="button" class="u-chip-btn" id="u-edit-more-btn">⚙ More ▾</button>
                         <button type="button" class="u-chip-btn u-primary" id="u-edit-done">Done ✓</button>
                     </div>
                 </div>
@@ -179,33 +189,57 @@
                         <button type="button" data-uat="accent" style="background:var(--accent)" title="Accent" aria-label="Accent tint"></button>
                         <button type="button" data-uat="clear" title="Clear surface">Clear</button>
                         <button type="button" data-uat="oled" style="background:#070709" title="OLED Black" aria-label="OLED Black tint"></button>
+                        <button type="button" data-uat="indigo" style="background:#4338CA" title="Indigo" aria-label="Indigo tint"></button>
                         <button type="button" data-uat="emerald" style="background:#059669" title="Emerald" aria-label="Emerald tint"></button>
                         <button type="button" data-uat="sky" style="background:#0284C7" title="Sky" aria-label="Sky tint"></button>
                         <button type="button" data-uat="amber" style="background:#D97706" title="Amber" aria-label="Amber tint"></button>
                         <button type="button" data-uat="rose" style="background:#E11D48" title="Rose" aria-label="Rose tint"></button>
+                        <button type="button" data-uat="violet" style="background:#7C3AED" title="Violet" aria-label="Violet tint"></button>
                         <input type="color" id="u-all-color" value="#38BDF8" title="Custom color for all widgets" aria-label="Custom color for all widgets">
                     </div>
                     <div class="u-ec-group">
                         <small>Text</small>
-                        <button type="button" data-utc="" title="Theme default text">Auto</button>
-                        <button type="button" data-utc="#FFFFFF" style="background:#FFFFFF" title="White text" aria-label="White text"></button>
-                        <button type="button" data-utc="#E0F2FE" style="background:#E0F2FE" title="Ice text" aria-label="Ice text"></button>
-                        <button type="button" data-utc="#FDE68A" style="background:#FDE68A" title="Warm Gold text" aria-label="Warm Gold text"></button>
-                        <button type="button" data-utc="#1E293B" style="background:#1E293B" title="Dark Ink text" aria-label="Dark Ink text"></button>
+                        <button type="button" data-utc="" title="Auto text">Auto</button>
+                        <button type="button" data-utc="#FFFFFF" style="background:#FFFFFF" title="White" aria-label="White text"></button>
+                        <button type="button" data-utc="#E0F2FE" style="background:#E0F2FE" title="Ice" aria-label="Ice text"></button>
+                        <button type="button" data-utc="#FDE68A" style="background:#FDE68A" title="Gold" aria-label="Gold text"></button>
+                        <button type="button" data-utc="#1E293B" style="background:#1E293B" title="Dark Ink" aria-label="Dark ink text"></button>
                         <input type="color" id="u-text-color" value="#FFFFFF" title="Custom global text color" aria-label="Custom global text color">
+                    </div>
+                    <button type="button" class="u-chip-btn" id="u-edit-clear-colors">↺ Colors</button>
+                </div>
+                <div class="u-edit-more hidden" id="u-edit-more">
+                    <div class="u-ec-group">
+                        <small>Titles</small>
+                        <input type="color" id="ue-title-col" value="#38BDF8" title="Titles color">
+                        <small style="margin-left:8px">Borders</small>
+                        <input type="color" id="ue-border-col" value="#38BDF8" title="Border color">
+                    </div>
+                    <div class="u-ec-group">
+                        <small>Harmonies</small>
+                        <button type="button" data-uhm="gold">Gold</button>
+                        <button type="button" data-uhm="ice">Ice</button>
+                        <button type="button" data-uhm="leaf">Leaf</button>
+                        <button type="button" data-uhm="rose">Rose</button>
+                        <button type="button" data-uhm="paper">Paper</button>
+                    </div>
+                    <div class="u-ec-group">
+                        <small>Radius</small><input type="range" id="ue-rad" min="6" max="32" value="20" class="u-mini-range">
+                        <small>Gap</small><input type="range" id="ue-gap" min="6" max="26" value="14" class="u-mini-range">
+                        <small>Opacity</small><input type="range" id="ue-alpha" min="25" max="100" value="100" class="u-mini-range">
                     </div>
                 </div>
             </div>
 
-            <!-- VIEW 1: DESK BENTO -->
+            <!-- VIEW 1: DESK BENTO (22 Widgets) -->
             <section id="u-view-desk" class="u-view active">
                 <div id="u-widget-grid" class="u-grid"></div>
             </section>
 
-            <!-- VIEW 2: DEEP FOCUS TIMER -->
+            <!-- VIEW 2: UPGRADED DEEP FOCUS TIMER -->
             <section id="u-view-focus" class="u-view">
-                <div class="u-focus-wrap">
-                    <div class="u-focus-card" id="u-focus-card" data-utstyle="ring">
+                <div class="u-focus-wrap" id="u-focus-wrap">
+                    <div class="u-focus-card" id="u-focus-card" data-utstyle="ring" data-uatmo="theme">
                         <div class="u-focus-top">
                             <div class="u-seg" id="u-fmodes">
                                 <button type="button" class="active" data-fm="focus">Focus</button>
@@ -214,9 +248,21 @@
                             </div>
                             <div class="u-seg" id="u-ftstyles">
                                 <button type="button" class="active" data-ts="ring">Ring</button>
-                                <button type="button" data-ts="minimal">Minimal</button>
-                                <button type="button" data-ts="matrix">Matrix</button>
+                                <button type="button" data-ts="segment">Seg</button>
+                                <button type="button" data-ts="minimal">Min</button>
+                                <button type="button" data-ts="matrix">LED</button>
+                                <button type="button" data-ts="stacked">Stack</button>
                                 <button type="button" data-ts="flip">Flip</button>
+                            </div>
+                            <div style="display:flex;gap:5px;align-items:center">
+                                <select id="u-fatmo-sel" class="u-mini-sel" aria-label="Focus Atmosphere">
+                                    <option value="theme">Theme</option>
+                                    <option value="oled">OLED</option>
+                                    <option value="ink">Ink</option>
+                                    <option value="warm">Warm</option>
+                                    <option value="forest">Forest</option>
+                                </select>
+                                <button type="button" class="u-tool-btn" id="u-f-zen" title="Zen Fullscreen (Z)">⛶</button>
                             </div>
                         </div>
 
@@ -231,11 +277,23 @@
                                 <div class="u-ring-inner">
                                     <span class="u-phase" id="u-fphase">READY</span>
                                     <div class="u-big-time" id="u-fdigits">25:00</div>
+                                    <div class="u-stack-time hidden" id="u-fstack"><b id="u-fst-m">25</b><span id="u-fst-s">00</span></div>
                                     <div class="u-flip-row hidden" id="u-fflip"></div>
                                     <span class="u-eta mono" id="u-feta">Finishes --:--</span>
                                 </div>
                             </div>
                             <div class="u-lin-prog" id="u-flin"><i id="u-flin-fill"></i></div>
+                        </div>
+
+                        <div class="u-faddons">
+                            <button type="button" class="u-chip-btn" id="u-f-drift">Drift <b class="mono" id="u-f-drift-c">0</b></button>
+                            <button type="button" class="u-chip-btn" id="u-f-breathe">Breathe</button>
+                            <button type="button" class="u-chip-btn" id="u-f-note-btn">Note</button>
+                            <label class="u-chk-pill"><input type="checkbox" id="u-f-halfbell"><span>Half/5m Bell</span></label>
+                        </div>
+
+                        <div id="u-f-notepop" class="u-f-notepop hidden">
+                            <textarea id="u-f-noteta" class="u-notes-ta" rows="3" placeholder="Park a distracting thought &amp; stay locked in…"></textarea>
                         </div>
 
                         <div class="u-focus-intent">
@@ -259,18 +317,21 @@
                         </div>
 
                         <div class="u-fcontrols">
-                            <button type="button" class="u-ctrl" id="u-f-reset" title="Reset">↺</button>
+                            <button type="button" class="u-ctrl" id="u-f-reset" title="Reset (R)">↺</button>
                             <button type="button" class="u-btn u-btn-primary u-fstart" id="u-f-toggle">▶ Start Focus</button>
-                            <button type="button" class="u-ctrl mono" id="u-f-ext" title="Add 5 min">+5m</button>
+                            <button type="button" class="u-ctrl mono" id="u-f-ext" title="Add 5 min (E)">+5m</button>
                             <button type="button" class="u-ctrl" id="u-f-done" title="Complete &amp; Log">✓</button>
                         </div>
 
                         <div class="u-sound-strip">
-                            <span>Ambient:</span>
                             <button type="button" data-snd="off" class="active">Off</button>
                             <button type="button" data-snd="rain">Rain</button>
                             <button type="button" data-snd="brown">Brown</button>
+                            <button type="button" data-snd="pink">Pink</button>
+                            <button type="button" data-snd="ocean">Ocean</button>
                             <button type="button" data-snd="soft">Soft</button>
+                            <button type="button" data-snd="fire">Fire</button>
+                            <input type="range" id="u-snd-vol" min="0" max="100" value="30" class="u-mini-range" title="Sound Volume" aria-label="Ambient Sound Volume">
                         </div>
                     </div>
 
@@ -284,6 +345,10 @@
                             </div>
                             <div class="u-quota-line"><i id="u-f-qbar"></i></div>
                             <small class="u-muted mono" id="u-f-qtxt">0m / 4.0h</small>
+                        </div>
+                        <div class="u-card">
+                            <div class="u-card-head"><h3>7-Day Focus</h3><span class="u-muted mono">mins</span></div>
+                            <div id="u-f-spark" class="u-spark" style="height:82px"></div>
                         </div>
                         <div class="u-card">
                             <div class="u-card-head"><h3>Today’s Log</h3><button type="button" class="u-link" id="u-log-past">+ Log Past</button></div>
@@ -321,16 +386,18 @@
                             <p class="u-muted" id="u-sq-lead">Syncing room…</p>
                         </div>
                         <div class="u-squad-hero-actions">
-                            <span class="u-live-badge" id="u-sq-status"><i class="u-pulse-dot"></i> Live</span>
+                            <span class="u-live-badge"><i class="u-pulse-dot"></i> Live</span>
+                            <button type="button" class="u-chip-btn" id="u-sq-invite">Copy Invite</button>
                             <button type="button" class="u-chip-btn" id="u-sq-refresh">↻ Sync</button>
                             <a href="/tablet" class="u-chip-btn">Akshat’s Desk ↗</a>
                         </div>
                     </div>
-                    <div class="u-race-bar" id="u-sq-race">
+                    <div class="u-race-bar">
                         <div class="u-race-seg" id="u-race-a" style="width:0%"></div>
                         <div class="u-race-seg" id="u-race-b" style="width:0%"></div>
                     </div>
                     <div class="u-race-legend mono" id="u-sq-legend"></div>
+                    <div class="u-sq-tiers" id="u-sq-tiers"></div>
                 </div>
 
                 <div class="u-squad-members" id="u-sq-members"></div>
@@ -361,7 +428,42 @@
                 </div>
             </section>
 
-            <!-- VIEW 5: CALENDAR & REMINDERS -->
+            <!-- VIEW 5: MIND GAMES ARCADE -->
+            <section id="u-view-games" class="u-view">
+                <div class="u-section-head">
+                    <div>
+                        <h2>Mind Games</h2>
+                        <p class="u-muted">Short brain warmups &amp; focus resets — all offline with best scores saved.</p>
+                    </div>
+                </div>
+                <div id="u-games-box"></div>
+            </section>
+
+            <!-- VIEW 6: QUOTES & MANTRA LIBRARY -->
+            <section id="u-view-quotes" class="u-view">
+                <div class="u-section-head">
+                    <div>
+                        <h2>Quotes Library</h2>
+                        <p class="u-muted">40+ curated focus, discipline &amp; stoic quotes — pin any to your Desk.</p>
+                    </div>
+                    <button type="button" class="u-btn u-btn-primary" id="u-q-add-btn">+ Add Quote</button>
+                </div>
+                <div class="u-q-tools">
+                    <input type="search" id="u-q-search" placeholder="Search quotes or authors…">
+                    <div class="u-seg" id="u-q-cats">
+                        <button type="button" class="active" data-qc="All">All</button>
+                        <button type="button" data-qc="Focus">Focus</button>
+                        <button type="button" data-qc="Discipline">Discipline</button>
+                        <button type="button" data-qc="Stoic">Stoic</button>
+                        <button type="button" data-qc="Study">Study</button>
+                        <button type="button" data-qc="Growth">Growth</button>
+                        <button type="button" data-qc="Fav">★ Fav</button>
+                    </div>
+                </div>
+                <div id="u-q-grid" class="u-quotes-grid"></div>
+            </section>
+
+            <!-- VIEW 7: CALENDAR & REMINDERS -->
             <section id="u-view-calendar" class="u-view">
                 <div class="u-cal-layout">
                     <div class="u-card">
@@ -390,34 +492,61 @@
         </main>
     </div>
 
-    <!-- STUDIO CUSTOMIZER DRAWER -->
+    <!-- 5-TAB STUDIO CUSTOMIZER DRAWER -->
     <div id="u-backdrop" class="u-backdrop hidden"></div>
     <aside id="u-studio" class="u-drawer hidden" aria-label="Customize Thrive Workspace">
         <div class="u-drawer-head">
-            <h3>✦ Customize</h3>
+            <h3>✦ Thrive Studio</h3>
             <button type="button" class="u-tool-btn" id="u-studio-close">✕</button>
         </div>
-        <div class="u-drawer-tabs">
+        <div class="u-drawer-tabs five">
             <button type="button" class="active" data-stab="look">Look</button>
+            <button type="button" data-stab="clock">Clock</button>
             <button type="button" data-stab="widgets">Widgets</button>
-            <button type="button" data-stab="account">Account</button>
+            <button type="button" data-stab="addons">Addons</button>
+            <button type="button" data-stab="account">ID</button>
         </div>
         <div class="u-drawer-body">
+            <!-- LOOK TAB -->
             <div class="u-stab active" data-stab="look">
-                <label class="u-dlbl">Theme (8 Minimal)</label>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <label class="u-dlbl" style="margin:0">6 Mood Combos</label>
+                    <button type="button" class="u-link" id="us-surprise">🎲 Surprise</button>
+                </div>
+                <div class="u-seg-wrap" id="u-combos"></div>
+
+                <label class="u-dlbl">16 Themes</label>
+                <div class="u-seg" id="u-theme-filter">
+                    <button type="button" class="active" data-tf="all">All</button>
+                    <button type="button" data-tf="dark">Dark</button>
+                    <button type="button" data-tf="light">Light</button>
+                </div>
                 <div class="u-theme-grid" id="u-themes"></div>
 
                 <label class="u-dlbl">Accent Color</label>
                 <div class="u-swatches" id="u-accents"></div>
 
-                <label class="u-dlbl">Clock Style (6)</label>
-                <div class="u-seg-wrap" id="u-clock-styles">
-                    <button type="button" data-cs="editorial">Editorial</button>
-                    <button type="button" data-cs="minimal">Minimal</button>
-                    <button type="button" data-cs="analog">Analog</button>
-                    <button type="button" data-cs="mono">Mono</button>
-                    <button type="button" data-cs="flip">3D Flip</button>
-                    <button type="button" data-cs="matrix">Matrix</button>
+                <label class="u-dlbl">Backdrop Pattern</label>
+                <div class="u-seg-wrap" id="u-backdrops">
+                    <button type="button" data-bd="none">None</button>
+                    <button type="button" data-bd="glow">Glow</button>
+                    <button type="button" data-bd="dots">Dots</button>
+                    <button type="button" data-bd="grid">Grid</button>
+                    <button type="button" data-bd="blueprint">Blue</button>
+                    <button type="button" data-bd="horizon">Horizon</button>
+                </div>
+
+                <label class="u-dlbl">Card Material &amp; Rail Position</label>
+                <div class="u-seg-wrap" id="u-materials">
+                    <button type="button" data-mt="solid">Solid</button>
+                    <button type="button" data-mt="glass">Glass</button>
+                    <button type="button" data-mt="outline">Outline</button>
+                    <button type="button" data-mt="elevated">Elevated</button>
+                </div>
+                <div class="u-seg-wrap" id="u-rail-pos">
+                    <button type="button" data-rp="left">Rail Left</button>
+                    <button type="button" data-rp="right">Rail Right</button>
+                    <button type="button" data-rp="bottom">Rail Bottom</button>
                 </div>
 
                 <label class="u-dlbl">Typography</label>
@@ -426,9 +555,10 @@
                     <button type="button" data-fn="display">Display</button>
                     <button type="button" data-fn="serif">Serif</button>
                     <button type="button" data-fn="mono">Mono</button>
+                    <button type="button" data-fn="rounded">Round</button>
                 </div>
 
-                <label class="u-dlbl">Overall Text / Border Colors</label>
+                <label class="u-dlbl">Text / Title / Border Colors</label>
                 <div class="u-color-pair">
                     <label><span>Text</span><input type="color" id="us-text-col" value="#F4F6FA"></label>
                     <label><span>Titles</span><input type="color" id="us-title-col" value="#38BDF8"></label>
@@ -438,27 +568,86 @@
 
                 <label class="u-dlbl">Corner Radius <b id="us-rad-v" class="mono">20px</b></label>
                 <input type="range" id="us-radius" min="6" max="32" value="20" class="u-range">
-
                 <label class="u-dlbl">Grid Gap <b id="us-gap-v" class="mono">14px</b></label>
                 <input type="range" id="us-gap" min="6" max="26" value="14" class="u-range">
+                <label class="u-dlbl">Card Opacity <b id="us-alpha-v" class="mono">100%</b></label>
+                <input type="range" id="us-alpha" min="25" max="100" value="100" class="u-range">
 
-                <div class="u-switch-row"><span>24-Hour Clock</span><input type="checkbox" id="us-24h"></div>
-                <div class="u-switch-row"><span>Show Seconds</span><input type="checkbox" id="us-sec" checked></div>
-                <div class="u-switch-row"><span>Low-FX Smooth Mode</span><input type="checkbox" id="us-lowfx"></div>
+                <label class="u-dlbl">Custom Wallpaper</label>
+                <div class="u-action-grid">
+                    <button type="button" class="u-btn" id="us-wall-btn">Upload Image</button>
+                    <button type="button" class="u-btn" id="us-wall-clr">Clear</button>
+                </div>
+                <input type="file" id="us-wall-file" accept="image/*" class="hidden">
+                <label class="u-dlbl">Wallpaper Dim <b id="us-wdim-v" class="mono">45%</b></label>
+                <input type="range" id="us-wdim" min="0" max="85" value="45" class="u-range">
             </div>
 
+            <!-- CLOCK TAB -->
+            <div class="u-stab" data-stab="clock">
+                <label class="u-dlbl">10 Clock Modes</label>
+                <div class="u-seg-wrap" id="u-clock-styles">
+                    <button type="button" data-cs="editorial">Editorial</button>
+                    <button type="button" data-cs="minimal">Minimal</button>
+                    <button type="button" data-cs="analog">Analog</button>
+                    <button type="button" data-cs="mono">Mono</button>
+                    <button type="button" data-cs="flip">3D Flip</button>
+                    <button type="button" data-cs="matrix">Matrix</button>
+                    <button type="button" data-cs="stacked">Stacked</button>
+                    <button type="button" data-cs="binary">Binary</button>
+                    <button type="button" data-cs="word">Word</button>
+                    <button type="button" data-cs="dual">Dual TZ</button>
+                </div>
+                <label class="u-dlbl">Analog Dial Skin (4)</label>
+                <div class="u-seg-wrap" id="u-analog-skins">
+                    <button type="button" data-as="swiss">Swiss</button>
+                    <button type="button" data-as="braun">Braun</button>
+                    <button type="button" data-as="roman">Roman</button>
+                    <button type="button" data-as="cyber">Cyber</button>
+                </div>
+                <label class="u-dlbl">Clock Scale <b id="us-cscale-v" class="mono">100%</b></label>
+                <input type="range" id="us-cscale" min="75" max="130" value="100" class="u-range">
+                <div class="u-switch-row"><span>24-Hour Clock</span><input type="checkbox" id="us-24h"></div>
+                <div class="u-switch-row"><span>Show Seconds</span><input type="checkbox" id="us-sec" checked></div>
+                <div class="u-switch-row"><span>Show Greeting</span><input type="checkbox" id="us-greet" checked></div>
+                <div class="u-switch-row"><span>Day Progress Bar</span><input type="checkbox" id="us-daybar" checked></div>
+                <div class="u-switch-row"><span>Blinking Colon</span><input type="checkbox" id="us-blink" checked></div>
+            </div>
+
+            <!-- WIDGETS TAB -->
             <div class="u-stab" data-stab="widgets">
-                <label class="u-dlbl">Quick Layout Presets</label>
+                <label class="u-dlbl">5 Layout Presets</label>
                 <div class="u-seg-wrap" id="u-layout-presets">
                     <button type="button" data-lp="balanced">Balanced</button>
                     <button type="button" data-lp="minimal">Minimal</button>
                     <button type="button" data-lp="study">Deep Study</button>
                     <button type="button" data-lp="squad">Squad First</button>
+                    <button type="button" data-lp="pro">Command Pro</button>
                 </div>
-                <label class="u-dlbl" style="margin-top:14px">Toggle Widgets (10)</label>
+                <label class="u-dlbl" style="margin-top:12px">22 Live Desk Widgets</label>
                 <div id="u-widget-toggles" class="u-toggle-list"></div>
             </div>
 
+            <!-- ADDONS TAB -->
+            <div class="u-stab" data-stab="addons">
+                <div class="u-switch-row"><span>Hourly Chime</span><input type="checkbox" id="ua-chime"></div>
+                <div class="u-switch-row"><span>20-20-20 Eye Care Nudge</span><input type="checkbox" id="ua-eye"></div>
+                <div class="u-switch-row"><span>Hydration Reminder</span><input type="checkbox" id="ua-water"></div>
+                <div class="u-switch-row"><span>Celebration Confetti</span><input type="checkbox" id="ua-confetti" checked></div>
+                <div class="u-switch-row"><span>Keep Screen Awake</span><input type="checkbox" id="ua-wake"></div>
+                <div class="u-switch-row"><span>Auto-Start Break</span><input type="checkbox" id="ua-autobreak"></div>
+                <div class="u-switch-row"><span>Low-FX Smooth Mode</span><input type="checkbox" id="us-lowfx"></div>
+                <div class="u-field-row" style="margin-top:8px">
+                    <label class="u-field"><span>Wake Hour</span><input type="number" id="us-wakehr" min="0" max="12" value="6"></label>
+                    <label class="u-field"><span>Sleep Hour</span><input type="number" id="us-sleephr" min="18" max="23" value="23"></label>
+                </div>
+                <div class="u-action-grid" style="margin-top:10px">
+                    <button type="button" class="u-btn" id="us-test-conf">🎉 Test Confetti</button>
+                    <button type="button" class="u-btn" id="us-test-bell">🔔 Test Chime</button>
+                </div>
+            </div>
+
+            <!-- ACCOUNT TAB -->
             <div class="u-stab" data-stab="account">
                 <div class="u-card u-mini-card">
                     <div class="u-account-row">
@@ -487,7 +676,7 @@
         </div>
     </aside>
 
-    <!-- PER-WIDGET COLOR POPOVER -->
+    <!-- PER-WIDGET COLOR & POSITION POPOVER -->
     <div id="u-wcolor-pop" class="u-wcolor-pop hidden">
         <div class="u-card-head"><strong id="uwcp-title">Card Color</strong><button type="button" class="u-link" id="uwcp-close">✕</button></div>
         <div class="u-swatches grid" id="uwcp-tints">
@@ -495,14 +684,22 @@
             <button type="button" data-wt="accent" style="background:var(--accent);color:#fff">Acc</button>
             <button type="button" data-wt="clear">Clear</button>
             <button type="button" data-wt="oled" style="background:#070709;color:#fff">OLED</button>
+            <button type="button" data-wt="indigo" style="background:#4338CA;color:#fff">Ind</button>
             <button type="button" data-wt="emerald" style="background:#059669;color:#fff">Emld</button>
             <button type="button" data-wt="sky" style="background:#0284C7;color:#fff">Sky</button>
             <button type="button" data-wt="amber" style="background:#D97706;color:#fff">Ambr</button>
             <button type="button" data-wt="rose" style="background:#E11D48;color:#fff">Rose</button>
+            <button type="button" data-wt="violet" style="background:#7C3AED;color:#fff">Vio</button>
         </div>
         <div class="u-color-pair">
             <label><span>Bg</span><input type="color" id="uwcp-bg" value="#38BDF8"></label>
             <label><span>Text</span><input type="color" id="uwcp-tx" value="#FFFFFF"></label>
+            <label><span>Title</span><input type="color" id="uwcp-tt" value="#38BDF8"></label>
+        </div>
+        <div class="u-action-grid">
+            <button type="button" class="u-chip-btn" id="uwcp-top">↑ Top</button>
+            <button type="button" class="u-chip-btn" id="uwcp-end">↓ End</button>
+            <button type="button" class="u-chip-btn" id="uwcp-all">Apply All</button>
             <button type="button" class="u-chip-btn" id="uwcp-reset">Reset</button>
         </div>
     </div>
@@ -524,6 +721,7 @@
     </div>
 
     <script src="/js/pwa_install.js" defer></script>
+    <script src="/js/utkarsh_addons.js" defer></script>
     <script src="/js/utkarsh.js" defer></script>
     <script>
         if ('serviceWorker' in navigator) {
