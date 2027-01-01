@@ -140,6 +140,7 @@ const UAddons = (() => {
     }
 
     function burstConfetti() {
+        if (typeof window.ThriveCelebrate !== 'undefined') { window.ThriveCelebrate.burst('victory'); return; }
         const wrap = document.createElement('div');
         wrap.className = 'u-confetti';
         const cols = ['#38BDF8', '#10B981', '#8B7CFF', '#F59E0B', '#FB7185', '#FBBF24'];

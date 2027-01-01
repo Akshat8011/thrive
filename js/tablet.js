@@ -1436,7 +1436,18 @@ const ThriveDesk = (() => {
                     _pomo.sessionsToday++; _pomo.minsToday += elapsedMin; _pomo.fruitProgressMin += elapsedMin;
                     plan.results[idx] = entry;
                     flushVault(false).catch(() => {});
-                    if (goalDone && _prefs.confetti && typeof TabletAddons !== 'undefined') TabletAddons.burstConfetti();
+                    if (goalDone && _prefs.confetti) {
+                        if (typeof ThriveCelebrate !== 'undefined') ThriveCelebrate.celebrate({
+                            kind: 'segment',
+                            subtitle: seg.goal ? `“${seg.goal}”` : `Segment ${idx + 1} Complete`,
+                            stats: [
+                                { value: `+${elapsedMin}m`, label: 'Segment' },
+                                { value: fmtSqMins(_pomo.minsToday), label: 'Today' },
+                                { value: `${_pomo.streak}d`, label: 'Streak' }
+                            ]
+                        });
+                        else if (typeof TabletAddons !== 'undefined') TabletAddons.burstConfetti();
+                    }
                     toast(goalDone && seg.goal ? `✓ Goal hit: ${seg.goal} (+${elapsedMin}m)` : `✅ Saved +${elapsedMin}m focus`);
                     await sendSquadHeartbeat({
                         emoji: goalDone && seg.goal ? '🎯' : '✅',
@@ -1488,7 +1499,20 @@ const ThriveDesk = (() => {
             const every = Math.max(2, parseInt(_prefs.longEvery || 4, 10));
             const isLong = _pomo.session >= every;
             _pomo.session = isLong ? 1 : _pomo.session + 1;
-            if (_prefs.confetti && typeof TabletAddons !== 'undefined') TabletAddons.burstConfetti();
+            if (_prefs.confetti) {
+                const _qMin = Math.max(1, parseInt(_prefs.dailyQuotaMin || 240, 10));
+                if (typeof ThriveCelebrate !== 'undefined') ThriveCelebrate.celebrate({
+                    kind: 'focus',
+                    subtitle: task,
+                    stats: [
+                        { value: `+${elapsedMin}m`, label: 'Logged' },
+                        { value: fmtSqMins(_pomo.minsToday), label: 'Today' },
+                        { value: `${Math.min(100, Math.round((_pomo.minsToday / _qMin) * 100))}%`, label: 'Quota' },
+                        { value: `${_pomo.streak}d`, label: 'Streak' }
+                    ]
+                });
+                else if (typeof TabletAddons !== 'undefined') TabletAddons.burstConfetti();
+            }
             if (_prefs.muteBreak) stopAllSounds();
             setPomoMode(isLong ? 'long' : 'short', isLong ? (_prefs.longBreakMin || 15) : (_prefs.shortBreakMin || 5));
             if (_prefs.autoBreak) startPomo();
@@ -3874,7 +3898,10 @@ const ThriveDesk = (() => {
         if (mitInp) mitInp.oninput = () => { _prefs.mitText = mitInp.value; savePrefs(); };
         if (mitBtn) mitBtn.onclick = () => {
             _prefs.mitDone = !_prefs.mitDone; savePrefs(); applyPreferences();
-            if (_prefs.mitDone && _prefs.confetti && typeof TabletAddons !== 'undefined') TabletAddons.burstConfetti();
+            if (_prefs.mitDone && _prefs.confetti) {
+                if (typeof ThriveCelebrate !== 'undefined') ThriveCelebrate.celebrate({ kind: 'mit', subtitle: _prefs.mitText || 'Top priority complete!' });
+                else if (typeof TabletAddons !== 'undefined') TabletAddons.burstConfetti();
+            }
             toast(_prefs.mitDone ? '🏆 #1 MIT completed!' : 'MIT reopened');
         };
 
@@ -3980,7 +4007,18 @@ const ThriveDesk = (() => {
         };
 
         // Addon quick tests
-        document.getElementById('btn-test-confetti').onclick = () => TabletAddons?.burstConfetti();
+        document.getElementById('btn-test-confetti').onclick = () => {
+            if (typeof ThriveCelebrate !== 'undefined') ThriveCelebrate.celebrate({
+                kind: 'preview',
+                subtitle: 'Fireworks & confetti ready for your next big win!',
+                stats: [
+                    { value: fmtSqMins(_pomo.minsToday || 0), label: 'Today' },
+                    { value: `${_pomo.sessionsToday || 0}`, label: 'Sessions' },
+                    { value: `${_pomo.streak || 0}d`, label: 'Streak' }
+                ]
+            });
+            else TabletAddons?.burstConfetti();
+        };
         document.getElementById('btn-test-chime').onclick = playChime;
 
         document.getElementById('btn-evening-review')?.addEventListener('click', async () => {

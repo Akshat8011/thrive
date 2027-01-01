@@ -383,6 +383,7 @@ const TabletAddons = (() => {
 
     /* ===== CONFETTI CELEBRATION (LIGHTWEIGHT CSS) ===== */
     function burstConfetti() {
+        if (typeof window.ThriveCelebrate !== 'undefined') { window.ThriveCelebrate.burst('victory'); return; }
         const wrap = document.createElement('div');
         wrap.className = 'confetti-burst';
         const colors = ['#8B7CFF', '#FF8C66', '#2DD4A0', '#FBBF24', '#F472B6', '#38BDF8'];

@@ -834,7 +834,19 @@ const ThriveU = (() => {
                     };
                     _data.pomodoro.unshift(entry); saveLocal(true);
                     plan.results[idx] = entry;
-                    if (goalDone && _prefs.confetti && typeof UAddons !== 'undefined') UAddons.burstConfetti();
+                    if (goalDone && _prefs.confetti) {
+                        const stNow = calcStats();
+                        if (typeof ThriveCelebrate !== 'undefined') ThriveCelebrate.celebrate({
+                            kind: 'segment',
+                            subtitle: seg.goal ? `“${seg.goal}”` : `Segment ${idx + 1} Complete`,
+                            stats: [
+                                { value: `+${elapsedMin}m`, label: 'Segment' },
+                                { value: fmtMins(stNow.minsToday), label: 'Today' },
+                                { value: `${stNow.streak}d`, label: 'Streak' }
+                            ]
+                        });
+                        else if (typeof UAddons !== 'undefined') UAddons.burstConfetti();
+                    }
                     toast(goalDone && seg.goal ? `✓ Goal hit: ${seg.goal} (+${elapsedMin}m)` : `Logged +${elapsedMin}m`);
                     renderFocusStats(); hydrateWidget('pulse');
                     await sendHeartbeat({
@@ -866,7 +878,20 @@ const ThriveU = (() => {
             const task = document.getElementById('u-f-task')?.value.trim() || 'Deep Focus';
             _data.pomodoro.unshift({ id: 'up_' + Date.now(), date: todayStr(), durationMin: elapsedMin, task, completedAt: Date.now() });
             saveLocal(true);
-            if (_prefs.confetti && typeof UAddons !== 'undefined') UAddons.burstConfetti();
+            if (_prefs.confetti) {
+                const stNow = calcStats(), qMin = Math.max(1, _profile?.dailyQuotaMin || 240);
+                if (typeof ThriveCelebrate !== 'undefined') ThriveCelebrate.celebrate({
+                    kind: 'focus',
+                    subtitle: task,
+                    stats: [
+                        { value: `+${elapsedMin}m`, label: 'Logged' },
+                        { value: fmtMins(stNow.minsToday), label: 'Today' },
+                        { value: `${Math.min(100, Math.round((stNow.minsToday / qMin) * 100))}%`, label: 'Quota' },
+                        { value: `${stNow.streak}d`, label: 'Streak' }
+                    ]
+                });
+                else if (typeof UAddons !== 'undefined') UAddons.burstConfetti();
+            }
             toast(`Logged +${elapsedMin}m focus${_timer.drifts?` • ${_timer.drifts} drift(s)`:''}!`);
             _timer.drifts = 0; document.getElementById('u-f-drift-c').textContent = '0';
             setTimerMode('short', 5);
@@ -953,7 +978,14 @@ const ThriveU = (() => {
         const was = (g.current||0) >= (g.total||1); g.current = Math.min(g.total||1, (g.current||0) + delta);
         saveLocal(); renderGoals(); hydrateWidget('goals');
         const now = g.current >= (g.total||1);
-        if (!was && now && _prefs.confetti && typeof UAddons !== 'undefined') UAddons.burstConfetti();
+        if (!was && now && _prefs.confetti) {
+            if (typeof ThriveCelebrate !== 'undefined') ThriveCelebrate.celebrate({
+                kind: 'goal',
+                subtitle: g.name,
+                stats: [{ value: `${g.current}/${g.total}`, label: g.unit || 'Done' }, { value: '100%', label: 'Complete' }]
+            });
+            else if (typeof UAddons !== 'undefined') UAddons.burstConfetti();
+        }
         sendHeartbeat(!was && now ? { emoji: '🎯', text: `completed goal: ${g.name}!` } : null);
         toast(!was && now ? `Goal complete: ${g.name}!` : `${g.name}: ${g.current}/${g.total}`);
     }
@@ -1231,7 +1263,20 @@ const ThriveU = (() => {
         bindChk('u-f-halfbell','halfBell');
         document.getElementById('us-wakehr').onchange = e => { _prefs.wakeHr = +e.target.value; saveLocal(); hydrateWidget('dayprogress'); };
         document.getElementById('us-sleephr').onchange = e => { _prefs.sleepHr = +e.target.value; saveLocal(); hydrateWidget('dayprogress'); };
-        document.getElementById('us-test-conf').onclick = () => UAddons?.burstConfetti();
+        document.getElementById('us-test-conf').onclick = () => {
+            if (typeof ThriveCelebrate !== 'undefined') {
+                const stNow = calcStats();
+                ThriveCelebrate.celebrate({
+                    kind: 'preview',
+                    subtitle: 'Fireworks & confetti ready for your next big win!',
+                    stats: [
+                        { value: fmtMins(stNow.minsToday), label: 'Today' },
+                        { value: `${stNow.sessionsToday}`, label: 'Sessions' },
+                        { value: `${stNow.streak}d`, label: 'Streak' }
+                    ]
+                });
+            } else UAddons?.burstConfetti();
+        };
         document.getElementById('us-test-bell').onclick = playChime;
         document.querySelectorAll('#u-layout-presets button').forEach(b => b.onclick = () => { const p=PRESETS[b.dataset.lp]; if(!p)return; _prefs.widgets=p.map(x=>({...x})); saveLocal(); renderGrid(); renderWidgetToggles(); toast(`Preset: ${b.textContent}`); });
 
