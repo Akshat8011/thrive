@@ -680,15 +680,11 @@ const ThriveU = (() => {
         const members = data.members || [], q = Math.max(1, data.combinedQuotaMin || 480), tot = data.combinedMinsToday || 0;
         const pct = Math.min(100, Math.round((tot / q) * 100));
         document.getElementById('u-sq-combined').textContent = `${fmtMins(tot)} / ${fmtMins(q)} (${pct}%)`;
-        const sorted = [...members].sort((a,b) => (b.minsToday||0) - (a.minsToday||0));
         const leadEl = document.getElementById('u-sq-lead');
         if (leadEl) {
-            if (sorted.length >= 2) {
-                const diff = (sorted[0].minsToday||0) - (sorted[1].minsToday||0);
-                leadEl.textContent = (diff > 0 ? `${sorted[0].displayName} leads by +${fmtMins(diff)} today — push harder!` : (tot > 0 ? `Tied at ${fmtMins(sorted[0].minsToday)}! Break the tie.` : 'Start focusing to ignite the board!')) + (_squadWarn ? ` • ⚠ ${_squadWarn}` : '');
-            } else {
-                leadEl.textContent = 'Share /utkarsh with your friend to sync live!' + (_squadWarn ? ` • ⚠ ${_squadWarn}` : '');
-            }
+            leadEl.textContent = (tot > 0
+                ? `Studying together: ${fmtMins(tot)} today (${members.map(m => `${m.displayName} ${fmtMins(m.minsToday)}`).join(' · ')})`
+                : 'Ready to study together today!') + (_squadWarn ? ` • ⚠ ${_squadWarn}` : '');
             leadEl.style.color = _squadWarn ? 'var(--warn)' : '';
         }
         const m0 = members[0], m1 = members[1];
@@ -701,13 +697,9 @@ const ThriveU = (() => {
             const myCol = (members.find(m => m.userId === _profile?.userId)?.avatarColor) || _profile?.avatarColor || '#10B981';
             SquadUI.renderColorPicker(document.getElementById('u-sq-my-color'), myCol, 'My Color:', setMySquadColor);
         }
-        // Daily Challenge Tiers
-        const tiers = [[240,'4h Bronze'],[360,'6h Silver'],[480,'8h Gold'],[600,'10h Beast']];
-        document.getElementById('u-sq-tiers').innerHTML = tiers.map(([m,l]) => `<span class="u-sq-tier ${tot>=m?'hit':''}">${tot>=m?'✓ ':''}${l}</span>`).join('');
         const other = members.find(m => m.userId !== _profile?.userId) || members[0];
         document.getElementById('u-sq-cheer-target').textContent = other ? `to ${other.displayName}` : '';
         const driftSec = Math.max(0, Math.floor((Date.now() - (data._recvAt || Date.now())) / 1000));
-        const mvpId = typeof SquadPower !== 'undefined' ? SquadPower.weeklyMvpId(members) : '';
         document.getElementById('u-sq-members').innerHTML = members.map(m => {
             const mp = Math.min(100, Math.round(((m.minsToday||0)/Math.max(1,m.dailyQuotaMin||240))*100));
             const circ = 188.5, off = (circ*(1-mp/100)).toFixed(2);
@@ -715,26 +707,31 @@ const ThriveU = (() => {
             const p = typeof SquadUI !== 'undefined' ? SquadUI.presenceInfo(liveM) : { cls: m.isLive ? 'live' : 'offline', pill: m.isLive ? '● LIVE' : '○ OFFLINE', text: m.isLive ? 'Focusing' : 'Idle' };
             const pace = typeof SquadPower !== 'undefined' ? SquadPower.paceText(m) : '';
             const logs = (m.todayLog||[]).slice(0,4).map(l=>`<div class="u-log-row"><span>${typeof FocusSegments!=='undefined'?FocusSegments.renderLogTaskHTML(l):esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small class="u-muted">No sessions logged today yet.</small>';
-            return `<div class="u-member-card ${m.isLive?'is-live':''}" style="border-top:3px solid ${esc(m.avatarColor||'#10B981')}"><div class="u-member-top"><span class="u-avatar lg" style="background:${esc(m.avatarColor||'#10B981')}">${esc((m.displayName||'U')[0].toUpperCase())}</span><div class="u-member-info"><h3>${mvpId===m.userId?'👑 ':''}${esc(m.displayName)} ${m.userId===_profile?.userId?'<span class="u-badge">You</span>':''} <span class="sqe-presence-pill ${p.cls}">${p.pill}</span></h3><div class="u-member-status ${m.isLive?'live':''}">${esc(p.text)}</div></div><div class="u-member-ring"><svg viewBox="0 0 70 70" width="70" height="70"><g transform="rotate(-90 35 35)"><circle cx="35" cy="35" r="30" fill="none" stroke="var(--input-bg)" stroke-width="6"/><circle cx="35" cy="35" r="30" fill="none" stroke="${esc(m.avatarColor||'#10B981')}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/></g></svg><span>${mp}%</span></div></div><div class="u-member-stats"><div><b>${fmtMins(m.minsToday)}</b><small>Logged</small></div><div><b>${fmtMins(m.dailyQuotaMin)}</b><small>Quota</small></div><div><b>${m.sessionsToday||0}</b><small>Sessions</small></div><div><b>${m.streak||0}d</b><small>Streak</small></div></div>${pace?`<small class="u-muted mono">${esc(pace)}</small>`:''}<div class="u-log-list">${logs}</div></div>`;
+            return `<div class="u-member-card ${m.isLive?'is-live':''}" style="border-top:3px solid ${esc(m.avatarColor||'#10B981')}"><div class="u-member-top"><span class="u-avatar lg" style="background:${esc(m.avatarColor||'#10B981')}">${esc((m.displayName||'U')[0].toUpperCase())}</span><div class="u-member-info"><h3>${esc(m.displayName)} ${m.userId===_profile?.userId?'<span class="u-badge">You</span>':''} <span class="sqe-presence-pill ${p.cls}">${p.pill}</span></h3><div class="u-member-status ${m.isLive?'live':''}">${esc(p.text)}</div></div><div class="u-member-ring"><svg viewBox="0 0 70 70" width="70" height="70"><g transform="rotate(-90 35 35)"><circle cx="35" cy="35" r="30" fill="none" stroke="var(--input-bg)" stroke-width="6"/><circle cx="35" cy="35" r="30" fill="none" stroke="${esc(m.avatarColor||'#10B981')}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/></g></svg><span>${mp}%</span></div></div><div class="u-member-stats"><div><b>${fmtMins(m.minsToday)}</b><small>Logged</small></div><div><b>${fmtMins(m.dailyQuotaMin)}</b><small>Quota</small></div><div><b>${m.sessionsToday||0}</b><small>Sessions</small></div><div><b>${m.streak||0}d</b><small>Streak</small></div></div>${pace?`<small class="u-muted mono">${esc(pace)}</small>`:''}<div class="u-log-list">${logs}</div></div>`;
         }).join('');
         if (typeof SquadPower !== 'undefined' && _profile) {
             const room = _profile.roomId || 'akshat-utkarsh';
             SquadPower.renderPowerRow(document.getElementById('u-sq-power-row'), data, {
                 myId: _profile.userId,
-                onSetBattle: async cfg => {
-                    try { const r = await fetch('/api/squad/battle', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ roomId:room, userId:_profile.userId, byName:_profile.displayName, todayDate:todayStr(), ...cfg }) }); if (r.ok) applySquadPayload(await r.json()); toast(`Battle set: ${cfg.title}`); } catch {}
+                onSharedGoal: async (action, cfg) => {
+                    try {
+                        const r = await fetch('/api/squad/shared_goal', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ roomId:room, userId:_profile.userId, byName:_profile.displayName, todayDate:todayStr(), action, ...cfg }) });
+                        if (r.ok) applySquadPayload(await r.json());
+                        renderCalendar();
+                        toast(action === 'add' ? '🤝 Shared goal added to both calendars!' : action === 'delete' ? 'Shared goal removed' : 'Shared goal updated!');
+                    } catch {}
                 },
                 onSprint: async (action, minutes) => {
                     try {
-                        const task = (document.getElementById('u-f-task')?.value || '').trim() || 'Joint Focus Sprint';
+                        const task = (document.getElementById('u-f-task')?.value || '').trim() || 'Study Together';
                         const r = await fetch('/api/squad/sprint', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ roomId:room, userId:_profile.userId, displayName:_profile.displayName, action, minutes, task, todayDate:todayStr() }) });
                         if (r.ok) applySquadPayload(await r.json());
                         if (action === 'start' || action === 'join') {
                             switchView('focus');
                             setTimerMode('focus', minutes);
                             startTimer();
-                            toast(`🤝 ${minutes}m Joint Sprint started!`);
-                        } else toast('Sprint ended');
+                            toast(`🤝 ${minutes}m session started together!`);
+                        } else toast('Session ended');
                     } catch {}
                 }
             });
@@ -1073,7 +1070,8 @@ const ThriveU = (() => {
         const first = new Date(_calY, _calM, 1);
         document.getElementById('u-cal-month').textContent = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
         const startDay = first.getDay(), days = new Date(_calY, _calM + 1, 0).getDate(), today = todayStr();
-        const evSet = new Set(_data.reminders.map(r => r.date));
+        const sharedGoals = (_squadData?.sharedGoals || []).filter(g => g && g.targetDate);
+        const evSet = new Set([..._data.reminders.map(r => r.date), ...sharedGoals.map(g => g.targetDate)]);
         let html = '<div class="u-cal-day empty"></div>'.repeat(startDay);
         for (let d = 1; d <= days; d++) {
             const ds = `${_calY}-${String(_calM+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
@@ -1081,9 +1079,20 @@ const ThriveU = (() => {
         }
         grid.innerHTML = html;
         grid.querySelectorAll('[data-cd]').forEach(btn => btn.onclick = () => { _calSel = btn.dataset.cd; renderCalendar(); });
-        document.getElementById('u-cal-sel-lbl').textContent = _calSel === today ? 'Today’s Reminders' : _calSel;
+        document.getElementById('u-cal-sel-lbl').textContent = _calSel === today ? 'Today’s Schedule' : _calSel;
+        const dayShared = sharedGoals.filter(g => g.targetDate === _calSel);
         const list = _data.reminders.filter(r => r.date === _calSel);
-        document.getElementById('u-cal-list').innerHTML = list.map(r=>`<div class="u-log-row" style="gap:8px"><label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer"><input type="checkbox" data-rc="${esc(r.id)}" ${r.done?'checked':''}><span style="${r.done?'text-decoration:line-through;opacity:0.5':''}">${esc(r.title)} ${r.time?`<small class="mono">${esc(r.time)}</small>`:''}</span></label><button type="button" class="u-link" data-rd="${esc(r.id)}">✕</button></div>`).join('') || '<small class="u-muted">Nothing scheduled for this day.</small>';
+        const shHtml = dayShared.map(g => `<div class="u-log-row" style="gap:8px;border-left:3px solid var(--accent)"><span>🤝 <strong>${esc(g.title)}</strong> <small class="mono">${g.current||0}/${g.total||1} ${esc(g.unit||'')}</small></span><button type="button" class="u-chip-btn" data-usg="${esc(g.id)}">+1</button></div>`).join('');
+        const rmHtml = list.map(r=>`<div class="u-log-row" style="gap:8px"><label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer"><input type="checkbox" data-rc="${esc(r.id)}" ${r.done?'checked':''}><span style="${r.done?'text-decoration:line-through;opacity:0.5':''}">${esc(r.title)} ${r.time?`<small class="mono">${esc(r.time)}</small>`:''}</span></label><button type="button" class="u-link" data-rd="${esc(r.id)}">✕</button></div>`).join('');
+        document.getElementById('u-cal-list').innerHTML = (shHtml + rmHtml) || '<small class="u-muted">Nothing scheduled for this day.</small>';
+        document.querySelectorAll('[data-usg]').forEach(bt => bt.onclick = async () => {
+            if (!_profile) return;
+            try {
+                const r = await fetch('/api/squad/shared_goal', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ roomId:_profile.roomId||'akshat-utkarsh', userId:_profile.userId, byName:_profile.displayName, action:'update', id:bt.dataset.usg, delta:1, todayDate:todayStr() }) });
+                if (r.ok) applySquadPayload(await r.json());
+                renderCalendar(); toast('Shared goal updated!');
+            } catch {}
+        });
         document.querySelectorAll('[data-rc]').forEach(ch => ch.onchange = () => { const r = _data.reminders.find(x=>x.id===ch.dataset.rc); if(r){r.done=ch.checked; saveLocal(); hydrateWidget('calendar');} });
         document.querySelectorAll('[data-rd]').forEach(bt => bt.onclick = () => { _data.reminders = _data.reminders.filter(x=>x.id!==bt.dataset.rd); saveLocal(); renderCalendar(); hydrateWidget('calendar'); });
     }
@@ -1446,10 +1455,6 @@ const ThriveU = (() => {
         document.querySelectorAll('.u-cheer-quick button').forEach(b => b.onclick = () => sendCheer(b.dataset.em, b.dataset.msg));
         document.getElementById('u-cheer-form').onsubmit = e => { e.preventDefault(); const i=document.getElementById('u-cheer-inp'); sendCheer('🔥', i.value.trim()); i.value=''; };
         document.getElementById('u-sq-refresh').onclick = async () => { await sendHeartbeat(); await fetchSquad(true); toast(_squadWarn ? 'Synced (⚠ check cloud DB)' : 'Squad synced'); };
-        document.getElementById('u-sq-report')?.addEventListener('click', () => {
-            if (typeof SquadPower === 'undefined') return;
-            navigator.clipboard?.writeText(SquadPower.buildDailyReport(_squadData)).then(() => toast('📋 Daily report copied!')).catch(() => toast('Copy unavailable'));
-        });
         const PROFILES = {
             exam:  { theme:'oled',   accent:'#38BDF8', backdrop:'none',      material:'outline', font:'clean',   clockStyle:'mono',     timerStyle:'minimal', focusAtmo:'oled' },
             code:  { theme:'tokyo',  accent:'#7AA2F7', backdrop:'grid',      material:'solid',   font:'mono',    clockStyle:'matrix',   timerStyle:'matrix',  focusAtmo:'ink' },

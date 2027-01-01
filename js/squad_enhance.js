@@ -2,7 +2,7 @@
    THRIVE — FAST SQUAD HELPERS v55 (Shared: /tablet & /utkarsh)
    • Distinct 1-tap personal color picker (updates bars, rings, chart, chat)
    • Clear LIVE / PAUSED / BREAK / ONLINE / OFFLINE presence pills
-   • 7-Day Head-to-Head: Bars (w/ numbers) + Side-by-Side Numbers Table
+   • Last 7 Days Together: Bars (w/ numbers) + Side-by-Side Numbers Table
    • Crisp chat-bubble message & activity feed
    GPU-light • Phone & Tablet friendly • Zero color-mix()
    ===================================================================== */
@@ -144,15 +144,11 @@
             const rows = days.map((d, i) => {
                 const am = a7[i]?.mins || 0, bm = b7[i]?.mins || 0;
                 const dLbl = d.date ? `${d.label} ${d.date.slice(8)}` : d.label;
-                const lead = am === bm ? (am > 0 ? 'Tie' : '—')
-                    : (am > bm ? `<span class="sqe-win" style="color:${esc(c0)}">${esc(n0.slice(0, 3))} +${am - bm}m</span>`
-                               : `<span class="sqe-win" style="color:${esc(c1)}">${esc(n1.slice(0, 3))} +${bm - am}m</span>`);
-                return `<tr><td>${esc(dLbl)}</td><td style="color:${am ? esc(c0) : 'inherit'};font-weight:${am ? 700 : 400}">${fmtM(am)}</td><td style="color:${bm ? esc(c1) : 'inherit'};font-weight:${bm ? 700 : 400}">${fmtM(bm)}</td><td>${lead}</td></tr>`;
+                const sum = am + bm;
+                return `<tr><td>${esc(dLbl)}</td><td style="color:${am ? esc(c0) : 'inherit'};font-weight:${am ? 700 : 400}">${fmtM(am)}</td><td style="color:${bm ? esc(c1) : 'inherit'};font-weight:${bm ? 700 : 400}">${fmtM(bm)}</td><td style="color:${sum ? 'var(--text)' : 'var(--text-3)'};font-weight:${sum ? 700 : 400}">${fmtM(sum)}</td></tr>`;
             }).join('');
-            const totLead = tot0 === tot1 ? (tot0 > 0 ? 'Tie' : '—')
-                : (tot0 > tot1 ? `<span style="color:${esc(c0)}">${esc(n0.slice(0, 3))} +${fmtM(tot0 - tot1)}</span>`
-                               : `<span style="color:${esc(c1)}">${esc(n1.slice(0, 3))} +${fmtM(tot1 - tot0)}</span>`);
-            el.innerHTML = `<table class="sqe-tbl"><thead><tr><th>Day</th><th><i class="dot" style="background:${esc(c0)}"></i>${esc(n0)}</th><th><i class="dot" style="background:${esc(c1)}"></i>${esc(n1)}</th><th>Lead</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>7d Total</td><td style="color:${esc(c0)}">${fmtM(tot0)}</td><td style="color:${esc(c1)}">${fmtM(tot1)}</td><td>${totLead}</td></tr></tfoot></table>`;
+            const totSum = tot0 + tot1;
+            el.innerHTML = `<table class="sqe-tbl"><thead><tr><th>Day</th><th><i class="dot" style="background:${esc(c0)}"></i>${esc(n0)}</th><th><i class="dot" style="background:${esc(c1)}"></i>${esc(n1)}</th><th>Together</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>7d Total</td><td style="color:${esc(c0)}">${fmtM(tot0)}</td><td style="color:${esc(c1)}">${fmtM(tot1)}</td><td>${fmtM(totSum)}</td></tr></tfoot></table>`;
             return;
         }
 

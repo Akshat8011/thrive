@@ -542,11 +542,6 @@ html[data-u-cols="4"] .u-wcard[data-sz="w"] { grid-column: span 2; }
 .u-focus-wrap.zen .u-focus-side { display: none; }
 .u-focus-wrap.zen .u-focus-card { min-height: calc(100vh - 40px); justify-content: center; border-radius: 28px; }
 
-/* Squad Challenge Tiers */
-.u-sq-tiers { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-.u-sq-tier { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--input-bg); border: 1px solid var(--border); color: var(--text-3); }
-.u-sq-tier.hit { background: rgba(16,185,129,0.16); border-color: var(--good); color: var(--good); }
-
 /* 12 Extra Widget Styles */
 .u-wc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
 .u-wc-chip { padding: 8px 10px; border-radius: 11px; background: var(--input-bg); border: 1px solid var(--border); display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 0.78rem; min-width: 0; }

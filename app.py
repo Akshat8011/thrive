@@ -993,9 +993,9 @@ def _build_squad_response(safe_room, data, today_str, now_ms, storage_override=N
         "members": members_out,
         "feed": (data.get('feed') or [])[-30:][::-1],
         "cheers": (data.get('cheers') or [])[-25:][::-1],
-        "battle": data.get('battle') if isinstance(data.get('battle'), dict) else {"title": "8h Combined Boss Fight", "targetMin": 480, "mode": "combined", "date": today_str},
         "sprint": data.get('sprint') if isinstance(data.get('sprint'), dict) else None,
-        "pacts": (data.get('pacts') or [])[:12]
+        "pacts": (data.get('pacts') or [])[:12],
+        "sharedGoals": (data.get('sharedGoals') or [])[:10]
     }
 
 @app.route('/api/squad/<room_id>', methods=['GET'])
@@ -1185,20 +1185,57 @@ def squad_cheer():
     except Exception as e:
         return _no_store(jsonify({"status": "error", "message": str(e)})), 500
 
-@app.route('/api/squad/battle', methods=['POST'])
-def squad_battle():
+@app.route('/api/squad/shared_goal', methods=['POST'])
+def squad_shared_goal():
     req = request.get_json(silent=True) or {}
     room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
-    title = str(req.get('title') or '8h Combined Boss Fight').strip()[:48] or '8h Combined Boss Fight'
-    target_min = max(30, min(1440, int(req.get('targetMin') or 480)))
-    mode = req.get('mode') if req.get('mode') in ('combined', 'race') else 'combined'
+    user_id = _safe_id(req.get('userId') or 'akshat', 'akshat')
+    by_name = str(req.get('byName') or user_id.capitalize())[:24]
+    action = str(req.get('action') or 'add')
     today_str = _valid_date_str(req.get('todayDate'), _today_ist())
     now_ms = int(time.time() * 1000)
     squad = _ensure_room_defaults(room_id, today_str)
-    squad['battle'] = {"title": title, "targetMin": target_min, "mode": mode, "date": today_str, "updatedAtMs": now_ms}
-    by = str(req.get('byName') or 'Squad')[:24]
+    goals = [g for g in (squad.get('sharedGoals') or []) if isinstance(g, dict)]
     feed = list(squad.get('feed') or [])
-    feed.append({"id": f"ev_{now_ms}_{secrets.token_hex(2)}", "userId": _safe_id(req.get('userId') or 'akshat'), "name": by, "color": "#F59E0B", "emoji": "⚔️", "text": f"set battle: {title} ({target_min}m)", "ts": now_ms})
+    col = (squad['members'].get(user_id) or {}).get('avatarColor') or ('#A855F7' if user_id.startswith('akshat') else '#10B981')
+
+    if action == 'add':
+        title = str(req.get('title') or '').strip()[:60]
+        target_date = _valid_date_str(req.get('targetDate'), today_str)
+        total = max(1, min(9999, int(req.get('total') or 10)))
+        unit = str(req.get('unit') or 'done').strip()[:16] or 'done'
+        emoji = str(req.get('emoji') or '🤝')[:4]
+        if title:
+            g = {
+                "id": f"sg_{now_ms}_{secrets.token_hex(2)}",
+                "title": title, "targetDate": target_date,
+                "current": 0, "total": total, "unit": unit, "emoji": emoji,
+                "createdBy": by_name, "updatedBy": by_name, "updatedAtMs": now_ms
+            }
+            goals.insert(0, g)
+            feed.append({"id": f"ev_{now_ms}_{secrets.token_hex(2)}", "userId": user_id, "name": by_name, "color": col, "emoji": emoji, "text": f"added shared goal: {title} (by {target_date})", "ts": now_ms})
+    elif action == 'update':
+        gid = str(req.get('id') or '')
+        delta = int(req.get('delta') or 0)
+        for g in goals:
+            if g.get('id') == gid:
+                prev_c = int(g.get('current') or 0)
+                tot = max(1, int(g.get('total') or 1))
+                new_c = max(0, min(tot, int(req['current']) if req.get('current') is not None else prev_c + delta))
+                g['current'] = new_c
+                g['updatedBy'] = by_name
+                g['updatedAtMs'] = now_ms
+                if req.get('targetDate'):
+                    g['targetDate'] = _valid_date_str(req.get('targetDate'), g.get('targetDate'))
+                if new_c > prev_c:
+                    msg = f"completed shared goal: {g.get('title')}!" if new_c >= tot else f"updated {g.get('title')} → {new_c}/{tot} {g.get('unit','')}"
+                    feed.append({"id": f"ev_{now_ms}_{secrets.token_hex(2)}", "userId": user_id, "name": by_name, "color": col, "emoji": "🎉" if new_c >= tot else "🤝", "text": msg, "ts": now_ms})
+                break
+    elif action == 'delete':
+        gid = str(req.get('id') or '')
+        goals = [g for g in goals if g.get('id') != gid]
+
+    squad['sharedGoals'] = goals[:10]
     squad['feed'] = feed[-30:]
     storage = _write_vault_raw(f'squad::{room_id}', squad)
     return _no_store(jsonify(_build_squad_response(room_id, squad, today_str, now_ms, storage)))
