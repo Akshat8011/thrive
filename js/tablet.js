@@ -2619,36 +2619,154 @@ const ThriveDesk = (() => {
         tickClock();
     }
 
-    /* ===== CALENDAR & PLANNER ===== */
+    /* ===== CALENDAR & PLANNER (Connected w/ Reminders, Tasks, Goals & Countdowns) ===== */
+    let _calItemType = 'reminder';
+    function syncCalTypeUI() {
+        document.querySelectorAll('#tcal-type-pills button').forEach(b => b.classList.toggle('active', b.dataset.ctype === _calItemType));
+        const ti = document.getElementById('tcal-event-title');
+        const tm = document.getElementById('tcal-event-time');
+        const gt = document.getElementById('tcal-goal-target');
+        const gu = document.getElementById('tcal-goal-unit');
+        const sb = document.getElementById('tcal-submit-btn');
+        if (ti) ti.placeholder = _calItemType === 'countdown' ? 'Countdown name (e.g. Exam)…' : _calItemType === 'goal' ? 'Goal title…' : _calItemType === 'todo' ? 'Task for this day…' : 'Add reminder or event…';
+        tm?.classList.toggle('hidden', _calItemType !== 'reminder');
+        gt?.classList.toggle('hidden', _calItemType !== 'goal');
+        gu?.classList.toggle('hidden', _calItemType !== 'goal');
+        if (sb) sb.textContent = _calItemType === 'countdown' ? 'Add ⏳' : _calItemType === 'goal' ? 'Add 🎯' : _calItemType === 'todo' ? 'Add 📋' : 'Add';
+    }
     async function renderCalendarView() {
         document.getElementById('tcal-month-label').textContent = new Date(_calYear, _calMonth).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-        const grid = document.getElementById('tcal-grid'); grid.innerHTML = '';
-        const rems = await dbGetAll('reminders'), todos = await dbGetAll('todos'), logs = await dbGetAll('goalLogs');
+        const grid = document.getElementById('tcal-grid');
+        grid.innerHTML = '';
+        const frag = document.createDocumentFragment();
+        const [rems, todos, logs, goals, milestones] = await Promise.all([
+            dbGetAll('reminders'), dbGetAll('todos'), dbGetAll('goalLogs'), dbGetAll('goals'), dbGetAll('milestones')
+        ]);
         const holMap = new Map((typeof Utils !== 'undefined' ? Utils.PUBLIC_HOLIDAYS_2026 : []).map(h => [h.date, h]));
-        const remSet = new Set(rems.map(r => r.date)), todoSet = new Set(todos.map(t => t.date)), goalSet = new Set(logs.map(l => l.date));
-        const first = new Date(_calYear, _calMonth, 1).getDay(), dim = new Date(_calYear, _calMonth + 1, 0).getDate(), prevDim = new Date(_calYear, _calMonth, 0).getDate(), today = todayLocal();
-        for (let i = first - 1; i >= 0; i--) grid.innerHTML += `<div class="tcal-cell other"><span class="tcal-num">${prevDim - i}</span></div>`;
+        const remSet = new Set(rems.map(r => r.date));
+        const todoSet = new Set(todos.map(t => t.date));
+        const goalSet = new Set([...logs.map(l => l.date), ...goals.filter(g => g.targetDate).map(g => g.targetDate)]);
+        const msMap = new Map();
+        milestones.forEach(m => { if (m.targetDate) msMap.set(m.targetDate, (msMap.get(m.targetDate) || []).concat(m)); });
+
+        const first = new Date(_calYear, _calMonth, 1).getDay();
+        const dim = new Date(_calYear, _calMonth + 1, 0).getDate();
+        const prevDim = new Date(_calYear, _calMonth, 0).getDate();
+        const today = todayLocal();
+
+        const makePadCell = (dayNum, year, month) => {
+            const dObj = new Date(year, month, dayNum);
+            const ds = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
+            const cell = document.createElement('div');
+            cell.className = 'tcal-cell other' + (ds === _calSelected ? ' selected' : '');
+            cell.innerHTML = `<span class="tcal-num">${dayNum}</span>`;
+            cell.onclick = () => { _calYear = dObj.getFullYear(); _calMonth = dObj.getMonth(); _calSelected = ds; renderCalendarView(); };
+            return cell;
+        };
+
+        // Use DocumentFragment + appendChild (NEVER grid.innerHTML += which destroys onclick handlers!)
+        for (let i = first - 1; i >= 0; i--) frag.appendChild(makePadCell(prevDim - i, _calYear, _calMonth - 1));
         for (let d = 1; d <= dim; d++) {
-            const ds = `${_calYear}-${String(_calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`, hol = holMap.get(ds);
-            const cell = document.createElement('div'); cell.className = 'tcal-cell' + (ds===today?' today':'') + (ds===_calSelected?' selected':'');
-            cell.innerHTML = `<span class="tcal-num">${d}</span><div class="tcal-bottom">${hol?`<span class="tcal-hol-label" title="${esc(hol.name)}">${esc(hol.name)}</span>`:''}<div class="tcal-tags">${remSet.has(ds)?'<i class="dot dot-reminder"></i>':''}${todoSet.has(ds)?'<i class="dot dot-todo"></i>':''}${goalSet.has(ds)?'<i class="dot dot-goal"></i>':''}${hol?'<i class="dot dot-holiday"></i>':''}</div></div>`;
-            cell.onclick = () => { _calSelected = ds; renderCalendarView(); }; grid.appendChild(cell);
+            const ds = `${_calYear}-${String(_calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            const hol = holMap.get(ds);
+            const dayMs = msMap.get(ds) || [];
+            const cell = document.createElement('div');
+            cell.className = 'tcal-cell' + (ds === today ? ' today' : '') + (ds === _calSelected ? ' selected' : '');
+            const tagLbl = dayMs.length
+                ? `<span class="tcal-ms-label" title="${esc(dayMs[0].name)}">${esc(dayMs[0].emoji || '⏳')} ${esc(dayMs[0].name)}</span>`
+                : (hol ? `<span class="tcal-hol-label" title="${esc(hol.name)}">${esc(hol.name)}</span>` : '');
+            cell.innerHTML = `<span class="tcal-num">${d}</span><div class="tcal-bottom">${tagLbl}<div class="tcal-tags">${remSet.has(ds) ? '<i class="dot dot-reminder"></i>' : ''}${todoSet.has(ds) ? '<i class="dot dot-todo"></i>' : ''}${goalSet.has(ds) ? '<i class="dot dot-goal"></i>' : ''}${dayMs.length ? '<i class="dot dot-countdown"></i>' : ''}${hol ? '<i class="dot dot-holiday"></i>' : ''}</div></div>`;
+            cell.onclick = () => { _calSelected = ds; renderCalendarView(); };
+            frag.appendChild(cell);
         }
         const pad = ((first + dim) % 7 === 0) ? 0 : 7 - ((first + dim) % 7);
-        for (let i = 1; i <= pad; i++) grid.innerHTML += `<div class="tcal-cell other"><span class="tcal-num">${i}</span></div>`;
+        for (let i = 1; i <= pad; i++) frag.appendChild(makePadCell(i, _calYear, _calMonth + 1));
+        grid.appendChild(frag);
+
         const dt = new Date(_calSelected + 'T00:00:00');
         document.getElementById('tcal-selected-date').textContent = dt.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
         document.getElementById('tcal-day-badge').classList.toggle('hidden', _calSelected !== today);
-        const list = document.getElementById('tcal-agenda-list'); list.innerHTML = '';
-        const hol = holMap.get(_calSelected); if (hol) list.innerHTML += `<div class="agenda-card hol"><div><strong>🎉 ${esc(hol.name)}</strong><small>${esc(hol.type)}</small></div></div>`;
-        rems.filter(r => r.date === _calSelected).forEach(r => {
-            const c = document.createElement('div'); c.className = 'agenda-card rem';
-            c.innerHTML = `<div><strong>🔔 ${esc(r.title)}</strong><small>${esc(r.time||'All day')}</small></div><button class="row-del">✕</button>`;
-            c.querySelector('.row-del').onclick = async () => { await dbRemove('reminders', r.id); renderCalendarView(); hydrateWidget('agenda'); }; list.appendChild(c);
+        const dateInp = document.getElementById('tcal-event-date');
+        if (dateInp) dateInp.value = _calSelected;
+        syncCalTypeUI();
+
+        const list = document.getElementById('tcal-agenda-list');
+        list.innerHTML = '';
+        const hol = holMap.get(_calSelected);
+        if (hol) {
+            const c = document.createElement('div'); c.className = 'agenda-card hol';
+            c.innerHTML = `<div><strong>🎉 ${esc(hol.name)}</strong><small>${esc(hol.type)}</small></div>`;
+            list.appendChild(c);
+        }
+        // Countdowns / Milestones on selected date
+        milestones.filter(m => m.targetDate === _calSelected).forEach(m => {
+            const du = daysUntil(m.targetDate);
+            const c = document.createElement('div'); c.className = 'agenda-card ms';
+            c.innerHTML = `<div><strong>${esc(m.emoji || '⏳')} ${esc(m.name)}</strong><small>Countdown · ${du > 0 ? du + 'd left' : du === 0 ? 'Today!' : 'Passed'}</small></div><div class="agenda-card-acts"><button type="button" class="row-del" title="Delete countdown">✕</button></div>`;
+            c.querySelector('.row-del').onclick = async () => { await dbRemove('milestones', m.id); renderCalendarView(); hydrateWidget('milestones'); if (_activeView === 'planner') renderPlannerView(); };
+            list.appendChild(c);
         });
-        todos.filter(t => t.date === _calSelected).forEach(t => { list.innerHTML += `<div class="agenda-card"><div><strong>${t.done?'✅':'📋'} ${esc(t.text||t.title)}</strong><small>Task</small></div></div>`; });
-        logs.filter(l => l.date === _calSelected).forEach(l => { list.innerHTML += `<div class="agenda-card goal"><div><strong>🎯 +${l.amount} ${esc(l.goalName||'')}</strong><small>Goal progress</small></div></div>`; });
-        if (!list.children.length) list.innerHTML = `<p style="font-size:0.84rem;color:var(--text-3);padding:10px 0">Nothing scheduled — add a reminder above!</p>`;
+        // Goal deadlines on selected date
+        goals.filter(g => g.targetDate === _calSelected).forEach(g => {
+            const c = document.createElement('div'); c.className = 'agenda-card goal' + (g.completed ? ' done' : '');
+            c.innerHTML = `<div><strong>🎯 ${esc(g.name)}</strong><small>Goal deadline · ${g.current || 0}/${g.total || 1} ${esc(g.unit || '')}</small></div><div class="agenda-card-acts"><button type="button" class="w-icon-btn" data-ginc="1" title="+1 progress">+1</button><button type="button" class="row-del" title="Delete goal">✕</button></div>`;
+            c.querySelector('[data-ginc]').onclick = async () => {
+                g.current = Math.min(g.total || 1, (g.current || 0) + 1);
+                if (g.current >= (g.total || 1)) g.completed = true;
+                await dbPut('goals', g);
+                await dbPut('goalLogs', { id: 'gl_' + Date.now(), goalId: g.id, goalName: g.name, amount: 1, date: todayLocal() });
+                renderCalendarView(); hydrateWidget('goals'); if (_activeView === 'planner') renderPlannerView();
+                toast(g.completed ? `🎉 Goal completed: ${g.name}!` : `+1 ${g.name}`);
+            };
+            c.querySelector('.row-del').onclick = async () => { await dbRemove('goals', g.id); renderCalendarView(); hydrateWidget('goals'); if (_activeView === 'planner') renderPlannerView(); };
+            list.appendChild(c);
+        });
+        // Reminders
+        rems.filter(r => r.date === _calSelected).forEach(r => {
+            const c = document.createElement('div'); c.className = 'agenda-card rem' + (r.done ? ' done' : '');
+            c.innerHTML = `<div><strong>${r.done ? '✅' : '🔔'} ${esc(r.title)}</strong><small>${esc(r.time || 'All day')}</small></div><div class="agenda-card-acts"><button type="button" class="w-icon-btn" data-rdone="1" title="Toggle done">${r.done ? '↺' : '✓'}</button><button type="button" class="row-del" title="Delete reminder">✕</button></div>`;
+            c.querySelector('[data-rdone]').onclick = async () => { r.done = !r.done; await dbPut('reminders', r); renderCalendarView(); hydrateWidget('agenda'); };
+            c.querySelector('.row-del').onclick = async () => { await dbRemove('reminders', r.id); renderCalendarView(); hydrateWidget('agenda'); hydrateWidget('calendar'); };
+            list.appendChild(c);
+        });
+        // Tasks
+        todos.filter(t => t.date === _calSelected).forEach(t => {
+            const c = document.createElement('div'); c.className = 'agenda-card' + (t.done ? ' done' : '');
+            c.innerHTML = `<div><strong>${t.done ? '✅' : '📋'} ${esc(t.text || t.title)}</strong><small>Task</small></div><div class="agenda-card-acts"><button type="button" class="w-icon-btn" data-tdone="1" title="Toggle done">${t.done ? '↺' : '✓'}</button><button type="button" class="row-del" title="Delete task">✕</button></div>`;
+            c.querySelector('[data-tdone]').onclick = async () => { t.done = !t.done; await dbPut('todos', t); renderCalendarView(); hydrateWidget('todos'); };
+            c.querySelector('.row-del').onclick = async () => { await dbRemove('todos', t.id); renderCalendarView(); hydrateWidget('todos'); };
+            list.appendChild(c);
+        });
+        // Goal progress logs
+        logs.filter(l => l.date === _calSelected).forEach(l => {
+            const c = document.createElement('div'); c.className = 'agenda-card goal';
+            c.innerHTML = `<div><strong>🎯 +${l.amount} ${esc(l.goalName || '')}</strong><small>Goal progress</small></div>`;
+            list.appendChild(c);
+        });
+        if (!list.children.length) list.innerHTML = `<p style="font-size:0.82rem;color:var(--text-3);padding:10px 0">Nothing scheduled — pick a type &amp; add one above!</p>`;
+
+        // Upcoming Countdowns quick-jump strip (connected directly with Countdowns!)
+        const upBox = document.getElementById('tcal-upcoming-ms');
+        if (upBox) {
+            const upcoming = milestones.filter(m => m.targetDate).sort((a, b) => a.targetDate.localeCompare(b.targetDate));
+            upBox.innerHTML = '';
+            if (!upcoming.length) {
+                upBox.innerHTML = `<span style="font-size:0.72rem;color:var(--text-3)">No countdowns yet — switch to ⏳ Countdown above!</span>`;
+            } else {
+                upcoming.slice(0, 6).forEach(m => {
+                    const du = daysUntil(m.targetDate);
+                    const ch = document.createElement('button');
+                    ch.type = 'button'; ch.className = 'cal-ms-chip';
+                    ch.innerHTML = `${esc(m.emoji || '⏳')} ${esc(m.name)} <b>${du > 0 ? du + 'd' : du === 0 ? 'Today' : 'Done'}</b>`;
+                    ch.onclick = () => {
+                        const dt2 = new Date(m.targetDate + 'T00:00:00');
+                        _calYear = dt2.getFullYear(); _calMonth = dt2.getMonth(); _calSelected = m.targetDate;
+                        renderCalendarView();
+                    };
+                    upBox.appendChild(ch);
+                });
+            }
+        }
     }
 
     async function renderPlannerView() {
@@ -2698,13 +2816,13 @@ const ThriveDesk = (() => {
     }
     function closeModal() { document.getElementById('tmodal-backdrop').classList.add('hidden'); }
     function openAddMilestoneModal() {
-        openModal('Add Milestone', `<form class="stack-form" id="ms-m-f" autocomplete="off"><input type="text" id="ms-m-name" placeholder="Name" required maxlength="40"><div class="form-row"><input type="date" id="ms-m-date" required><input type="text" id="ms-m-emoji" value="🎯" maxlength="4" style="max-width:68px;text-align:center"></div><button type="submit" class="btn-solid">Save</button></form>`, b => {
-            b.querySelector('#ms-m-f').onsubmit = async e => { e.preventDefault(); await dbPut('milestones', { id: 'ms_'+Date.now(), name: b.querySelector('#ms-m-name').value.trim(), targetDate: b.querySelector('#ms-m-date').value, emoji: b.querySelector('#ms-m-emoji').value.trim()||'🎯' }); closeModal(); hydrateWidget('milestones'); if(_activeView==='planner') renderPlannerView(); toast('Countdown added'); };
+        openModal('Add Countdown / Milestone', `<form class="stack-form" id="ms-m-f" autocomplete="off"><input type="text" id="ms-m-name" placeholder="Name" required maxlength="40"><div class="form-row"><input type="date" id="ms-m-date" value="${esc(_calSelected || todayLocal())}" required><input type="text" id="ms-m-emoji" value="🎯" maxlength="4" style="max-width:68px;text-align:center"></div><button type="submit" class="btn-solid">Save</button></form>`, b => {
+            b.querySelector('#ms-m-f').onsubmit = async e => { e.preventDefault(); await dbPut('milestones', { id: 'ms_'+Date.now(), name: b.querySelector('#ms-m-name').value.trim(), targetDate: b.querySelector('#ms-m-date').value, emoji: b.querySelector('#ms-m-emoji').value.trim()||'🎯' }); closeModal(); hydrateWidget('milestones'); hydrateWidget('calendar'); if(_activeView==='planner') renderPlannerView(); if(_activeView==='calendar') renderCalendarView(); toast('Countdown added ⏳'); };
         });
     }
     function openAddGoalModal() {
-        openModal('Add Goal', `<form class="stack-form" id="g-m-f" autocomplete="off"><input type="text" id="gm-name" placeholder="Goal title" required maxlength="50"><div class="form-row"><input type="number" id="gm-total" min="1" value="10" required><input type="text" id="gm-unit" value="tasks" maxlength="16"></div><select id="gm-tier"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select><button type="submit" class="btn-solid">Create</button></form>`, b => {
-            b.querySelector('#g-m-f').onsubmit = async e => { e.preventDefault(); await dbPut('goals', { id:'gl_'+Date.now(), name:b.querySelector('#gm-name').value.trim(), current:0, total:parseInt(b.querySelector('#gm-total').value,10)||1, unit:b.querySelector('#gm-unit').value.trim(), tier:b.querySelector('#gm-tier').value, completed:false, createdAt:Date.now() }); closeModal(); hydrateWidget('goals'); if(_activeView==='planner') renderPlannerView(); toast('Goal created'); };
+        openModal('Add Goal', `<form class="stack-form" id="g-m-f" autocomplete="off"><input type="text" id="gm-name" placeholder="Goal title" required maxlength="50"><div class="form-row"><input type="number" id="gm-total" min="1" value="10" required><input type="text" id="gm-unit" value="tasks" maxlength="16"></div><div class="form-row"><select id="gm-tier"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select><input type="date" id="gm-date" value="${esc(_calSelected || todayLocal())}" title="Optional target date on Calendar"></div><button type="submit" class="btn-solid">Create</button></form>`, b => {
+            b.querySelector('#g-m-f').onsubmit = async e => { e.preventDefault(); await dbPut('goals', { id:'gl_'+Date.now(), name:b.querySelector('#gm-name').value.trim(), current:0, total:parseInt(b.querySelector('#gm-total').value,10)||1, unit:b.querySelector('#gm-unit').value.trim(), tier:b.querySelector('#gm-tier').value, targetDate: b.querySelector('#gm-date').value || '', completed:false, createdAt:Date.now() }); closeModal(); hydrateWidget('goals'); hydrateWidget('calendar'); if(_activeView==='planner') renderPlannerView(); if(_activeView==='calendar') renderCalendarView(); toast('Goal created 🎯'); };
         });
     }
 
@@ -4191,15 +4309,55 @@ const ThriveDesk = (() => {
             toast(_focusZen ? 'Zen Focus ON' : 'Zen Focus OFF');
         };
 
-        // Calendar
+        // Calendar (connected with Reminders, Tasks, Goals & Countdowns)
         document.getElementById('tcal-prev').onclick = () => { _calMonth--; if (_calMonth < 0) { _calMonth = 11; _calYear--; } renderCalendarView(); };
         document.getElementById('tcal-next').onclick = () => { _calMonth++; if (_calMonth > 11) { _calMonth = 0; _calYear++; } renderCalendarView(); };
         document.getElementById('tcal-today').onclick = () => { const n = new Date(); _calYear = n.getFullYear(); _calMonth = n.getMonth(); _calSelected = todayLocal(); renderCalendarView(); };
+        document.getElementById('tcal-open-planner')?.addEventListener('click', () => switchView('planner'));
+        document.querySelectorAll('#tcal-type-pills button').forEach(b => {
+            b.onclick = () => { _calItemType = b.dataset.ctype || 'reminder'; syncCalTypeUI(); };
+        });
+        document.getElementById('tcal-event-date')?.addEventListener('change', e => {
+            const v = e.target.value;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
+                const dt = new Date(v + 'T00:00:00');
+                _calYear = dt.getFullYear(); _calMonth = dt.getMonth(); _calSelected = v;
+                renderCalendarView();
+            }
+        });
         document.getElementById('tcal-quick-form').onsubmit = async e => {
-            e.preventDefault(); const title = document.getElementById('tcal-event-title').value.trim(), time = document.getElementById('tcal-event-time').value;
+            e.preventDefault();
+            const title = document.getElementById('tcal-event-title').value.trim();
+            const date = document.getElementById('tcal-event-date')?.value || _calSelected;
+            const time = document.getElementById('tcal-event-time').value;
             if (!title) return;
-            await dbPut('reminders', { id: 'rm_' + Date.now(), title, date: _calSelected, time, datetime: `${_calSelected}T${time||'09:00'}`, done: false });
-            document.getElementById('tcal-event-title').value = ''; renderCalendarView(); hydrateWidget('agenda'); hydrateWidget('calendar'); toast('Reminder added 🔔');
+            const dt = new Date(date + 'T00:00:00');
+            _calYear = dt.getFullYear(); _calMonth = dt.getMonth(); _calSelected = date;
+            if (_calItemType === 'countdown') {
+                await dbPut('milestones', { id: 'ms_' + Date.now(), name: title, targetDate: date, emoji: '⏳' });
+                hydrateWidget('milestones');
+                if (_activeView === 'planner') renderPlannerView();
+                toast('Countdown scheduled ⏳');
+            } else if (_calItemType === 'goal') {
+                const total = Math.max(1, parseInt(document.getElementById('tcal-goal-target')?.value, 10) || 1);
+                const unit = (document.getElementById('tcal-goal-unit')?.value || 'done').trim();
+                await dbPut('goals', { id: 'gl_' + Date.now(), name: title, current: 0, total, unit, tier: 'daily', targetDate: date, completed: false, createdAt: Date.now() });
+                hydrateWidget('goals');
+                if (_activeView === 'planner') renderPlannerView();
+                toast('Goal deadline scheduled 🎯');
+            } else if (_calItemType === 'todo') {
+                await dbPut('todos', { id: 'td_' + Date.now(), text: title, title, date, done: false, createdAt: Date.now() });
+                hydrateWidget('todos');
+                if (_activeView === 'planner') renderPlannerView();
+                toast('Task scheduled 📋');
+            } else {
+                await dbPut('reminders', { id: 'rm_' + Date.now(), title, date, time, datetime: `${date}T${time || '09:00'}`, done: false });
+                hydrateWidget('agenda');
+                toast('Reminder added 🔔');
+            }
+            document.getElementById('tcal-event-title').value = '';
+            hydrateWidget('calendar');
+            renderCalendarView();
         };
 
         // Quotes

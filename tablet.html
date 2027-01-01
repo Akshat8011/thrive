@@ -647,6 +647,7 @@
                                 <span><i class="dot dot-reminder"></i>Reminder</span>
                                 <span><i class="dot dot-todo"></i>Task</span>
                                 <span><i class="dot dot-goal"></i>Goal</span>
+                                <span><i class="dot dot-countdown"></i>Countdown</span>
                                 <span><i class="dot dot-holiday"></i>Holiday</span>
                                 <button class="chip-btn" id="tcal-today">Today</button>
                             </div>
@@ -665,12 +666,27 @@
                             </div>
                             <span id="tcal-day-badge" class="badge hidden">Today</span>
                         </div>
-                        <form id="tcal-quick-form" class="inline-form" autocomplete="off">
+                        <div class="cal-type-pills" id="tcal-type-pills" role="group" aria-label="Schedule item type">
+                            <button type="button" class="chip-btn active" data-ctype="reminder">🔔 Reminder</button>
+                            <button type="button" class="chip-btn" data-ctype="todo">📋 Task</button>
+                            <button type="button" class="chip-btn" data-ctype="goal">🎯 Goal</button>
+                            <button type="button" class="chip-btn" data-ctype="countdown">⏳ Countdown</button>
+                        </div>
+                        <form id="tcal-quick-form" class="cal-sched-form" autocomplete="off">
                             <input type="text" id="tcal-event-title" placeholder="Add reminder or event…" required maxlength="80">
-                            <input type="time" id="tcal-event-time" value="09:00">
-                            <button type="submit" class="btn-solid btn-sm">Add</button>
+                            <div class="cal-sched-row">
+                                <input type="date" id="tcal-event-date" aria-label="Date">
+                                <input type="time" id="tcal-event-time" value="09:00" aria-label="Time">
+                                <input type="number" id="tcal-goal-target" class="hidden" min="1" max="9999" value="1" placeholder="Target" aria-label="Goal target">
+                                <input type="text" id="tcal-goal-unit" class="hidden" value="done" maxlength="12" placeholder="Unit" aria-label="Goal unit">
+                                <button type="submit" class="btn-solid btn-sm" id="tcal-submit-btn">Add</button>
+                            </div>
                         </form>
                         <div id="tcal-agenda-list" class="agenda-list"></div>
+                        <div class="cal-upcoming-wrap" id="tcal-upcoming-wrap">
+                            <div class="cal-upcoming-head"><span>Upcoming Countdowns</span><button type="button" class="link-btn" id="tcal-open-planner">Planner →</button></div>
+                            <div id="tcal-upcoming-ms" class="cal-upcoming-ms"></div>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -1366,7 +1382,7 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v50</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v51</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-evening-review">🌙 Evening Review</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>
