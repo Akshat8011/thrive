@@ -3144,10 +3144,6 @@ const ThriveDesk = (() => {
     }
 
     /* ===== SHARED DAILY QUOTA (SQUAD: AKSHAT <-> UTKARSH) ===== */
-    const SQUAD_ROOM = 'akshat-utkarsh';
-    const SQUAD_CHEER_SEEN = 'thrive_ak_last_cheer_v1';
-    let _squadData = null;
-    let _squadPoll = null;
     function fmtSqMins(m) {
         m = Math.max(0, Math.round(m || 0));
         if (m < 60) return `${m}m`;
@@ -3168,8 +3164,61 @@ const ThriveDesk = (() => {
             return { date: k, label: d.toLocaleDateString('en-US', { weekday: 'narrow' }), mins: byDay[k] || 0 };
         });
     }
-    async function sendSquadHeartbeat(event = null) {
+    const SQUAD_ROOM = 'akshat-utkarsh';
+    const SQUAD_CHEER_SEEN = 'thrive_ak_last_cheer_v1';
+    let _squadData = null;
+    let _squadPoll = null;
+    let _squadInFlight = false;
+    let _sqH2hMode = 'bars';
+    let _sqLastHbAt = 0;
+    const SQ_MY_COLOR_KEY = 'thrive_ak_squad_color_v1';
+    const getAkSquadColor = () => localStorage.getItem(SQ_MY_COLOR_KEY) || '#A855F7';
+    function applySquadPayload(d) {
+        if (!d || d.status !== 'success') return;
+        _squadData = d;
+        _squadData._recvAt = Date.now();
+        renderSquadView();
+        const wb = document.getElementById('wb-squad');
+        if (wb) renderSquadMiniWidget(wb);
+        const partnerLive = (_squadData.members || []).some(m => m.userId !== 'akshat' && m.isLive);
+        document.getElementById('rail-squad-dot')?.classList.toggle('hidden', !partnerLive);
+        const cheers = _squadData.cheers || [];
+        const seen = parseInt(localStorage.getItem(SQUAD_CHEER_SEEN) || '0', 10);
+        const latest = cheers.find(c => c.toId === 'akshat' && c.fromId !== 'akshat' && (c.ts || 0) > seen);
+        if (latest) {
+            localStorage.setItem(SQUAD_CHEER_SEEN, String(latest.ts));
+            if (seen > 0) {
+                document.getElementById('ak-cheer-em').textContent = latest.emoji || '🔥';
+                document.getElementById('ak-cheer-from').textContent = latest.fromName || 'Utkarsh';
+                document.getElementById('ak-cheer-msg').textContent = latest.message || '';
+                const bn = document.getElementById('ak-cheer-banner');
+                bn?.classList.remove('hidden');
+                setTimeout(() => bn?.classList.add('hidden'), 6500);
+                playChime();
+            }
+        } else if (!seen && cheers[0]?.ts) {
+            localStorage.setItem(SQUAD_CHEER_SEEN, String(cheers[0].ts));
+        }
+    }
+    async function setAkSquadColor(hex) {
+        try { localStorage.setItem(SQ_MY_COLOR_KEY, hex); } catch {}
+        if (_squadData?.members) {
+            const me = _squadData.members.find(m => m.userId === 'akshat');
+            if (me) me.avatarColor = hex;
+            renderSquadView();
+        }
+        try {
+            const res = await fetch('/api/squad/color', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ roomId: SQUAD_ROOM, userId: 'akshat', color: hex, todayDate: todayLocal() })
+            });
+            if (res.ok) applySquadPayload(await res.json());
+            toast('Color updated!');
+        } catch {}
+    }
+    async function sendSquadHeartbeat(event = null, explicitColor = false) {
         if (!navigator.onLine) return;
+        _sqLastHbAt = Date.now();
         const last7 = await buildAkLast7();
         const status = _pomo.running ? (_pomo.mode === 'focus' ? 'focusing' : 'break') : (_pomo.remaining < _pomo.totalSec ? 'paused' : 'idle');
         const todayLog = (_pomo.todayLog || []).slice(0, 10).map(l => ({
@@ -3186,13 +3235,14 @@ const ThriveDesk = (() => {
             ? `Seg ${_pomo.segIdx + 1}/${_pomo.segPlan.segments.length}${curSeg.goal ? ' · ' + curSeg.goal : ''}`
             : ((document.getElementById('focus-task-input')?.value || '').trim() || 'Deep Focus');
         try {
-            await fetch('/api/squad/heartbeat', {
+            const res = await fetch('/api/squad/heartbeat', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     roomId: SQUAD_ROOM,
                     userId: 'akshat',
                     displayName: _prefs.owner || 'Akshat',
-                    avatarColor: _prefs.accent || '#8B7CFF',
+                    avatarColor: getAkSquadColor(),
+                    explicitColor,
                     dailyQuotaMin: parseInt(_prefs.dailyQuotaMin || 240, 10),
                     todayDate: todayLocal(),
                     minsToday: _pomo.minsToday || 0,
@@ -3207,36 +3257,18 @@ const ThriveDesk = (() => {
                     event
                 }), cache: 'no-store'
             });
+            if (res.ok) applySquadPayload(await res.json());
         } catch {}
     }
-    async function fetchSquadData() {
+    async function fetchSquadData(heal = false) {
+        if (_squadInFlight) return;
+        _squadInFlight = true;
         try {
-            const res = await fetch(`/api/squad/${SQUAD_ROOM}?today=${encodeURIComponent(todayLocal())}&_=${Date.now()}`, { cache: 'no-store' });
-            if (!res.ok) return;
-            _squadData = await res.json();
-            renderSquadView();
-            const wb = document.getElementById('wb-squad');
-            if (wb) renderSquadMiniWidget(wb);
-            const partnerLive = (_squadData.members || []).some(m => m.userId !== 'akshat' && m.isLive);
-            document.getElementById('rail-squad-dot')?.classList.toggle('hidden', !partnerLive);
-            const cheers = _squadData.cheers || [];
-            const seen = parseInt(localStorage.getItem(SQUAD_CHEER_SEEN) || '0', 10);
-            const latest = cheers.find(c => c.toId === 'akshat' && c.fromId !== 'akshat' && (c.ts || 0) > seen);
-            if (latest) {
-                localStorage.setItem(SQUAD_CHEER_SEEN, String(latest.ts));
-                if (seen > 0) {
-                    document.getElementById('ak-cheer-em').textContent = latest.emoji || '🔥';
-                    document.getElementById('ak-cheer-from').textContent = latest.fromName || 'Utkarsh';
-                    document.getElementById('ak-cheer-msg').textContent = latest.message || '';
-                    const bn = document.getElementById('ak-cheer-banner');
-                    bn?.classList.remove('hidden');
-                    setTimeout(() => bn?.classList.add('hidden'), 6500);
-                    playChime();
-                }
-            } else if (!seen && cheers[0]?.ts) {
-                localStorage.setItem(SQUAD_CHEER_SEEN, String(cheers[0].ts));
-            }
-        } catch {}
+            const res = await fetch(`/api/squad/${SQUAD_ROOM}?today=${encodeURIComponent(todayLocal())}${heal ? '&heal=1' : ''}&_=${Date.now()}`, { cache: 'no-store' });
+            if (res.ok) applySquadPayload(await res.json());
+        } catch {} finally {
+            _squadInFlight = false;
+        }
     }
     function renderSquadMiniWidget(body) {
         const members = _squadData?.members || [];
@@ -3271,29 +3303,35 @@ const ThriveDesk = (() => {
         }
         const m0 = members[0], m1 = members[1];
         const rA = document.getElementById('sq-race-a'), rB = document.getElementById('sq-race-b');
-        if (rA && m0) { rA.style.width = `${Math.min(100, Math.round((m0.minsToday||0)/q*100))}%`; rA.style.background = m0.avatarColor || '#8B7CFF'; }
-        if (rB && m1) { rB.style.width = `${Math.min(100, Math.round((m1.minsToday||0)/q*100))}%`; rB.style.background = m1.avatarColor || '#38BDF8'; }
+        if (rA && m0) { rA.style.width = `${Math.min(100, Math.round((m0.minsToday||0)/q*100))}%`; rA.style.background = m0.avatarColor || '#A855F7'; }
+        if (rB && m1) { rB.style.width = `${Math.min(100, Math.round((m1.minsToday||0)/q*100))}%`; rB.style.background = m1.avatarColor || '#10B981'; }
         const leg = document.getElementById('sq-legend');
-        if (leg) leg.innerHTML = members.map(m => `<span><b style="color:${esc(m.avatarColor||'#38BDF8')}">●</b> ${esc(m.displayName)}: ${fmtSqMins(m.minsToday)} / ${fmtSqMins(m.dailyQuotaMin)}</span>`).join('');
+        if (leg) leg.innerHTML = members.map(m => `<span><b style="color:${esc(m.avatarColor||'#10B981')}">●</b> ${esc(m.displayName)}: ${fmtSqMins(m.minsToday)} / ${fmtSqMins(m.dailyQuotaMin)}</span>`).join('')
+            + `<span class="sqe-online-sum">${d.onlineCount || 0}/${members.length} Online${d.liveCount ? ` · ${d.liveCount} Live` : ''}</span>`;
+        if (typeof SquadUI !== 'undefined') {
+            SquadUI.renderColorPicker(document.getElementById('sq-my-color'), (members.find(m => m.userId === 'akshat')?.avatarColor) || getAkSquadColor(), 'My Color:', setAkSquadColor);
+        }
         const other = members.find(m => m.userId !== 'akshat') || members[0];
         const tgt = document.getElementById('sq-cheer-target'); if (tgt && other) tgt.textContent = `to ${other.displayName}`;
         const mWrap = document.getElementById('sq-members');
+        const driftSec = Math.max(0, Math.floor((Date.now() - (d._recvAt || Date.now())) / 1000));
         if (mWrap) mWrap.innerHTML = members.map(m => {
             const mp = Math.min(100, Math.round(((m.minsToday||0)/Math.max(1, m.dailyQuotaMin||240))*100));
             const circ = 188.5, off = (circ*(1 - mp/100)).toFixed(2);
-            const st = m.isLive ? `● FOCUSING${m.liveTask ? ' · ' + m.liveTask : ''} · ${fmtMMSS(m.liveRemainingSec||0)} left` : (m.status === 'paused' ? 'Paused timer' : (m.status === 'break' ? 'On break' : (m.minsToday ? 'Active today' : 'Idle')));
+            const liveM = m.isLive ? { ...m, liveRemainingSec: Math.max(0, (m.liveRemainingSec || 0) - driftSec) } : m;
+            const p = typeof SquadUI !== 'undefined' ? SquadUI.presenceInfo(liveM) : { cls: m.isLive ? 'live' : 'offline', pill: m.isLive ? '● LIVE' : '○ OFFLINE', text: m.isLive ? 'Focusing' : 'Idle' };
             const logs = (m.todayLog || []).slice(0, 4).map(l => `<div class="sq-m-log-row"><span>${typeof FocusSegments !== 'undefined' ? FocusSegments.renderLogTaskHTML(l) : esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small style="color:var(--text-3)">No sessions logged today yet.</small>';
-            return `<div class="desk-card sq-member-card ${m.isLive?'is-live':''}">
+            return `<div class="desk-card sq-member-card ${m.isLive?'is-live':''}" style="border-top:3px solid ${esc(m.avatarColor||'#10B981')}">
                 <div class="sq-m-top">
-                    <span class="sq-m-avatar" style="background:${esc(m.avatarColor||'#38BDF8')}">${esc((m.displayName||'U')[0].toUpperCase())}</span>
+                    <span class="sq-m-avatar" style="background:${esc(m.avatarColor||'#10B981')}">${esc((m.displayName||'U')[0].toUpperCase())}</span>
                     <div class="sq-m-info">
-                        <h3>${esc(m.displayName)} ${m.userId==='akshat'?'<span class="badge">You</span>':''}</h3>
-                        <div class="sq-m-status ${m.isLive?'live':''}">${esc(st)}</div>
+                        <h3>${esc(m.displayName)} ${m.userId==='akshat'?'<span class="badge">You</span>':''} <span class="sqe-presence-pill ${p.cls}">${p.pill}</span></h3>
+                        <div class="sq-m-status ${m.isLive?'live':''}">${esc(p.text)}</div>
                     </div>
                     <div class="sq-m-ring">
                         <svg viewBox="0 0 70 70" width="68" height="68"><g transform="rotate(-90 35 35)">
                             <circle cx="35" cy="35" r="30" fill="none" stroke="var(--input-bg)" stroke-width="6"/>
-                            <circle cx="35" cy="35" r="30" fill="none" stroke="${esc(m.avatarColor||'#38BDF8')}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/>
+                            <circle cx="35" cy="35" r="30" fill="none" stroke="${esc(m.avatarColor||'#10B981')}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/>
                         </g></svg>
                         <span>${mp}%</span>
                     </div>
@@ -3308,32 +3346,22 @@ const ThriveDesk = (() => {
             </div>`;
         }).join('');
         const chart = document.getElementById('sq-h2h-chart');
-        if (chart) {
-            const labels = (m0?.last7Days?.length ? m0.last7Days : (m1?.last7Days || [])).map(x => x.label);
-            const a7 = m0?.last7Days || [], b7 = m1?.last7Days || [];
-            const maxM = Math.max(30, ...a7.map(x => x.mins||0), ...b7.map(x => x.mins||0));
-            chart.innerHTML = (labels.length ? labels : ['M','T','W','T','F','S','S']).map((lbl, i) => {
-                const am = a7[i]?.mins||0, bm = b7[i]?.mins||0;
-                return `<div class="sq-h2h-col"><div class="sq-h2h-pair">
-                    <i title="${esc(m0?.displayName||'A')}: ${am}m" style="height:${am?Math.max(10,Math.round(am/maxM*100)):4}%;background:${esc(m0?.avatarColor||'#8B7CFF')}"></i>
-                    <i title="${esc(m1?.displayName||'B')}: ${bm}m" style="height:${bm?Math.max(10,Math.round(bm/maxM*100)):4}%;background:${esc(m1?.avatarColor||'#38BDF8')}"></i>
-                </div><span>${lbl}</span></div>`;
-            }).join('');
-        }
+        if (chart && typeof SquadUI !== 'undefined') SquadUI.renderH2H(chart, m0, m1, _sqH2hMode);
         const feed = document.getElementById('sq-feed');
-        if (feed) feed.innerHTML = (d.feed || []).map(f => {
-            const s = Math.max(0, Math.round(((d.serverNowMs||Date.now()) - (f.ts||0))/1000));
-            const ago = s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s/60)}m` : `${Math.floor(s/3600)}h`;
-            return `<div class="sq-feed-item"><span>${esc(f.emoji||'⚡')}</span><strong style="color:${esc(f.color||'var(--accent)')}">${esc(f.name)}</strong><span>${esc(f.text)}</span><small>${ago} ago</small></div>`;
-        }).join('') || '<small style="color:var(--text-3)">No activity yet — start focusing or send Utkarsh a cheer!</small>';
+        if (feed && typeof SquadUI !== 'undefined') SquadUI.renderFeed(feed, d.feed, d.serverNowMs, 'akshat');
     }
     function startSquadPolling() {
-        if (_squadPoll) clearInterval(_squadPoll);
+        if (_squadPoll) clearTimeout(_squadPoll);
         sendSquadHeartbeat();
-        fetchSquadData();
-        _squadPoll = setInterval(() => {
-            if (!document.hidden) fetchSquadData();
-        }, 6000);
+        const loop = async () => {
+            if (!document.hidden) {
+                if (Date.now() - _sqLastHbAt >= 25000) await sendSquadHeartbeat();
+                else await fetchSquadData(false);
+            }
+            const delay = _activeView === 'squad' ? 2500 : 12000;
+            _squadPoll = setTimeout(loop, delay);
+        };
+        _squadPoll = setTimeout(loop, 2500);
     }
 
     function openStandBy() {
@@ -4455,23 +4483,34 @@ const ThriveDesk = (() => {
             e.target.reset(); renderPlannerView(); hydrateWidget('finance'); toast(`Logged ₹${amt}`);
         };
         const sendAkCheer = async (emoji, message) => {
+            if (!message) return;
             const other = (_squadData?.members || []).find(m => m.userId !== 'akshat');
             const toId = other?.userId || 'utkarsh';
+            // Optimistic instant message bubble!
+            if (_squadData) {
+                _squadData.feed = [{ id: 'opt_' + Date.now(), userId: 'akshat', name: _prefs.owner || 'Akshat', color: getAkSquadColor(), emoji, text: message, kind: 'chat', toName: other?.displayName || 'Utkarsh', ts: Date.now() }, ...(_squadData.feed || [])].slice(0, 30);
+                renderSquadView();
+            }
             try {
-                await fetch('/api/squad/cheer', {
+                const res = await fetch('/api/squad/cheer', {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ roomId: SQUAD_ROOM, fromId: 'akshat', fromName: _prefs.owner || 'Akshat', toId, emoji, message })
+                    body: JSON.stringify({ roomId: SQUAD_ROOM, fromId: 'akshat', fromName: _prefs.owner || 'Akshat', toId, emoji, message, todayDate: todayLocal() })
                 });
+                if (res.ok) applySquadPayload(await res.json());
                 toast(`Sent ${emoji} to ${other?.displayName || 'Utkarsh'}!`);
-                fetchSquadData();
             } catch { toast('Offline — cheer not sent'); }
         };
+        document.querySelectorAll('#sq-h2h-toggle button').forEach(b => b.onclick = () => {
+            _sqH2hMode = b.dataset.hm;
+            document.querySelectorAll('#sq-h2h-toggle button').forEach(x => x.classList.toggle('active', x === b));
+            renderSquadView();
+        });
         document.querySelectorAll('.sq-cheer-quick button').forEach(b => b.onclick = () => sendAkCheer(b.dataset.em, b.dataset.msg));
         document.getElementById('sq-cheer-form')?.addEventListener('submit', e => {
             e.preventDefault(); const inp = document.getElementById('sq-cheer-inp');
             sendAkCheer('🔥', inp.value.trim()); inp.value = '';
         });
-        document.getElementById('btn-sq-refresh')?.addEventListener('click', async () => { await sendSquadHeartbeat(); await fetchSquadData(); toast('Squad synced'); });
+        document.getElementById('btn-sq-refresh')?.addEventListener('click', async () => { await sendSquadHeartbeat(); await fetchSquadData(true); toast('Squad synced'); });
         document.getElementById('ak-cheer-close')?.addEventListener('click', () => document.getElementById('ak-cheer-banner')?.classList.add('hidden'));
         document.getElementById('tmodal-close').onclick = closeModal;
         document.getElementById('tmodal-backdrop').onclick = e => { if (e.target.id === 'tmodal-backdrop') closeModal(); };

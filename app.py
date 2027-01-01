@@ -62,6 +62,7 @@ _mem_vault = {}
 _resolved_db_path = None
 _last_storage_mode = 'local-db'
 _last_storage_err = ''
+_last_heal_ts = {}  # room_id -> epoch sec (avoid 4x vault reads on every fast poll!)
 
 def _is_serverless():
     return bool(
@@ -934,50 +935,50 @@ def login_user():
             return _no_store(jsonify({"status": "error", "message": "Incorrect PIN for this ID."})), 401
     return _no_store(jsonify({"status": "success", "profile": _public_profile(prof)}))
 
-@app.route('/api/squad/<room_id>', methods=['GET'])
-def get_squad(room_id):
-    safe_room = _safe_id(room_id, 'akshat-utkarsh')
-    today_str = _valid_date_str(request.args.get('today'), _today_ist())
-    data = _ensure_room_defaults(safe_room, today_str)
-    dirty = _prune_duplicate_placeholders(data['members'], safe_room)
-    now_ms = int(time.time() * 1000)
+def _build_squad_response(safe_room, data, today_str, now_ms, storage_override=None):
     members_out = []
     combined_quota = 0
     combined_mins = 0
-    for uid, m in list(data['members'].items()):
+    online_count = 0
+    live_count = 0
+    for uid, m in list((data.get('members') or {}).items()):
         if not isinstance(m, dict):
             continue
         item = dict(m)
-        # Only reset if snapshot is strictly from an earlier calendar day (never wipe UTC/IST boundary!)
         if item.get('todayDate') and item.get('todayDate') < today_str:
             item['minsToday'] = 0
             item['sessionsToday'] = 0
             item['todayLog'] = []
             item['todayDate'] = today_str
-        # Self-heal from member's durable vault if it has more logged minutes for today
-        if _hydrate_member_from_vault(uid, item, today_str):
-            data['members'][uid] = dict(item)
-            dirty = True
         updated = int(item.get('updatedAtMs') or 0)
         age_sec = max(0, (now_ms - updated) // 1000) if updated else 999999
-        is_live = item.get('status') == 'focusing' and age_sec < 90
-        if item.get('status') == 'focusing' and not is_live:
-            item['status'] = 'idle'
+        raw_status = item.get('status') or 'idle'
+        is_live = (raw_status == 'focusing') and age_sec < 70
+        is_online = age_sec < 95 or is_live
+        if raw_status == 'focusing' and not is_live:
+            item['status'] = 'idle' if is_online else 'offline'
+        elif raw_status in ('paused', 'break') and age_sec >= 240:
+            item['status'] = 'offline'
+        elif not is_online and raw_status == 'idle':
+            item['status'] = 'offline'
         if is_live and item.get('liveRemainingSec', 0) > 0:
             item['liveRemainingSec'] = max(0, int(item['liveRemainingSec']) - age_sec)
+        # Distinct default colors so Akshat & Utkarsh are never hard to tell apart
+        if not item.get('avatarColor'):
+            item['avatarColor'] = '#A855F7' if str(uid).startswith('akshat') else '#10B981'
         item['isLive'] = is_live
+        item['isOnline'] = is_online
         item['ageSec'] = age_sec
+        if is_live:
+            live_count += 1
+        if is_online:
+            online_count += 1
         combined_quota += int(item.get('dailyQuotaMin') or 240)
         combined_mins += int(item.get('minsToday') or 0)
         members_out.append(item)
-    if dirty:
-        try:
-            _write_vault_raw(f'squad::{safe_room}', data)
-        except Exception:
-            pass
     members_out.sort(key=lambda x: (-int(x.get('minsToday') or 0), x.get('displayName', '')))
-    storage, serverless, warning = _storage_meta()
-    return _no_store(jsonify({
+    storage, serverless, warning = _storage_meta(storage_override)
+    return {
         "status": "success",
         "storage": storage,
         "serverless": serverless,
@@ -987,10 +988,67 @@ def get_squad(room_id):
         "roomId": safe_room,
         "combinedQuotaMin": combined_quota,
         "combinedMinsToday": combined_mins,
+        "onlineCount": online_count,
+        "liveCount": live_count,
         "members": members_out,
-        "feed": (data.get('feed') or [])[-20:][::-1],
-        "cheers": (data.get('cheers') or [])[-20:][::-1]
-    }))
+        "feed": (data.get('feed') or [])[-30:][::-1],
+        "cheers": (data.get('cheers') or [])[-25:][::-1]
+    }
+
+@app.route('/api/squad/<room_id>', methods=['GET'])
+def get_squad(room_id):
+    safe_room = _safe_id(room_id, 'akshat-utkarsh')
+    today_str = _valid_date_str(request.args.get('today'), _today_ist())
+    force_heal = request.args.get('heal') == '1'
+    now_sec = time.time()
+    now_ms = int(now_sec * 1000)
+    data = _ensure_room_defaults(safe_room, today_str)
+    dirty = _prune_duplicate_placeholders(data['members'], safe_room)
+    # Only run expensive multi-key vault cross-check every 60s (or ?heal=1) so fast polling is 1 single DB read!
+    if force_heal or (now_sec - _last_heal_ts.get(safe_room, 0)) >= 60:
+        _last_heal_ts[safe_room] = now_sec
+        for uid, m in list(data['members'].items()):
+            if not isinstance(m, dict):
+                continue
+            item = dict(m)
+            if _hydrate_member_from_vault(uid, item, today_str):
+                data['members'][uid] = item
+                dirty = True
+    if dirty:
+        try:
+            _write_vault_raw(f'squad::{safe_room}', data)
+        except Exception:
+            pass
+    return _no_store(jsonify(_build_squad_response(safe_room, data, today_str, now_ms)))
+
+@app.route('/api/squad/color', methods=['POST'])
+def squad_color():
+    req = request.get_json(silent=True) or {}
+    room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
+    user_id = _safe_id(req.get('userId') or 'akshat', 'akshat')
+    color = str(req.get('color') or '').strip()
+    if not re.match(r'^#[0-9a-fA-F]{6}$', color):
+        return _no_store(jsonify({"status": "error", "message": "Invalid hex color"})), 400
+    today_str = _valid_date_str(req.get('todayDate'), _today_ist())
+    now_ms = int(time.time() * 1000)
+    squad = _ensure_room_defaults(room_id, today_str)
+    m = squad['members'].get(user_id)
+    if not isinstance(m, dict):
+        m = {"userId": user_id, "displayName": user_id.capitalize(), "dailyQuotaMin": 240, "todayDate": today_str}
+    m['avatarColor'] = color
+    m['updatedAtMs'] = now_ms
+    squad['members'][user_id] = m
+    # Recolor recent feed entries from this user for instant consistency
+    for f in (squad.get('feed') or []):
+        if isinstance(f, dict) and f.get('userId') == user_id:
+            f['color'] = color
+    storage = _write_vault_raw(f'squad::{room_id}', squad)
+    # Also persist on user_profile if registered
+    prof = _read_vault_raw(f'user_profile::{user_id}')
+    if isinstance(prof, dict) and prof.get('userId'):
+        prof['avatarColor'] = color
+        _write_vault_raw(f'user_profile::{user_id}', prof)
+    return _no_store(jsonify(_build_squad_response(room_id, squad, today_str, now_ms, storage)))
 
 @app.route('/api/squad/heartbeat', methods=['POST'])
 def squad_heartbeat():
@@ -1005,15 +1063,19 @@ def squad_heartbeat():
     same_day = (prev.get('todayDate') == today_str)
     force_reset = bool(req.get('forceReset'))
 
-    avatar_color = str(req.get('avatarColor') or prev.get('avatarColor') or ('#8B7CFF' if user_id == 'akshat' else '#38BDF8')).strip()
+    # Keep user's chosen squad color unless explicitly overridden
+    default_col = '#A855F7' if user_id.startswith('akshat') else '#10B981'
+    if req.get('explicitColor') and req.get('avatarColor'):
+        avatar_color = str(req.get('avatarColor')).strip()
+    else:
+        avatar_color = str(prev.get('avatarColor') or req.get('avatarColor') or default_col).strip()
     if not re.match(r'^#[0-9a-fA-F]{6}$', avatar_color):
-        avatar_color = prev.get('avatarColor') or '#38BDF8'
+        avatar_color = prev.get('avatarColor') or default_col
 
     inc_mins = max(0, min(1440, int(req.get('minsToday') if req.get('minsToday') is not None else (prev.get('minsToday') or 0))))
     inc_sess = max(0, int(req.get('sessionsToday') if req.get('sessionsToday') is not None else (prev.get('sessionsToday') or 0)))
     inc_streak = max(0, int(req.get('streak') if req.get('streak') is not None else (prev.get('streak') or 0)))
 
-    # Non-destructive merge: a blank/unhydrated tab must NEVER wipe today's real logged minutes!
     if same_day and not force_reset:
         final_mins = max(int(prev.get('minsToday') or 0), inc_mins)
         final_sess = max(int(prev.get('sessionsToday') or 0), inc_sess)
@@ -1061,12 +1123,13 @@ def squad_heartbeat():
             "text": str(ev.get('text'))[:120],
             "ts": now_ms
         })
-        squad['feed'] = feed[-25:]
+        squad['feed'] = feed[-30:]
 
     try:
         storage = _write_vault_raw(f'squad::{room_id}', squad)
-        storage, serverless, warning = _storage_meta(storage)
-        return _no_store(jsonify({"status": "success", "storage": storage, "serverless": serverless, "storageWarning": warning, "serverNowMs": now_ms, "member": member}))
+        payload = _build_squad_response(room_id, squad, today_str, now_ms, storage)
+        payload['member'] = member
+        return _no_store(jsonify(payload))
     except Exception as e:
         return _no_store(jsonify({"status": "error", "message": str(e)})), 500
 
@@ -1078,10 +1141,11 @@ def squad_cheer():
     to_id = _safe_id(req.get('toId') or 'utkarsh', 'utkarsh')
     from_name = str(req.get('fromName') or from_id.capitalize())[:24]
     emoji = str(req.get('emoji') or '🔥')[:4]
-    message = str(req.get('message') or 'Keep pushing!').strip()[:120]
+    message = str(req.get('message') or 'Keep pushing!').strip()[:140]
+    today_str = _valid_date_str(req.get('todayDate'), _today_ist())
     now_ms = int(time.time() * 1000)
 
-    squad = _ensure_room_defaults(room_id)
+    squad = _ensure_room_defaults(room_id, today_str)
     cheer = {
         "id": f"ch_{now_ms}_{secrets.token_hex(2)}",
         "fromId": from_id,
@@ -1096,20 +1160,25 @@ def squad_cheer():
     squad['cheers'] = cheers[-30:]
 
     feed = list(squad.get('feed') or [])
+    from_col = (squad['members'].get(from_id) or {}).get('avatarColor') or ('#A855F7' if from_id.startswith('akshat') else '#10B981')
     feed.append({
         "id": cheer['id'],
         "userId": from_id,
         "name": from_name,
-        "color": (squad['members'].get(from_id) or {}).get('avatarColor') or '#8B7CFF',
+        "color": from_col,
         "emoji": emoji,
-        "text": f"to {to_id.capitalize()}: {message}",
+        "text": message,
+        "kind": "chat",
+        "toName": (squad['members'].get(to_id) or {}).get('displayName') or to_id.capitalize(),
         "ts": now_ms
     })
-    squad['feed'] = feed[-25:]
+    squad['feed'] = feed[-30:]
 
     try:
         storage = _write_vault_raw(f'squad::{room_id}', squad)
-        return _no_store(jsonify({"status": "success", "storage": storage, "cheer": cheer}))
+        payload = _build_squad_response(room_id, squad, today_str, now_ms, storage)
+        payload['cheer'] = cheer
+        return _no_store(jsonify(payload))
     except Exception as e:
         return _no_store(jsonify({"status": "error", "message": str(e)})), 500
 

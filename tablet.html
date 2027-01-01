@@ -894,6 +894,7 @@
                         <div class="sq-race-seg" id="sq-race-b" style="width:0%"></div>
                     </div>
                     <div class="sq-race-legend mono" id="sq-legend"></div>
+                    <div id="sq-my-color"></div>
                 </div>
 
                 <div class="sq-members-grid" id="sq-members"></div>
@@ -916,8 +917,8 @@
                         </form>
                     </div>
                     <div class="desk-card">
-                        <div class="card-head"><h4>7-Day Head-to-Head</h4><span class="mono" style="font-size:0.7rem;color:var(--text-3)">mins / day</span></div>
-                        <div id="sq-h2h-chart" class="sq-h2h-chart"></div>
+                        <div class="card-head"><h4>7-Day Head-to-Head</h4><div class="sqe-h2h-toggle" id="sq-h2h-toggle"><button type="button" class="active" data-hm="bars">Bars</button><button type="button" data-hm="table">Numbers</button></div></div>
+                        <div id="sq-h2h-chart"></div>
                     </div>
                 </div>
 
@@ -1382,7 +1383,7 @@
 
                 <div class="drawer-actions-grid">
                     <button class="chip-btn primary-chip" id="btn-studio-install" style="justify-content:center">⬇ Download Tablet OS</button>
-                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v54</span></button>
+                    <button class="chip-btn" id="btn-studio-update" style="justify-content:center">🔄 Check Updates <span id="pwa-ver-label" class="mono" style="opacity:0.75">v55</span></button>
                     <button class="chip-btn" id="btn-morning-brief">📋 Morning Brief</button>
                     <button class="chip-btn" id="btn-evening-review">🌙 Evening Review</button>
                     <button class="chip-btn" id="btn-morning-reset">🌅 Reset Today</button>
@@ -1550,6 +1551,7 @@
 
     <script src="js/tablet_games.js" defer></script>
     <script src="js/celebration.js" defer></script>
+    <script src="js/squad_enhance.js" defer></script>
     <script src="js/focus_segments.js" defer></script>
     <script src="js/tablet_addons.js" defer></script>
     <script src="js/tablet.js" defer></script>
