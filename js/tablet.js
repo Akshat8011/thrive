@@ -2896,7 +2896,7 @@ const ThriveDesk = (() => {
         if (view === 'games' && typeof TabletGames !== 'undefined') TabletGames.renderLobby();
         if (view === 'quotes') renderQuotesView();
         if (view === 'planner') renderPlannerView();
-        if (view === 'squad') { sendSquadHeartbeat(); fetchSquadData(); }
+        if (view === 'squad') { (async () => { await sendSquadHeartbeat(); await fetchSquadData(); })(); }
     }
 
     /* ===== SHARED DAILY QUOTA (SQUAD: AKSHAT <-> UTKARSH) ===== */
@@ -2942,6 +2942,7 @@ const ThriveDesk = (() => {
                     displayName: _prefs.owner || 'Akshat',
                     avatarColor: _prefs.accent || '#8B7CFF',
                     dailyQuotaMin: parseInt(_prefs.dailyQuotaMin || 240, 10),
+                    todayDate: todayLocal(),
                     minsToday: _pomo.minsToday || 0,
                     sessionsToday: _pomo.sessionsToday || 0,
                     streak: _pomo.streak || 0,
@@ -2958,7 +2959,7 @@ const ThriveDesk = (() => {
     }
     async function fetchSquadData() {
         try {
-            const res = await fetch(`/api/squad/${SQUAD_ROOM}?_=${Date.now()}`, { cache: 'no-store' });
+            const res = await fetch(`/api/squad/${SQUAD_ROOM}?today=${encodeURIComponent(todayLocal())}&_=${Date.now()}`, { cache: 'no-store' });
             if (!res.ok) return;
             _squadData = await res.json();
             renderSquadView();
@@ -3007,12 +3008,14 @@ const ThriveDesk = (() => {
         const sorted = [...members].sort((a, b) => (b.minsToday || 0) - (a.minsToday || 0));
         const leadEl = document.getElementById('sq-lead');
         if (leadEl) {
+            const warn = d.storageWarning ? ` • ⚠ ${d.storageWarning}` : '';
             if (sorted.length >= 2) {
                 const diff = (sorted[0].minsToday || 0) - (sorted[1].minsToday || 0);
-                leadEl.textContent = diff > 0
+                leadEl.textContent = (diff > 0
                     ? `${sorted[0].displayName} leads by +${fmtSqMins(diff)} today — push harder!`
-                    : (tot > 0 ? `Tied at ${fmtSqMins(sorted[0].minsToday)}! Break the tie.` : 'Start a focus block to ignite the scoreboard!');
-            } else leadEl.textContent = 'Share /utkarsh with your friend to join!';
+                    : (tot > 0 ? `Tied at ${fmtSqMins(sorted[0].minsToday)}! Break the tie.` : 'Start a focus block to ignite the scoreboard!')) + warn;
+            } else leadEl.textContent = 'Share /utkarsh with your friend to join!' + warn;
+            leadEl.style.color = d.storageWarning ? '#F59E0B' : '';
         }
         const m0 = members[0], m1 = members[1];
         const rA = document.getElementById('sq-race-a'), rB = document.getElementById('sq-race-b');
@@ -4161,7 +4164,7 @@ const ThriveDesk = (() => {
             e.preventDefault(); const inp = document.getElementById('sq-cheer-inp');
             sendAkCheer('🔥', inp.value.trim()); inp.value = '';
         });
-        document.getElementById('btn-sq-refresh')?.addEventListener('click', () => { sendSquadHeartbeat(); fetchSquadData(); toast('Squad synced'); });
+        document.getElementById('btn-sq-refresh')?.addEventListener('click', async () => { await sendSquadHeartbeat(); await fetchSquadData(); toast('Squad synced'); });
         document.getElementById('ak-cheer-close')?.addEventListener('click', () => document.getElementById('ak-cheer-banner')?.classList.add('hidden'));
         document.getElementById('tmodal-close').onclick = closeModal;
         document.getElementById('tmodal-backdrop').onclick = e => { if (e.target.id === 'tmodal-backdrop') closeModal(); };

@@ -7,7 +7,7 @@ import sqlite3
 import tempfile
 import json
 import gzip
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 
@@ -60,6 +60,8 @@ _supabase_client = None
 _sb_session = None
 _mem_vault = {}
 _resolved_db_path = None
+_last_storage_mode = 'local-db'
+_last_storage_err = ''
 
 def _is_serverless():
     return bool(
@@ -283,6 +285,7 @@ def get_sync_data(user_id):
     return jsonify({"status": "empty", "data": {}})
 
 def _read_vault_raw(user_key):
+    global _last_storage_mode, _last_storage_err
     if SUPABASE_URL and SUPABASE_KEY:
         # Fast direct PostgREST GET (avoids supabase-py / httpx EBUSY issues on serverless!)
         try:
@@ -293,20 +296,30 @@ def _read_vault_raw(user_key):
                 timeout=8
             )
             if r.status_code == 200:
+                _last_storage_mode = 'cloud'
+                _last_storage_err = ''
                 rows = r.json()
                 if rows and isinstance(rows, list) and rows[0].get('data'):
                     return json.loads(rows[0]['data'])
                 return {}
+            _last_storage_err = f"Supabase read HTTP {r.status_code}"
+            print(f"Supabase REST read status {r.status_code}: {r.text[:200]}")
         except Exception as e:
+            _last_storage_err = f"Supabase read error: {type(e).__name__}"
             print(f"Supabase REST read error: {e}")
         try:
             supabase = get_supabase_client()
             if supabase:
                 r = supabase.table('sync_data').select('data').eq('user_id', user_key).execute()
+                _last_storage_mode = 'cloud'
+                _last_storage_err = ''
                 if r.data and len(r.data) > 0:
                     return json.loads(r.data[0]['data'])
+                return {}
         except Exception as e:
+            _last_storage_err = f"Supabase client read error: {type(e).__name__}"
             print(f"Supabase client read error: {e}")
+        _last_storage_mode = 'memory'
         return _mem_vault.get(user_key, {})
 
     for attempt in range(3):
@@ -314,8 +327,11 @@ def _read_vault_raw(user_key):
         try:
             conn = _open_sqlite_safe()
             row = conn.execute('SELECT data FROM sync_data WHERE user_id = ?', (user_key,)).fetchone()
+            _last_storage_mode = 'local-db'
+            _last_storage_err = ''
             return json.loads(row[0]) if row and row[0] else {}
         except (OSError, sqlite3.Error) as e:
+            _last_storage_err = f"SQLite read error: {type(e).__name__}"
             print(f"SQLite read retry {attempt+1}: {e}")
             time.sleep(0.08 * (attempt + 1))
         except Exception:
@@ -324,9 +340,11 @@ def _read_vault_raw(user_key):
             if conn:
                 try: conn.close()
                 except Exception: pass
+    _last_storage_mode = 'memory'
     return _mem_vault.get(user_key, {})
 
 def _write_vault_raw(user_key, data_obj):
+    global _last_storage_mode, _last_storage_err
     payload_json = json.dumps(data_obj)
     if SUPABASE_URL and SUPABASE_KEY:
         # Fast direct PostgREST UPSERT (zero repeated client init, zero EBUSY!)
@@ -341,17 +359,24 @@ def _write_vault_raw(user_key, data_obj):
             )
             if r.status_code in (200, 201, 204):
                 _mem_vault[user_key] = data_obj
+                _last_storage_mode = 'cloud'
+                _last_storage_err = ''
                 return 'cloud'
+            _last_storage_err = f"Supabase write HTTP {r.status_code}"
             print(f"Supabase REST write status {r.status_code}: {r.text[:200]}")
         except Exception as e:
+            _last_storage_err = f"Supabase write error: {type(e).__name__}"
             print(f"Supabase REST write error: {e}")
         try:
             supabase = get_supabase_client()
             if supabase:
                 supabase.table('sync_data').upsert({'user_id': user_key, 'data': payload_json}).execute()
                 _mem_vault[user_key] = data_obj
+                _last_storage_mode = 'cloud'
+                _last_storage_err = ''
                 return 'cloud'
         except Exception as e:
+            _last_storage_err = f"Supabase client write error: {type(e).__name__}"
             print(f"Supabase client write error: {e}")
 
     for attempt in range(3):
@@ -365,8 +390,11 @@ def _write_vault_raw(user_key, data_obj):
             ''', (user_key, payload_json))
             conn.commit()
             _mem_vault[user_key] = data_obj
+            if not (SUPABASE_URL and SUPABASE_KEY):
+                _last_storage_mode = 'local-db'
             return 'local-db'
         except (OSError, sqlite3.Error) as e:
+            _last_storage_err = f"SQLite write error: {type(e).__name__}"
             print(f"SQLite write retry {attempt+1}: {e}")
             time.sleep(0.08 * (attempt + 1))
         finally:
@@ -375,15 +403,30 @@ def _write_vault_raw(user_key, data_obj):
                 except Exception: pass
     # Last-resort non-crashing fallback so registration / heartbeats never throw Errno 16!
     _mem_vault[user_key] = data_obj
+    _last_storage_mode = 'memory'
     return 'memory'
+
+def _storage_meta(active_mode=None):
+    has_sb = bool(SUPABASE_URL and SUPABASE_KEY)
+    serverless = _is_serverless()
+    mode = active_mode or _last_storage_mode or ('cloud' if has_sb else 'local-db')
+    warning = ''
+    if serverless and not has_sb:
+        warning = 'No shared cloud DB configured on Vercel (set SUPABASE_URL & SUPABASE_KEY). Devices cannot see each other.'
+    elif has_sb and mode != 'cloud':
+        warning = f'Cloud DB unreachable ({_last_storage_err or "fallback active"}). Changes may not sync across devices.'
+    return mode, serverless, warning
 
 @app.route('/api/storage_status', methods=['GET'])
 def storage_status():
+    mode, serverless, warning = _storage_meta()
     return _no_store(jsonify({
         "hasSupabaseUrl": bool(SUPABASE_URL),
         "hasSupabaseKey": bool(SUPABASE_KEY),
-        "serverless": _is_serverless(),
-        "storage": "cloud" if (SUPABASE_URL and SUPABASE_KEY) else "local-db"
+        "serverless": serverless,
+        "storage": mode,
+        "warning": warning,
+        "lastError": _last_storage_err
     }))
 
 def _merge_by_id(server_list, client_list, id_fn):
@@ -405,8 +448,8 @@ def get_desk_vault(user_id):
     safe_id = re.sub(r'[^a-zA-Z0-9_-]', '', (user_id or 'default'))[:40] or 'default'
     vault_key = f'desk_vault::{safe_id}'
     data = _read_vault_raw(vault_key)
-    storage = 'cloud' if get_supabase_client() else 'local-db'
-    resp = jsonify({"status": "success" if data else "empty", "storage": storage, "data": data})
+    storage, serverless, warning = _storage_meta()
+    resp = jsonify({"status": "success" if data else "empty", "storage": storage, "serverless": serverless, "storageWarning": warning, "data": data})
     resp.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return resp
 
@@ -506,8 +549,19 @@ def _public_profile(prof):
         "createdAt": prof.get("createdAt", 0)
     }
 
-def _calc_pomo_summary(pomo_list):
-    today_str = datetime.now().strftime('%Y-%m-%d')
+def _today_ist():
+    tz_min = int(os.environ.get('THRIVE_TZ_OFFSET_MIN') or 330)
+    return datetime.now(timezone(timedelta(minutes=tz_min))).strftime('%Y-%m-%d')
+
+def _valid_date_str(raw, fallback=None):
+    s = str(raw or '').strip()
+    if re.match(r'^\d{4}-\d{2}-\d{2}$', s):
+        return s
+    return fallback or _today_ist()
+
+def _calc_pomo_summary(pomo_list, today_str=None):
+    today_str = _valid_date_str(today_str, _today_ist())
+    tz_min = int(os.environ.get('THRIVE_TZ_OFFSET_MIN') or 330)
     mins_by_day = {}
     today_log = []
     today_mins = 0
@@ -530,7 +584,10 @@ def _calc_pomo_summary(pomo_list):
                 "completedAt": int(r.get('completedAt') or 0)
             })
     last7 = []
-    base = datetime.now()
+    try:
+        base = datetime.strptime(today_str, '%Y-%m-%d')
+    except Exception:
+        base = datetime.now(timezone(timedelta(minutes=tz_min))).replace(tzinfo=None)
     for i in range(6, -1, -1):
         dt = base - timedelta(days=i)
         k = dt.strftime('%Y-%m-%d')
@@ -547,18 +604,105 @@ def _calc_pomo_summary(pomo_list):
     today_log.sort(key=lambda x: x.get('completedAt') or 0, reverse=True)
     return today_mins, today_sessions, streak, today_log[:12], last7
 
-def _ensure_room_defaults(room_id):
+def _merge_today_logs(a_list, b_list):
+    seen = {}
+    for src in (a_list or [], b_list or []):
+        for item in src:
+            if not isinstance(item, dict):
+                continue
+            task = str(item.get('task') or 'Deep Focus')[:48]
+            dm = int(item.get('durationMin') or 0)
+            ts = int(item.get('completedAt') or 0)
+            if dm <= 0:
+                continue
+            key = f"{ts}_{task}_{dm}" if ts else f"{task}_{dm}_{len(seen)}"
+            seen[key] = {"task": task, "durationMin": dm, "completedAt": ts}
+    out = list(seen.values())
+    out.sort(key=lambda x: x.get('completedAt') or 0, reverse=True)
+    return out[:12]
+
+def _merge_last7(prev_list, new_list):
+    by_date = {}
+    order = []
+    for src in (prev_list or [], new_list or []):
+        for item in src:
+            if not isinstance(item, dict) or not item.get('date'):
+                continue
+            d = str(item['date'])
+            if d not in by_date:
+                order.append(d)
+                by_date[d] = {"date": d, "label": str(item.get('label') or ''), "mins": int(item.get('mins') or 0)}
+            else:
+                by_date[d]['mins'] = max(by_date[d]['mins'], int(item.get('mins') or 0))
+                if item.get('label'):
+                    by_date[d]['label'] = str(item['label'])
+    order.sort()
+    return [by_date[d] for d in order[-7:]]
+
+def _prune_duplicate_placeholders(members, room_id):
+    if room_id != 'akshat-utkarsh' or not isinstance(members, dict):
+        return False
+    changed = False
+    for prefix in ('utkarsh', 'akshat'):
+        custom_keys = [k for k in list(members.keys()) if k != prefix and k.startswith(prefix)]
+        if not custom_keys:
+            continue
+        ph = members.get(prefix)
+        if isinstance(ph, dict):
+            ph_active = (int(ph.get('minsToday') or 0) > 0) or (int(ph.get('sessionsToday') or 0) > 0) or (ph.get('status') == 'focusing')
+            # Always drop empty starter placeholder when a custom ID (e.g. utkarsh9856) exists!
+            if not ph_active:
+                members.pop(prefix, None)
+                changed = True
+            else:
+                # If starter has real activity, drop any empty custom duplicate(s)
+                for ck in custom_keys:
+                    cm = members.get(ck)
+                    if isinstance(cm, dict) and int(cm.get('minsToday') or 0) == 0 and int(cm.get('sessionsToday') or 0) == 0 and cm.get('status') != 'focusing':
+                        members.pop(ck, None)
+                        changed = True
+    return changed
+
+def _hydrate_member_from_vault(uid, member, today_str):
+    keys = [f'desk_vault::{uid}']
+    if uid == 'akshat':
+        keys.insert(0, 'desk_vault::default')
+    best_vault = None
+    best_mins = int(member.get('minsToday') or 0)
+    changed = False
+    for vk in keys:
+        v = _read_vault_raw(vk)
+        if not isinstance(v, dict) or not v.get('pomodoro'):
+            continue
+        tm, ts, st, tlog, l7 = _calc_pomo_summary(v.get('pomodoro'), today_str)
+        if tm > best_mins or (tm == best_mins and ts > int(member.get('sessionsToday') or 0)):
+            best_mins = tm
+            best_vault = (tm, ts, st, tlog, l7)
+    if best_vault:
+        tm, ts, st, tlog, l7 = best_vault
+        member['minsToday'] = tm
+        member['sessionsToday'] = max(int(member.get('sessionsToday') or 0), ts)
+        member['streak'] = max(int(member.get('streak') or 0), st)
+        member['todayLog'] = _merge_today_logs(member.get('todayLog'), tlog)
+        member['last7Days'] = _merge_last7(member.get('last7Days'), l7)
+        member['todayDate'] = today_str
+        changed = True
+    return changed
+
+def _ensure_room_defaults(room_id, today_str=None):
+    today_str = _valid_date_str(today_str, _today_ist())
     squad_key = f'squad::{room_id}'
     data = _read_vault_raw(squad_key)
     if not isinstance(data, dict):
         data = {}
     members = data.get('members') if isinstance(data.get('members'), dict) else {}
+    _prune_duplicate_placeholders(members, room_id)
     # Seed starter entries cleanly for Akshat & Utkarsh if room is brand new
     if room_id == 'akshat-utkarsh':
-        if 'akshat' not in members:
+        if 'akshat' not in members and not any(k.startswith('akshat') for k in members):
             # Auto-hydrate from Akshat's existing vault if present
             vault_ak = _read_vault_raw('desk_vault::default') or _read_vault_raw('desk_vault::akshat') or {}
-            tm, ts, st, tlog, l7 = _calc_pomo_summary(vault_ak.get('pomodoro'))
+            tm, ts, st, tlog, l7 = _calc_pomo_summary(vault_ak.get('pomodoro'), today_str)
             ak_prefs = vault_ak.get('prefs') if isinstance(vault_ak.get('prefs'), dict) else {}
             members['akshat'] = {
                 "userId": "akshat",
@@ -576,12 +720,12 @@ def _ensure_room_defaults(room_id):
                 "liveTotalSec": 0,
                 "todayLog": tlog,
                 "last7Days": l7,
-                "todayDate": datetime.now().strftime('%Y-%m-%d'),
+                "todayDate": today_str,
                 "updatedAtMs": int(time.time() * 1000) if tm or ts else 0
             }
         if 'utkarsh' not in members and not any(k.startswith('utkarsh') for k in members):
             vault_ut = _read_vault_raw('desk_vault::utkarsh') or {}
-            tm, ts, st, tlog, l7 = _calc_pomo_summary(vault_ut.get('pomodoro'))
+            tm, ts, st, tlog, l7 = _calc_pomo_summary(vault_ut.get('pomodoro'), today_str)
             ut_prefs = vault_ut.get('prefs') if isinstance(vault_ut.get('prefs'), dict) else {}
             members['utkarsh'] = {
                 "userId": "utkarsh",
@@ -599,7 +743,7 @@ def _ensure_room_defaults(room_id):
                 "liveTotalSec": 0,
                 "todayLog": tlog,
                 "last7Days": l7,
-                "todayDate": datetime.now().strftime('%Y-%m-%d'),
+                "todayDate": today_str,
                 "updatedAtMs": int(time.time() * 1000) if tm or ts else 0
             }
     data['roomId'] = room_id
@@ -671,13 +815,8 @@ def register_user():
         users.append(_public_profile(prof))
         _write_vault_raw('user_directory::global', {"users": users[-30:]})
 
-        # Ensure member exists in shared squad room
+        # Ensure member exists in shared squad room (and drop any empty duplicate placeholder)
         squad = _ensure_room_defaults(room_id)
-        # If Utkarsh registers a custom ID (e.g. utkarsh9856), drop the empty placeholder row
-        if room_id == 'akshat-utkarsh' and user_id != 'utkarsh' and user_id.startswith('utkarsh'):
-            ph = squad['members'].get('utkarsh')
-            if isinstance(ph, dict) and not ph.get('minsToday') and not ph.get('sessionsToday') and not ph.get('updatedAtMs'):
-                squad['members'].pop('utkarsh', None)
         m = squad['members'].get(user_id) or {}
         squad['members'][user_id] = {
             "userId": user_id,
@@ -695,9 +834,10 @@ def register_user():
             "liveTotalSec": int(m.get('liveTotalSec') or 0),
             "todayLog": m.get('todayLog') or [],
             "last7Days": m.get('last7Days') or [],
-            "todayDate": m.get('todayDate') or datetime.now().strftime('%Y-%m-%d'),
+            "todayDate": m.get('todayDate') or _today_ist(),
             "updatedAtMs": int(m.get('updatedAtMs') or int(time.time() * 1000))
         }
+        _prune_duplicate_placeholders(squad['members'], room_id)
         _write_vault_raw(f'squad::{room_id}', squad)
         return _no_store(jsonify({"status": "success", "storage": storage, "profile": _public_profile(prof)}))
     except Exception as e:
@@ -721,21 +861,27 @@ def login_user():
 @app.route('/api/squad/<room_id>', methods=['GET'])
 def get_squad(room_id):
     safe_room = _safe_id(room_id, 'akshat-utkarsh')
-    data = _ensure_room_defaults(safe_room)
+    today_str = _valid_date_str(request.args.get('today'), _today_ist())
+    data = _ensure_room_defaults(safe_room, today_str)
+    dirty = _prune_duplicate_placeholders(data['members'], safe_room)
     now_ms = int(time.time() * 1000)
-    today_str = datetime.now().strftime('%Y-%m-%d')
     members_out = []
     combined_quota = 0
     combined_mins = 0
-    for uid, m in data['members'].items():
+    for uid, m in list(data['members'].items()):
         if not isinstance(m, dict):
             continue
         item = dict(m)
-        # Reset displayed daily count automatically if snapshot is from a previous date
-        if item.get('todayDate') and item.get('todayDate') != today_str:
+        # Only reset if snapshot is strictly from an earlier calendar day (never wipe UTC/IST boundary!)
+        if item.get('todayDate') and item.get('todayDate') < today_str:
             item['minsToday'] = 0
             item['sessionsToday'] = 0
             item['todayLog'] = []
+            item['todayDate'] = today_str
+        # Self-heal from member's durable vault if it has more logged minutes for today
+        if _hydrate_member_from_vault(uid, item, today_str):
+            data['members'][uid] = dict(item)
+            dirty = True
         updated = int(item.get('updatedAtMs') or 0)
         age_sec = max(0, (now_ms - updated) // 1000) if updated else 999999
         is_live = item.get('status') == 'focusing' and age_sec < 90
@@ -748,11 +894,19 @@ def get_squad(room_id):
         combined_quota += int(item.get('dailyQuotaMin') or 240)
         combined_mins += int(item.get('minsToday') or 0)
         members_out.append(item)
+    if dirty:
+        try:
+            _write_vault_raw(f'squad::{safe_room}', data)
+        except Exception:
+            pass
     members_out.sort(key=lambda x: (-int(x.get('minsToday') or 0), x.get('displayName', '')))
-    storage = 'cloud' if get_supabase_client() else 'local-db'
+    storage, serverless, warning = _storage_meta()
     return _no_store(jsonify({
         "status": "success",
         "storage": storage,
+        "serverless": serverless,
+        "storageWarning": warning,
+        "todayDate": today_str,
         "serverNowMs": now_ms,
         "roomId": safe_room,
         "combinedQuotaMin": combined_quota,
@@ -768,35 +922,56 @@ def squad_heartbeat():
     room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
     user_id = _safe_id(req.get('userId') or 'akshat', 'akshat')
     now_ms = int(time.time() * 1000)
-    today_str = datetime.now().strftime('%Y-%m-%d')
+    today_str = _valid_date_str(req.get('todayDate'), _today_ist())
 
-    squad = _ensure_room_defaults(room_id)
+    squad = _ensure_room_defaults(room_id, today_str)
     prev = squad['members'].get(user_id) if isinstance(squad['members'].get(user_id), dict) else {}
+    same_day = (prev.get('todayDate') == today_str)
+    force_reset = bool(req.get('forceReset'))
 
     avatar_color = str(req.get('avatarColor') or prev.get('avatarColor') or ('#8B7CFF' if user_id == 'akshat' else '#38BDF8')).strip()
     if not re.match(r'^#[0-9a-fA-F]{6}$', avatar_color):
         avatar_color = prev.get('avatarColor') or '#38BDF8'
+
+    inc_mins = max(0, min(1440, int(req.get('minsToday') if req.get('minsToday') is not None else (prev.get('minsToday') or 0))))
+    inc_sess = max(0, int(req.get('sessionsToday') if req.get('sessionsToday') is not None else (prev.get('sessionsToday') or 0)))
+    inc_streak = max(0, int(req.get('streak') if req.get('streak') is not None else (prev.get('streak') or 0)))
+
+    # Non-destructive merge: a blank/unhydrated tab must NEVER wipe today's real logged minutes!
+    if same_day and not force_reset:
+        final_mins = max(int(prev.get('minsToday') or 0), inc_mins)
+        final_sess = max(int(prev.get('sessionsToday') or 0), inc_sess)
+        final_streak = max(int(prev.get('streak') or 0), inc_streak)
+        final_log = _merge_today_logs(prev.get('todayLog'), req.get('todayLog'))
+    else:
+        final_mins = inc_mins
+        final_sess = inc_sess
+        final_streak = inc_streak
+        final_log = _merge_today_logs([], req.get('todayLog'))
+
+    final_last7 = _merge_last7(prev.get('last7Days'), req.get('last7Days')) if isinstance(req.get('last7Days'), list) else (prev.get('last7Days') or [])
 
     member = {
         "userId": user_id,
         "displayName": str(req.get('displayName') or prev.get('displayName') or user_id.capitalize())[:24],
         "avatarColor": avatar_color,
         "dailyQuotaMin": max(30, min(960, int(req.get('dailyQuotaMin') or prev.get('dailyQuotaMin') or 240))),
-        "minsToday": max(0, min(1440, int(req.get('minsToday') if req.get('minsToday') is not None else (prev.get('minsToday') or 0)))),
-        "sessionsToday": max(0, int(req.get('sessionsToday') if req.get('sessionsToday') is not None else (prev.get('sessionsToday') or 0))),
+        "minsToday": final_mins,
+        "sessionsToday": final_sess,
         "goalsDone": max(0, int(req.get('goalsDone') if req.get('goalsDone') is not None else (prev.get('goalsDone') or 0))),
         "goalsTotal": max(0, int(req.get('goalsTotal') if req.get('goalsTotal') is not None else (prev.get('goalsTotal') or 0))),
-        "streak": max(0, int(req.get('streak') if req.get('streak') is not None else (prev.get('streak') or 0))),
+        "streak": final_streak,
         "status": req.get('status') if req.get('status') in ('focusing', 'paused', 'break', 'idle') else (prev.get('status') or 'idle'),
         "liveTask": str(req.get('liveTask') if req.get('liveTask') is not None else (prev.get('liveTask') or ''))[:48],
         "liveRemainingSec": max(0, int(req.get('liveRemainingSec') if req.get('liveRemainingSec') is not None else (prev.get('liveRemainingSec') or 0))),
         "liveTotalSec": max(0, int(req.get('liveTotalSec') if req.get('liveTotalSec') is not None else (prev.get('liveTotalSec') or 0))),
-        "todayLog": (req.get('todayLog') if isinstance(req.get('todayLog'), list) else (prev.get('todayLog') or []))[:12],
-        "last7Days": (req.get('last7Days') if isinstance(req.get('last7Days'), list) else (prev.get('last7Days') or []))[:7],
+        "todayLog": final_log,
+        "last7Days": final_last7,
         "todayDate": today_str,
         "updatedAtMs": now_ms
     }
     squad['members'][user_id] = member
+    _prune_duplicate_placeholders(squad['members'], room_id)
 
     ev = req.get('event')
     if isinstance(ev, dict) and ev.get('text'):
@@ -814,7 +989,8 @@ def squad_heartbeat():
 
     try:
         storage = _write_vault_raw(f'squad::{room_id}', squad)
-        return _no_store(jsonify({"status": "success", "storage": storage, "serverNowMs": now_ms}))
+        storage, serverless, warning = _storage_meta(storage)
+        return _no_store(jsonify({"status": "success", "storage": storage, "serverless": serverless, "storageWarning": warning, "serverNowMs": now_ms, "member": member}))
     except Exception as e:
         return _no_store(jsonify({"status": "error", "message": str(e)})), 500
 

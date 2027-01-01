@@ -170,7 +170,8 @@ const ThriveU = (() => {
         };
         try { localStorage.setItem(storageKey(), JSON.stringify(payload)); } catch {}
         if (_saveTimer) clearTimeout(_saveTimer);
-        _saveTimer = setTimeout(() => pushVault(payload), 900);
+        if (arguments[0] === true) pushVault(payload);
+        else _saveTimer = setTimeout(() => pushVault(payload), 900);
     }
 
     function loadLocal() {
@@ -267,13 +268,14 @@ const ThriveU = (() => {
         const st = calcStats();
         const status = _timer.running ? (_timer.mode === 'focus' ? 'focusing' : 'break') : (_timer.remaining < _timer.totalSec ? 'paused' : 'idle');
         try {
-            await fetch('/api/squad/heartbeat', {
+            const res = await fetch('/api/squad/heartbeat', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     roomId: _profile.roomId || 'akshat-utkarsh',
                     userId: _profile.userId, displayName: _profile.displayName,
                     avatarColor: _profile.avatarColor || _prefs.accent,
                     dailyQuotaMin: _profile.dailyQuotaMin || 240,
+                    todayDate: todayStr(),
                     minsToday: st.minsToday, sessionsToday: st.sessionsToday,
                     goalsDone: st.goalsDone, goalsTotal: st.goalsTotal, streak: st.streak,
                     status, liveTask: document.getElementById('u-f-task')?.value.trim() || 'Deep Focus',
@@ -281,15 +283,21 @@ const ThriveU = (() => {
                     todayLog: st.todayLog, last7Days: st.last7, event
                 }), cache: 'no-store'
             });
+            if (res.ok) {
+                const j = await res.json();
+                if (j?.storageWarning) _squadWarn = j.storageWarning;
+            }
         } catch {}
     }
 
+    let _squadWarn = '';
     async function fetchSquad() {
         if (!_profile) return;
         try {
-            const res = await fetch(`/api/squad/${encodeURIComponent(_profile.roomId || 'akshat-utkarsh')}?_=${Date.now()}`, { cache: 'no-store' });
+            const res = await fetch(`/api/squad/${encodeURIComponent(_profile.roomId || 'akshat-utkarsh')}?today=${encodeURIComponent(todayStr())}&_=${Date.now()}`, { cache: 'no-store' });
             if (!res.ok) return;
             _squadData = await res.json();
+            _squadWarn = _squadData.storageWarning || '';
             renderSquadView(); renderSquadMini();
             checkIncomingCheer(_squadData.cheers || []);
             const partnerLive = (_squadData.members || []).some(m => m.userId !== _profile.userId && m.isLive);
@@ -624,9 +632,14 @@ const ThriveU = (() => {
         document.getElementById('u-sq-combined').textContent = `${fmtMins(tot)} / ${fmtMins(q)} (${pct}%)`;
         const sorted = [...members].sort((a,b) => (b.minsToday||0) - (a.minsToday||0));
         const leadEl = document.getElementById('u-sq-lead');
-        if (leadEl && sorted.length >= 2) {
-            const diff = (sorted[0].minsToday||0) - (sorted[1].minsToday||0);
-            leadEl.textContent = diff > 0 ? `${sorted[0].displayName} leads by +${fmtMins(diff)} today — push harder!` : (tot > 0 ? `Tied at ${fmtMins(sorted[0].minsToday)}! Break the tie.` : 'Start focusing to ignite the board!');
+        if (leadEl) {
+            if (sorted.length >= 2) {
+                const diff = (sorted[0].minsToday||0) - (sorted[1].minsToday||0);
+                leadEl.textContent = (diff > 0 ? `${sorted[0].displayName} leads by +${fmtMins(diff)} today — push harder!` : (tot > 0 ? `Tied at ${fmtMins(sorted[0].minsToday)}! Break the tie.` : 'Start focusing to ignite the board!')) + (_squadWarn ? ` • ⚠ ${_squadWarn}` : '');
+            } else {
+                leadEl.textContent = 'Share /utkarsh with your friend to sync live!' + (_squadWarn ? ` • ⚠ ${_squadWarn}` : '');
+            }
+            leadEl.style.color = _squadWarn ? 'var(--warn)' : '';
         }
         const m0 = members[0], m1 = members[1];
         const rA = document.getElementById('u-race-a'), rB = document.getElementById('u-race-b');
@@ -757,19 +770,22 @@ const ThriveU = (() => {
         sendHeartbeat({ emoji: '▶️', text: `started ${_timer.mode==='focus'?Math.round(_timer.totalSec/60)+'m '+(document.getElementById('u-f-task')?.value.trim()||'Deep Focus'):'break'}` });
     }
     function pauseTimer(notify = true) { _timer.running = false; if (_timer.iv) { clearInterval(_timer.iv); _timer.iv = null; } updateTimerUI(); if (notify) sendHeartbeat(); }
-    function completeTimer() {
+    async function completeTimer() {
         pauseTimer(false); playChime();
         if (_timer.mode === 'focus') {
             const elapsedMin = Math.max(1, Math.round((_timer.totalSec - Math.max(0, _timer.remaining)) / 60));
             const task = document.getElementById('u-f-task')?.value.trim() || 'Deep Focus';
             _data.pomodoro.unshift({ id: 'up_' + Date.now(), date: todayStr(), durationMin: elapsedMin, task, completedAt: Date.now() });
-            saveLocal();
+            saveLocal(true);
             if (_prefs.confetti && typeof UAddons !== 'undefined') UAddons.burstConfetti();
             toast(`Logged +${elapsedMin}m focus${_timer.drifts?` • ${_timer.drifts} drift(s)`:''}!`);
             _timer.drifts = 0; document.getElementById('u-f-drift-c').textContent = '0';
-            sendHeartbeat({ emoji: '✅', text: `logged ${elapsedMin}m • ${task}` });
             setTimerMode('short', 5);
             if (_prefs.autoBreak) startTimer();
+            renderFocusStats(); hydrateWidget('pulse');
+            await sendHeartbeat({ emoji: '✅', text: `logged ${elapsedMin}m • ${task}` });
+            await fetchSquad();
+            return;
         } else { toast('Break done — ready!'); setTimerMode('focus', _timer.focusMin); }
         renderFocusStats(); hydrateWidget('pulse'); fetchSquad();
     }
@@ -1167,7 +1183,7 @@ const ThriveU = (() => {
         document.querySelectorAll('.u-sound-strip button').forEach(b => b.onclick = () => setAmbient(b.dataset.snd));
         document.getElementById('u-snd-vol').oninput = e => { _sndVol = (+e.target.value)/100; if (_sndGain && _audioCtx) _sndGain.gain.setTargetAtTime(_sndVol, _audioCtx.currentTime, 0.05); };
         document.getElementById('u-log-past').onclick = () => openModal('Log Past Session', `<form id="ulp-f" class="u-auth-form"><label class="u-field"><span>Minutes</span><input type="number" id="ulp-m" value="30" min="1" max="300" required></label><label class="u-field"><span>Label</span><input type="text" id="ulp-t" value="Deep Focus" maxlength="48"></label><button type="submit" class="u-btn u-btn-primary u-btn-full">Save</button></form>`, b => {
-            b.querySelector('#ulp-f').onsubmit = ev => { ev.preventDefault(); const m=+b.querySelector('#ulp-m').value||1, t=b.querySelector('#ulp-t').value.trim()||'Deep Focus'; _data.pomodoro.unshift({id:'up_'+Date.now(),date:todayStr(),durationMin:m,task:t,completedAt:Date.now()}); saveLocal(); closeModal(); renderFocusStats(); hydrateWidget('pulse'); sendHeartbeat({emoji:'📝',text:`logged ${m}m • ${t}`}); fetchSquad(); toast(`Logged +${m}m`); };
+            b.querySelector('#ulp-f').onsubmit = async ev => { ev.preventDefault(); const m=+b.querySelector('#ulp-m').value||1, t=b.querySelector('#ulp-t').value.trim()||'Deep Focus'; _data.pomodoro.unshift({id:'up_'+Date.now(),date:todayStr(),durationMin:m,task:t,completedAt:Date.now()}); saveLocal(true); closeModal(); renderFocusStats(); hydrateWidget('pulse'); toast(`Logged +${m}m`); await sendHeartbeat({emoji:'📝',text:`logged ${m}m • ${t}`}); await fetchSquad(); };
         });
 
         // Goals & Quotes
@@ -1187,7 +1203,7 @@ const ThriveU = (() => {
         };
         document.querySelectorAll('.u-cheer-quick button').forEach(b => b.onclick = () => sendCheer(b.dataset.em, b.dataset.msg));
         document.getElementById('u-cheer-form').onsubmit = e => { e.preventDefault(); const i=document.getElementById('u-cheer-inp'); sendCheer('🔥', i.value.trim()); i.value=''; };
-        document.getElementById('u-sq-refresh').onclick = () => { sendHeartbeat(); fetchSquad(); toast('Squad synced'); };
+        document.getElementById('u-sq-refresh').onclick = async () => { await sendHeartbeat(); await fetchSquad(); toast(_squadWarn ? 'Synced (⚠ check cloud DB)' : 'Squad synced'); };
         document.getElementById('u-sq-invite').onclick = () => navigator.clipboard?.writeText(`${location.origin}/utkarsh`).then(() => toast('Invite link copied!')).catch(() => toast(location.href));
         document.getElementById('u-cheer-close').onclick = () => document.getElementById('u-cheer-banner').classList.add('hidden');
 
