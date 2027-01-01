@@ -85,7 +85,8 @@ const ThriveU = (() => {
 
     const _timer = {
         mode: 'focus', focusMin: 25, totalSec: 1500, remaining: 1500,
-        running: false, iv: null, hb: 0, drifts: 0, halfRung: false, fiveRung: false
+        running: false, iv: null, hb: 0, drifts: 0, halfRung: false, fiveRung: false,
+        segPlan: null, segIdx: 0, afterBreakNextSeg: false
     };
     let _audioCtx = null, _sndNode = null, _sndGain = null, _sndType = 'off', _sndVol = 0.30;
     let _wakeLock = null;
@@ -245,7 +246,14 @@ const ThriveU = (() => {
             const m = parseInt(r.durationMin || Math.round((r.duration || 0) / 60), 10) || 0;
             if (m <= 0) return;
             if (r.date) byDay[r.date] = (byDay[r.date] || 0) + m;
-            if (r.date === today) { minsToday += m; sessionsToday++; todayLog.push({ task: r.task || 'Deep Focus', durationMin: m, completedAt: r.completedAt || 0 }); }
+            if (r.date === today) {
+                minsToday += m; sessionsToday++;
+                todayLog.push({
+                    task: r.task || 'Deep Focus', durationMin: m, completedAt: r.completedAt || 0,
+                    goalDone: !!r.goalDone, segmentGoal: r.segmentGoal || '',
+                    segmentIndex: r.segmentIndex || 0, segmentTotal: r.segmentTotal || 0
+                });
+            }
         });
         todayLog.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
         const last7 = Array.from({ length: 7 }, (_, i) => {
@@ -267,6 +275,10 @@ const ThriveU = (() => {
         if (!_profile || !navigator.onLine) return;
         const st = calcStats();
         const status = _timer.running ? (_timer.mode === 'focus' ? 'focusing' : 'break') : (_timer.remaining < _timer.totalSec ? 'paused' : 'idle');
+        const curSeg = (_timer.segPlan && _timer.mode === 'focus') ? _timer.segPlan.segments[_timer.segIdx] : null;
+        const liveTask = curSeg
+            ? `Seg ${_timer.segIdx + 1}/${_timer.segPlan.segments.length}${curSeg.goal ? ' · ' + curSeg.goal : ''}`
+            : (document.getElementById('u-f-task')?.value.trim() || 'Deep Focus');
         try {
             const res = await fetch('/api/squad/heartbeat', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -278,7 +290,7 @@ const ThriveU = (() => {
                     todayDate: todayStr(),
                     minsToday: st.minsToday, sessionsToday: st.sessionsToday,
                     goalsDone: st.goalsDone, goalsTotal: st.goalsTotal, streak: st.streak,
-                    status, liveTask: document.getElementById('u-f-task')?.value.trim() || 'Deep Focus',
+                    status, liveTask,
                     liveRemainingSec: _timer.remaining, liveTotalSec: _timer.totalSec,
                     todayLog: st.todayLog, last7Days: st.last7, event
                 }), cache: 'no-store'
@@ -655,7 +667,7 @@ const ThriveU = (() => {
             const mp = Math.min(100, Math.round(((m.minsToday||0)/Math.max(1,m.dailyQuotaMin||240))*100));
             const circ = 188.5, off = (circ*(1-mp/100)).toFixed(2);
             const st = m.isLive ? `● FOCUSING${m.liveTask?' · '+m.liveTask:''} · ${fmtMMSS(m.liveRemainingSec||0)} left` : (m.status==='paused'?'Paused timer':(m.status==='break'?'On break':(m.minsToday?'Active today':'Idle')));
-            const logs = (m.todayLog||[]).slice(0,4).map(l=>`<div class="u-log-row"><span>${esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small class="u-muted">No sessions logged today yet.</small>';
+            const logs = (m.todayLog||[]).slice(0,4).map(l=>`<div class="u-log-row"><span>${typeof FocusSegments!=='undefined'?FocusSegments.renderLogTaskHTML(l):esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small class="u-muted">No sessions logged today yet.</small>';
             return `<div class="u-member-card ${m.isLive?'is-live':''}"><div class="u-member-top"><span class="u-avatar lg" style="background:${esc(m.avatarColor||'#38BDF8')}">${esc((m.displayName||'U')[0].toUpperCase())}</span><div class="u-member-info"><h3>${esc(m.displayName)} ${m.userId===_profile?.userId?'<span class="u-badge">You</span>':''}</h3><div class="u-member-status ${m.isLive?'live':''}">${esc(st)}</div></div><div class="u-member-ring"><svg viewBox="0 0 70 70" width="70" height="70"><g transform="rotate(-90 35 35)"><circle cx="35" cy="35" r="30" fill="none" stroke="var(--input-bg)" stroke-width="6"/><circle cx="35" cy="35" r="30" fill="none" stroke="${esc(m.avatarColor||'#38BDF8')}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/></g></svg><span>${mp}%</span></div></div><div class="u-member-stats"><div><b>${fmtMins(m.minsToday)}</b><small>Logged</small></div><div><b>${fmtMins(m.dailyQuotaMin)}</b><small>Quota</small></div><div><b>${m.sessionsToday||0}</b><small>Sessions</small></div><div><b>${m.streak||0}d</b><small>Streak</small></div></div><div class="u-log-list">${logs}</div></div>`;
         }).join('');
         const labels = (m0?.last7Days?.length ? m0.last7Days : (m1?.last7Days || [])).map(x => x.label);
@@ -770,8 +782,85 @@ const ThriveU = (() => {
         sendHeartbeat({ emoji: '▶️', text: `started ${_timer.mode==='focus'?Math.round(_timer.totalSec/60)+'m '+(document.getElementById('u-f-task')?.value.trim()||'Deep Focus'):'break'}` });
     }
     function pauseTimer(notify = true) { _timer.running = false; if (_timer.iv) { clearInterval(_timer.iv); _timer.iv = null; } updateTimerUI(); if (notify) sendHeartbeat(); }
+    function openSegBuilder() {
+        if (typeof FocusSegments === 'undefined') return;
+        FocusSegments.openBuilder({
+            totalMin: _timer.focusMin || 60,
+            currentPlan: _timer.segPlan,
+            templatesKey: `thrive_u_seg_tpls_${_profile?.userId || 'utkarsh'}`,
+            onApply: plan => {
+                _timer.segPlan = plan; _timer.segIdx = 0; _timer.afterBreakNextSeg = false;
+                setTimerMode('focus', plan.segments[0].min);
+                updateTimerUI();
+                toast(`Segments ready: ${plan.segments.length} blocks`);
+            },
+            onClear: () => {
+                _timer.segPlan = null; _timer.segIdx = 0; _timer.afterBreakNextSeg = false;
+                setTimerMode('focus', _timer.focusMin || 25);
+                updateTimerUI();
+                toast('Switched to single timer');
+            }
+        });
+    }
     async function completeTimer() {
         pauseTimer(false); playChime();
+        if (_timer.mode === 'focus' && _timer.segPlan && _timer.segPlan.segments.length && typeof FocusSegments !== 'undefined') {
+            const plan = _timer.segPlan, idx = _timer.segIdx, seg = plan.segments[idx];
+            const isLast = idx >= plan.segments.length - 1;
+            const elapsedMin = Math.max(1, Math.round((_timer.totalSec - Math.max(0, _timer.remaining)) / 60) || seg.min);
+            const fallbackTask = document.getElementById('u-f-task')?.value.trim() || 'Deep Focus';
+            FocusSegments.openCheckpoint({
+                seg, idx, total: plan.segments.length, isLast,
+                nextSeg: !isLast ? plan.segments[idx + 1] : null,
+                offerBreak: plan.offerBreak !== false,
+                onExtend5: () => { _timer.remaining += 300; _timer.totalSec += 300; startTimer(); toast('+5m added to segment'); },
+                onBreak: async brkMin => {
+                    const entry = { id: 'up_' + Date.now(), date: todayStr(), durationMin: elapsedMin, task: fallbackTask, completedAt: Date.now(), segmentIndex: idx + 1, segmentTotal: plan.segments.length };
+                    _data.pomodoro.unshift(entry); saveLocal(true);
+                    plan.results[idx] = { ...entry, goalDone: false };
+                    renderFocusStats(); hydrateWidget('pulse');
+                    await sendHeartbeat({ emoji: '☕', text: `logged ${elapsedMin}m (Seg ${idx+1}/${plan.segments.length})` });
+                    await fetchSquad();
+                    _timer.segIdx = idx + 1; _timer.afterBreakNextSeg = true;
+                    setTimerMode('short', brkMin); startTimer();
+                },
+                onAnswer: async (goalDone, carry) => {
+                    const entry = {
+                        id: 'up_' + Date.now(), date: todayStr(), durationMin: elapsedMin,
+                        task: fallbackTask, completedAt: Date.now(),
+                        goalDone: !!(goalDone && seg.goal),
+                        segmentGoal: seg.goal || '',
+                        segmentIndex: idx + 1, segmentTotal: plan.segments.length
+                    };
+                    _data.pomodoro.unshift(entry); saveLocal(true);
+                    plan.results[idx] = entry;
+                    if (goalDone && _prefs.confetti && typeof UAddons !== 'undefined') UAddons.burstConfetti();
+                    toast(goalDone && seg.goal ? `✓ Goal hit: ${seg.goal} (+${elapsedMin}m)` : `Logged +${elapsedMin}m`);
+                    renderFocusStats(); hydrateWidget('pulse');
+                    await sendHeartbeat({
+                        emoji: goalDone && seg.goal ? '🎯' : '✅',
+                        text: goalDone && seg.goal ? `hit goal: ${seg.goal} (${elapsedMin}m)` : `logged ${elapsedMin}m • ${fallbackTask}`
+                    });
+                    await fetchSquad();
+                    if (isLast) {
+                        const results = [...plan.results], totM = results.reduce((s, r) => s + (r?.durationMin || 0), 0);
+                        _timer.segPlan = null; _timer.segIdx = 0; _timer.afterBreakNextSeg = false;
+                        FocusSegments.openSummary({ results, totalMin: totM });
+                        setTimerMode('short', 5);
+                        if (_prefs.autoBreak) startTimer();
+                    } else {
+                        if (carry && seg.goal && plan.segments[idx + 1] && !plan.segments[idx + 1].goal) {
+                            plan.segments[idx + 1].goal = seg.goal;
+                        }
+                        _timer.segIdx = idx + 1;
+                        setTimerMode('focus', plan.segments[idx + 1].min);
+                        if (plan.autoNext !== false) startTimer();
+                    }
+                    updateTimerUI();
+                }
+            });
+            return;
+        }
         if (_timer.mode === 'focus') {
             const elapsedMin = Math.max(1, Math.round((_timer.totalSec - Math.max(0, _timer.remaining)) / 60));
             const task = document.getElementById('u-f-task')?.value.trim() || 'Deep Focus';
@@ -786,7 +875,15 @@ const ThriveU = (() => {
             await sendHeartbeat({ emoji: '✅', text: `logged ${elapsedMin}m • ${task}` });
             await fetchSquad();
             return;
-        } else { toast('Break done — ready!'); setTimerMode('focus', _timer.focusMin); }
+        } else {
+            if (_timer.afterBreakNextSeg && _timer.segPlan && _timer.segPlan.segments[_timer.segIdx]) {
+                _timer.afterBreakNextSeg = false;
+                toast('Breather done — next segment!');
+                setTimerMode('focus', _timer.segPlan.segments[_timer.segIdx].min);
+            } else {
+                toast('Break done — ready!'); setTimerMode('focus', _timer.focusMin);
+            }
+        }
         renderFocusStats(); hydrateWidget('pulse'); fetchSquad();
     }
     function updateTimerUI() {
@@ -803,6 +900,20 @@ const ThriveU = (() => {
         document.getElementById('u-arc-fill')?.setAttribute('stroke-dashoffset', (779.11 * (1 - pct)).toFixed(2));
         const lf = document.getElementById('u-flin-fill'); if (lf) lf.style.width = `${Math.round(pct * 100)}%`;
         document.getElementById('u-fstack')?.classList.toggle('hidden', _prefs.timerStyle !== 'stacked');
+        const sb = document.getElementById('u-f-seg-btn');
+        if (sb) {
+            const hasSeg = !!(_timer.segPlan && _timer.segPlan.segments.length);
+            sb.classList.toggle('active', hasSeg);
+            sb.textContent = hasSeg ? `▤ Segs (${_timer.segIdx+1}/${_timer.segPlan.segments.length})` : '▤ Segments';
+        }
+        if (typeof FocusSegments !== 'undefined') {
+            FocusSegments.renderStrip(
+                document.getElementById('u-f-seg-strip'),
+                _timer.mode === 'focus' ? _timer.segPlan : null,
+                _timer.segIdx, pct,
+                { onEdit: openSegBuilder, onClear: () => { _timer.segPlan=null; _timer.segIdx=0; updateTimerUI(); toast('Cleared segments'); } }
+            );
+        }
         const ff = document.getElementById('u-fflip');
         if (ff) {
             const isFlip = _prefs.timerStyle === 'flip';
@@ -822,7 +933,7 @@ const ThriveU = (() => {
             sp.innerHTML = st.last7.map((x,i)=>`<div class="${i===6?'today':''}" title="${x.mins}m"><i style="height:${x.mins?Math.max(12,Math.round(x.mins/mx*100)):6}%"></i><span>${x.label}</span></div>`).join('');
         }
         const log = document.getElementById('u-f-log');
-        if (log) log.innerHTML = st.todayLog.map(l=>`<div class="u-log-row"><span>${esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small class="u-muted">Finish a focus block to log it here.</small>';
+        if (log) log.innerHTML = st.todayLog.map(l=>`<div class="u-log-row"><span>${typeof FocusSegments!=='undefined'?FocusSegments.renderLogTaskHTML(l):esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small class="u-muted">Finish a focus block to log it here.</small>';
     }
 
     /* ===== GOALS & CALENDAR ===== */
@@ -1173,8 +1284,9 @@ const ThriveU = (() => {
             const iv=setInterval(()=>{ const o=document.getElementById('ubm-o'); if(!o){clearInterval(iv);return;} s--; if(s<=0){st=(st+1)%4;s=4;b.querySelector('#ubm-l').textContent=ps[st][0];o.classList.toggle('expand',ps[st][1]);} o.textContent=String(s); },1000);
             b.querySelector('#ubm-c').onclick=()=>{clearInterval(iv);closeModal();};
         });
-        document.querySelectorAll('#u-fpresets button[data-m]').forEach(b => b.onclick = () => setTimerMode('focus', +b.dataset.m));
-        document.getElementById('u-fcustom-btn').onclick = () => { const n = +prompt('Custom focus minutes (5–180):', String(_timer.focusMin)); if (n >= 5 && n <= 180) setTimerMode('focus', n); };
+        document.querySelectorAll('#u-fpresets button[data-m]').forEach(b => b.onclick = () => { _timer.segPlan = null; _timer.segIdx = 0; setTimerMode('focus', +b.dataset.m); });
+        document.getElementById('u-fcustom-btn').onclick = () => { const n = +prompt('Custom focus minutes (5–180):', String(_timer.focusMin)); if (n >= 5 && n <= 180) { _timer.segPlan = null; _timer.segIdx = 0; setTimerMode('focus', n); } };
+        document.getElementById('u-f-seg-btn')?.addEventListener('click', openSegBuilder);
         document.querySelectorAll('#u-f-labels button').forEach(b => b.onclick = () => { document.getElementById('u-f-task').value = b.textContent; });
         document.getElementById('u-f-toggle').onclick = toggleTimer;
         document.getElementById('u-f-reset').onclick = () => { pauseTimer(true); _timer.remaining=_timer.totalSec; _timer.drifts=0; document.getElementById('u-f-drift-c').textContent='0'; updateTimerUI(); };

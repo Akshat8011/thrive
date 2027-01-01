@@ -339,7 +339,7 @@ const ThriveDesk = (() => {
         mode: 'focus', focusMin: 25, totalSec: 25 * 60, remaining: 25 * 60,
         running: false, interval: null, session: 1, sessionsToday: 0,
         minsToday: 0, streak: 0, fruitId: 'apple', fruitProgressMin: 0, collection: {},
-        todayLog: []
+        todayLog: [], segPlan: null, segIdx: 0, afterBreakNextSeg: false
     };
 
     let _breathRunning = false, _breathTimer = null;
@@ -1379,8 +1379,89 @@ const ThriveDesk = (() => {
         const dc = document.getElementById('focus-distract-count'); if (dc) dc.textContent = '0';
         updatePomoUI();
     }
+    function openTabletSegBuilder() {
+        if (typeof FocusSegments === 'undefined') return;
+        FocusSegments.openBuilder({
+            totalMin: _pomo.focusMin || 60,
+            currentPlan: _pomo.segPlan,
+            templatesKey: 'thrive_ak_seg_tpls_v1',
+            onApply: plan => {
+                _pomo.segPlan = plan; _pomo.segIdx = 0; _pomo.afterBreakNextSeg = false;
+                setPomoMode('focus', plan.segments[0].min);
+                updatePomoUI();
+                toast(`Segments ready: ${plan.segments.length} blocks`);
+            },
+            onClear: () => {
+                _pomo.segPlan = null; _pomo.segIdx = 0; _pomo.afterBreakNextSeg = false;
+                setPomoMode('focus', _pomo.focusMin || 25);
+                updatePomoUI();
+                toast('Switched to single timer');
+            }
+        });
+    }
     async function completePomo() {
         pausePomo(); playChime();
+        if (_pomo.mode === 'focus' && _pomo.segPlan && _pomo.segPlan.segments.length && typeof FocusSegments !== 'undefined') {
+            const plan = _pomo.segPlan, idx = _pomo.segIdx, seg = plan.segments[idx];
+            const isLast = idx >= plan.segments.length - 1;
+            const elapsedMin = Math.max(1, Math.round((_pomo.totalSec - Math.max(0, _pomo.remaining)) / 60) || seg.min);
+            const fallbackTask = document.getElementById('focus-task-input')?.value?.trim() || 'Deep Focus';
+            FocusSegments.openCheckpoint({
+                seg, idx, total: plan.segments.length, isLast,
+                nextSeg: !isLast ? plan.segments[idx + 1] : null,
+                offerBreak: plan.offerBreak !== false,
+                onExtend5: () => { _pomo.remaining += 300; _pomo.totalSec += 300; startPomo(); toast('+5m added to segment'); },
+                onBreak: async brkMin => {
+                    const entry = { id: 'pd_' + Date.now(), date: todayLocal(), durationMin: elapsedMin, duration: elapsedMin * 60, task: fallbackTask, completedAt: Date.now(), segmentIndex: idx + 1, segmentTotal: plan.segments.length };
+                    await dbPut('pomodoro', entry);
+                    _pomo.todayLog = [entry, ...(_pomo.todayLog || [])];
+                    _pomo.sessionsToday++; _pomo.minsToday += elapsedMin; _pomo.fruitProgressMin += elapsedMin;
+                    plan.results[idx] = { ...entry, goalDone: false };
+                    flushVault(false).catch(() => {});
+                    await sendSquadHeartbeat({ emoji: '☕', text: `logged ${elapsedMin}m (Seg ${idx+1}/${plan.segments.length})` });
+                    fetchSquadData();
+                    _pomo.segIdx = idx + 1; _pomo.afterBreakNextSeg = true;
+                    setPomoMode('short', brkMin); startPomo(); renderGarden();
+                },
+                onAnswer: async (goalDone, carry) => {
+                    const entry = {
+                        id: 'pd_' + Date.now(), date: todayLocal(), durationMin: elapsedMin, duration: elapsedMin * 60,
+                        task: fallbackTask, completedAt: Date.now(),
+                        goalDone: !!(goalDone && seg.goal),
+                        segmentGoal: seg.goal || '',
+                        segmentIndex: idx + 1, segmentTotal: plan.segments.length
+                    };
+                    await dbPut('pomodoro', entry);
+                    _pomo.todayLog = [entry, ...(_pomo.todayLog || [])];
+                    _pomo.sessionsToday++; _pomo.minsToday += elapsedMin; _pomo.fruitProgressMin += elapsedMin;
+                    plan.results[idx] = entry;
+                    flushVault(false).catch(() => {});
+                    if (goalDone && _prefs.confetti && typeof TabletAddons !== 'undefined') TabletAddons.burstConfetti();
+                    toast(goalDone && seg.goal ? `✓ Goal hit: ${seg.goal} (+${elapsedMin}m)` : `✅ Saved +${elapsedMin}m focus`);
+                    await sendSquadHeartbeat({
+                        emoji: goalDone && seg.goal ? '🎯' : '✅',
+                        text: goalDone && seg.goal ? `hit goal: ${seg.goal} (${elapsedMin}m)` : `logged ${elapsedMin}m • ${fallbackTask}`
+                    });
+                    fetchSquadData();
+                    if (isLast) {
+                        const results = [...plan.results], totM = results.reduce((s, r) => s + (r?.durationMin || 0), 0);
+                        _pomo.segPlan = null; _pomo.segIdx = 0; _pomo.afterBreakNextSeg = false;
+                        FocusSegments.openSummary({ results, totalMin: totM });
+                        setPomoMode('short', _prefs.shortBreakMin || 5);
+                        if (_prefs.autoBreak) startPomo();
+                    } else {
+                        if (carry && seg.goal && plan.segments[idx + 1] && !plan.segments[idx + 1].goal) {
+                            plan.segments[idx + 1].goal = seg.goal;
+                        }
+                        _pomo.segIdx = idx + 1;
+                        setPomoMode('focus', plan.segments[idx + 1].min);
+                        if (plan.autoNext !== false) startPomo();
+                    }
+                    updatePomoUI(); renderGarden();
+                }
+            });
+            return;
+        }
         if (_pomo.mode === 'focus') {
             const elapsedMin = Math.max(1, Math.round((_pomo.totalSec - Math.max(0, _pomo.remaining)) / 60));
             const task = document.getElementById('focus-task-input')?.value?.trim() || 'Deep Focus';
@@ -1412,9 +1493,16 @@ const ThriveDesk = (() => {
             setPomoMode(isLong ? 'long' : 'short', isLong ? (_prefs.longBreakMin || 15) : (_prefs.shortBreakMin || 5));
             if (_prefs.autoBreak) startPomo();
         } else {
-            toast('☕ Break done — ready!');
-            setPomoMode('focus', _pomo.focusMin);
-            if (_prefs.autoFocus) startPomo();
+            if (_pomo.afterBreakNextSeg && _pomo.segPlan && _pomo.segPlan.segments[_pomo.segIdx]) {
+                _pomo.afterBreakNextSeg = false;
+                toast('☕ Breather done — next segment!');
+                setPomoMode('focus', _pomo.segPlan.segments[_pomo.segIdx].min);
+                if (_pomo.segPlan.autoNext !== false) startPomo();
+            } else {
+                toast('☕ Break done — ready!');
+                setPomoMode('focus', _pomo.focusMin);
+                if (_prefs.autoFocus) startPomo();
+            }
         }
         renderGarden();
     }
@@ -1585,6 +1673,20 @@ const ThriveDesk = (() => {
             qFill.classList.toggle('is-complete', qPct >= 100);
         }
         renderFocusLog();
+        const segBtn = document.getElementById('btn-focus-segments');
+        if (segBtn) {
+            const hasSeg = !!(_pomo.segPlan && _pomo.segPlan.segments.length);
+            segBtn.classList.toggle('active', hasSeg);
+            segBtn.textContent = hasSeg ? `▤ Segs (${_pomo.segIdx + 1}/${_pomo.segPlan.segments.length})` : '▤ Segments';
+        }
+        if (typeof FocusSegments !== 'undefined') {
+            FocusSegments.renderStrip(
+                document.getElementById('focus-seg-strip'),
+                _pomo.mode === 'focus' ? _pomo.segPlan : null,
+                _pomo.segIdx, pct,
+                { onEdit: openTabletSegBuilder, onClear: () => { _pomo.segPlan = null; _pomo.segIdx = 0; updatePomoUI(); toast('Cleared segments'); } }
+            );
+        }
         const rpill = document.getElementById('rail-pomo-pill'); if (rpill) { rpill.textContent = ts; rpill.classList.toggle('hidden', !_pomo.running); }
         const sbp = document.getElementById('sb-pomo-pill'); if (sbp) { sbp.textContent = `${_pomo.mode === 'focus' ? '⏱ Focus' : '☕ Break'} • ${ts}`; sbp.classList.toggle('hidden', !_pomo.running && _pomo.remaining === _pomo.totalSec); }
         set('mini-pomo-time', ts);
@@ -1612,7 +1714,7 @@ const ThriveDesk = (() => {
             const t = item.completedAt ? new Date(item.completedAt) : null;
             const tStr = t ? t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: !_prefs.use24h }) : '';
             const task = item.task || 'Deep Focus';
-            return `<button type="button" class="flog-row" data-log-task="${esc(task)}" title="Tap to reuse label"><span class="flog-task">${esc(task)}</span><span class="flog-meta">${mins}m${tStr ? ' · ' + tStr : ''}</span></button>`;
+            return `<button type="button" class="flog-row" data-log-task="${esc(task)}" title="Tap to reuse label"><span class="flog-task">${typeof FocusSegments !== 'undefined' ? FocusSegments.renderLogTaskHTML(item) : esc(task)}</span><span class="flog-meta">${mins}m${tStr ? ' · ' + tStr : ''}</span></button>`;
         }).join('');
         box.querySelectorAll('.flog-row').forEach(btn => {
             btn.onclick = () => {
@@ -2931,8 +3033,16 @@ const ThriveDesk = (() => {
         const todayLog = (_pomo.todayLog || []).slice(0, 10).map(l => ({
             task: l.task || 'Deep Focus',
             durationMin: parseInt(l.durationMin || Math.round((l.duration || 0) / 60), 10) || 0,
-            completedAt: l.completedAt || 0
+            completedAt: l.completedAt || 0,
+            goalDone: !!l.goalDone,
+            segmentGoal: l.segmentGoal || '',
+            segmentIndex: l.segmentIndex || 0,
+            segmentTotal: l.segmentTotal || 0
         }));
+        const curSeg = (_pomo.segPlan && _pomo.mode === 'focus') ? _pomo.segPlan.segments[_pomo.segIdx] : null;
+        const liveTask = curSeg
+            ? `Seg ${_pomo.segIdx + 1}/${_pomo.segPlan.segments.length}${curSeg.goal ? ' · ' + curSeg.goal : ''}`
+            : ((document.getElementById('focus-task-input')?.value || '').trim() || 'Deep Focus');
         try {
             await fetch('/api/squad/heartbeat', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2947,7 +3057,7 @@ const ThriveDesk = (() => {
                     sessionsToday: _pomo.sessionsToday || 0,
                     streak: _pomo.streak || 0,
                     status,
-                    liveTask: (document.getElementById('focus-task-input')?.value || '').trim() || 'Deep Focus',
+                    liveTask,
                     liveRemainingSec: _pomo.remaining || 0,
                     liveTotalSec: _pomo.totalSec || 0,
                     todayLog,
@@ -3030,7 +3140,7 @@ const ThriveDesk = (() => {
             const mp = Math.min(100, Math.round(((m.minsToday||0)/Math.max(1, m.dailyQuotaMin||240))*100));
             const circ = 188.5, off = (circ*(1 - mp/100)).toFixed(2);
             const st = m.isLive ? `● FOCUSING${m.liveTask ? ' · ' + m.liveTask : ''} · ${fmtMMSS(m.liveRemainingSec||0)} left` : (m.status === 'paused' ? 'Paused timer' : (m.status === 'break' ? 'On break' : (m.minsToday ? 'Active today' : 'Idle')));
-            const logs = (m.todayLog || []).slice(0, 4).map(l => `<div class="sq-m-log-row"><span>${esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small style="color:var(--text-3)">No sessions logged today yet.</small>';
+            const logs = (m.todayLog || []).slice(0, 4).map(l => `<div class="sq-m-log-row"><span>${typeof FocusSegments !== 'undefined' ? FocusSegments.renderLogTaskHTML(l) : esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small style="color:var(--text-3)">No sessions logged today yet.</small>';
             return `<div class="desk-card sq-member-card ${m.isLive?'is-live':''}">
                 <div class="sq-m-top">
                     <span class="sq-m-avatar" style="background:${esc(m.avatarColor||'#38BDF8')}">${esc((m.displayName||'U')[0].toUpperCase())}</span>
@@ -3878,7 +3988,8 @@ const ThriveDesk = (() => {
             }
             setPomoMode(b.dataset.fmode);
         });
-        document.querySelectorAll('.fpreset').forEach(b => b.onclick = () => setPomoMode('focus', parseInt(b.dataset.min, 10)));
+        document.querySelectorAll('.fpreset').forEach(b => b.onclick = () => { _pomo.segPlan = null; _pomo.segIdx = 0; setPomoMode('focus', parseInt(b.dataset.min, 10)); });
+        document.getElementById('btn-focus-segments')?.addEventListener('click', openTabletSegBuilder);
         document.getElementById('focus-toggle').onclick = togglePomo;
         document.getElementById('focus-reset').onclick = resetPomo;
         document.getElementById('focus-skip').onclick = completePomo;

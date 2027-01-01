@@ -598,11 +598,18 @@ def _calc_pomo_summary(pomo_list, today_str=None):
         if d == today_str:
             today_mins += m
             today_sessions += 1
-            today_log.append({
+            entry = {
                 "task": str(r.get('task') or 'Deep Focus')[:48],
                 "durationMin": m,
                 "completedAt": int(r.get('completedAt') or 0)
-            })
+            }
+            if r.get('goalDone') and r.get('segmentGoal'):
+                entry["goalDone"] = True
+                entry["segmentGoal"] = str(r.get('segmentGoal'))[:48]
+            if r.get('segmentTotal'):
+                entry["segmentIndex"] = int(r.get('segmentIndex') or 0)
+                entry["segmentTotal"] = int(r.get('segmentTotal') or 0)
+            today_log.append(entry)
     last7 = []
     try:
         base = datetime.strptime(today_str, '%Y-%m-%d')
@@ -636,7 +643,14 @@ def _merge_today_logs(a_list, b_list):
             if dm <= 0:
                 continue
             key = f"{ts}_{task}_{dm}" if ts else f"{task}_{dm}_{len(seen)}"
-            seen[key] = {"task": task, "durationMin": dm, "completedAt": ts}
+            entry = {"task": task, "durationMin": dm, "completedAt": ts}
+            if item.get('goalDone') and item.get('segmentGoal'):
+                entry["goalDone"] = True
+                entry["segmentGoal"] = str(item.get('segmentGoal'))[:48]
+            if item.get('segmentTotal'):
+                entry["segmentIndex"] = int(item.get('segmentIndex') or 0)
+                entry["segmentTotal"] = int(item.get('segmentTotal') or 0)
+            seen[key] = entry
     out = list(seen.values())
     out.sort(key=lambda x: x.get('completedAt') or 0, reverse=True)
     return out[:12]

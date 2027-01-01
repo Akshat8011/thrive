@@ -314,7 +314,10 @@
                             <button type="button" data-m="60">60m</button>
                             <button type="button" data-m="90">90m</button>
                             <button type="button" id="u-fcustom-btn">Custom</button>
+                            <button type="button" class="fseg-btn" id="u-f-seg-btn" title="Divide timer into segments with goals">▤ Segments</button>
                         </div>
+
+                        <div id="u-f-seg-strip" class="fseg-strip hidden"></div>
 
                         <div class="u-fcontrols">
                             <button type="button" class="u-ctrl" id="u-f-reset" title="Reset (R)">↺</button>
@@ -721,6 +724,7 @@
     </div>
 
     <script src="/js/pwa_install.js" defer></script>
+    <script src="/js/focus_segments.js" defer></script>
     <script src="/js/utkarsh_addons.js" defer></script>
     <script src="/js/utkarsh.js" defer></script>
     <script>
