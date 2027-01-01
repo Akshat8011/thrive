@@ -992,7 +992,10 @@ def _build_squad_response(safe_room, data, today_str, now_ms, storage_override=N
         "liveCount": live_count,
         "members": members_out,
         "feed": (data.get('feed') or [])[-30:][::-1],
-        "cheers": (data.get('cheers') or [])[-25:][::-1]
+        "cheers": (data.get('cheers') or [])[-25:][::-1],
+        "battle": data.get('battle') if isinstance(data.get('battle'), dict) else {"title": "8h Combined Boss Fight", "targetMin": 480, "mode": "combined", "date": today_str},
+        "sprint": data.get('sprint') if isinstance(data.get('sprint'), dict) else None,
+        "pacts": (data.get('pacts') or [])[:12]
     }
 
 @app.route('/api/squad/<room_id>', methods=['GET'])
@@ -1181,6 +1184,87 @@ def squad_cheer():
         return _no_store(jsonify(payload))
     except Exception as e:
         return _no_store(jsonify({"status": "error", "message": str(e)})), 500
+
+@app.route('/api/squad/battle', methods=['POST'])
+def squad_battle():
+    req = request.get_json(silent=True) or {}
+    room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
+    title = str(req.get('title') or '8h Combined Boss Fight').strip()[:48] or '8h Combined Boss Fight'
+    target_min = max(30, min(1440, int(req.get('targetMin') or 480)))
+    mode = req.get('mode') if req.get('mode') in ('combined', 'race') else 'combined'
+    today_str = _valid_date_str(req.get('todayDate'), _today_ist())
+    now_ms = int(time.time() * 1000)
+    squad = _ensure_room_defaults(room_id, today_str)
+    squad['battle'] = {"title": title, "targetMin": target_min, "mode": mode, "date": today_str, "updatedAtMs": now_ms}
+    by = str(req.get('byName') or 'Squad')[:24]
+    feed = list(squad.get('feed') or [])
+    feed.append({"id": f"ev_{now_ms}_{secrets.token_hex(2)}", "userId": _safe_id(req.get('userId') or 'akshat'), "name": by, "color": "#F59E0B", "emoji": "⚔️", "text": f"set battle: {title} ({target_min}m)", "ts": now_ms})
+    squad['feed'] = feed[-30:]
+    storage = _write_vault_raw(f'squad::{room_id}', squad)
+    return _no_store(jsonify(_build_squad_response(room_id, squad, today_str, now_ms, storage)))
+
+@app.route('/api/squad/sprint', methods=['POST'])
+def squad_sprint():
+    req = request.get_json(silent=True) or {}
+    room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
+    user_id = _safe_id(req.get('userId') or 'akshat', 'akshat')
+    name = str(req.get('displayName') or user_id.capitalize())[:24]
+    action = str(req.get('action') or 'start')
+    today_str = _valid_date_str(req.get('todayDate'), _today_ist())
+    now_ms = int(time.time() * 1000)
+    squad = _ensure_room_defaults(room_id, today_str)
+    feed = list(squad.get('feed') or [])
+    col = (squad['members'].get(user_id) or {}).get('avatarColor') or ('#A855F7' if user_id.startswith('akshat') else '#10B981')
+
+    if action == 'clear':
+        squad['sprint'] = None
+    elif action == 'join' and isinstance(squad.get('sprint'), dict):
+        sp = dict(squad['sprint'])
+        joined = list(sp.get('joined') or [])
+        if user_id not in joined:
+            joined.append(user_id)
+        sp['joined'] = joined
+        squad['sprint'] = sp
+        feed.append({"id": f"ev_{now_ms}_{secrets.token_hex(2)}", "userId": user_id, "name": name, "color": col, "emoji": "🤝", "text": f"joined {sp.get('minutes', 25)}m joint sprint!", "ts": now_ms})
+    else:
+        mins = max(5, min(180, int(req.get('minutes') or 25)))
+        task = str(req.get('task') or 'Joint Focus Sprint').strip()[:40]
+        squad['sprint'] = {"id": f"sp_{now_ms}", "hostId": user_id, "hostName": name, "minutes": mins, "task": task, "createdAtMs": now_ms, "expiresAtMs": now_ms + (mins + 15) * 60 * 1000, "joined": [user_id]}
+        feed.append({"id": f"ev_{now_ms}_{secrets.token_hex(2)}", "userId": user_id, "name": name, "color": col, "emoji": "🤝", "text": f"invited squad to {mins}m sprint: {task}", "ts": now_ms})
+    squad['feed'] = feed[-30:]
+    storage = _write_vault_raw(f'squad::{room_id}', squad)
+    return _no_store(jsonify(_build_squad_response(room_id, squad, today_str, now_ms, storage)))
+
+@app.route('/api/squad/pact', methods=['POST'])
+def squad_pact():
+    req = request.get_json(silent=True) or {}
+    room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
+    user_id = _safe_id(req.get('userId') or 'akshat', 'akshat')
+    action = str(req.get('action') or 'add')
+    today_str = _valid_date_str(req.get('todayDate'), _today_ist())
+    now_ms = int(time.time() * 1000)
+    squad = _ensure_room_defaults(room_id, today_str)
+    pacts = [p for p in (squad.get('pacts') or []) if isinstance(p, dict)]
+
+    if action == 'add':
+        title = str(req.get('title') or '').strip()[:64]
+        if title:
+            pacts.insert(0, {"id": f"pc_{now_ms}_{secrets.token_hex(2)}", "title": title, "done": {}, "createdBy": user_id, "createdAtMs": now_ms})
+    elif action == 'toggle':
+        pid = str(req.get('id') or '')
+        for p in pacts:
+            if p.get('id') == pid:
+                done = dict(p.get('done') or {})
+                done[user_id] = not bool(done.get(user_id))
+                p['done'] = done
+                break
+    elif action == 'delete':
+        pid = str(req.get('id') or '')
+        pacts = [p for p in pacts if p.get('id') != pid]
+
+    squad['pacts'] = pacts[:12]
+    storage = _write_vault_raw(f'squad::{room_id}', squad)
+    return _no_store(jsonify(_build_squad_response(room_id, squad, today_str, now_ms, storage)))
 
 @app.route('/api/vapid_public_key', methods=['GET'])
 def get_vapid_key():

@@ -390,7 +390,8 @@
                         </div>
                         <div class="u-squad-hero-actions">
                             <span class="u-live-badge"><i class="u-pulse-dot"></i> Live</span>
-                            <button type="button" class="u-chip-btn" id="u-sq-invite">Copy Invite</button>
+                            <button type="button" class="u-chip-btn" id="u-sq-report">📋 Report</button>
+                            <button type="button" class="u-chip-btn" id="u-sq-invite">Invite</button>
                             <button type="button" class="u-chip-btn" id="u-sq-refresh">↻ Sync</button>
                             <a href="/tablet" class="u-chip-btn">Akshat’s Desk ↗</a>
                         </div>
@@ -404,7 +405,9 @@
                     <div id="u-sq-my-color"></div>
                 </div>
 
+                <div id="u-sq-power-row"></div>
                 <div class="u-squad-members" id="u-sq-members"></div>
+                <div id="u-sq-pacts-box"></div>
 
                 <div class="u-squad-bottom">
                     <div class="u-card">
@@ -518,6 +521,14 @@
                     <button type="button" class="u-link" id="us-surprise">🎲 Surprise</button>
                 </div>
                 <div class="u-seg-wrap" id="u-combos"></div>
+
+                <label class="u-dlbl">Focus Mode Profiles</label>
+                <div class="u-seg-wrap" id="u-studio-profiles">
+                    <button type="button" data-prof="exam">🎯 Exam Mode</button>
+                    <button type="button" data-prof="code">💻 Deep Coding</button>
+                    <button type="button" data-prof="calm">🌿 Calm Study</button>
+                    <button type="button" data-prof="night">🌙 Night Owl</button>
+                </div>
 
                 <label class="u-dlbl">16 Themes</label>
                 <div class="u-seg" id="u-theme-filter">
@@ -727,6 +738,7 @@
     <script src="/js/pwa_install.js" defer></script>
     <script src="/js/celebration.js" defer></script>
     <script src="/js/squad_enhance.js" defer></script>
+    <script src="/js/squad_power.js" defer></script>
     <script src="/js/focus_segments.js" defer></script>
     <script src="/js/utkarsh_addons.js" defer></script>
     <script src="/js/utkarsh.js" defer></script>

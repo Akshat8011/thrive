@@ -3315,17 +3315,19 @@ const ThriveDesk = (() => {
         const tgt = document.getElementById('sq-cheer-target'); if (tgt && other) tgt.textContent = `to ${other.displayName}`;
         const mWrap = document.getElementById('sq-members');
         const driftSec = Math.max(0, Math.floor((Date.now() - (d._recvAt || Date.now())) / 1000));
+        const mvpId = typeof SquadPower !== 'undefined' ? SquadPower.weeklyMvpId(members) : '';
         if (mWrap) mWrap.innerHTML = members.map(m => {
             const mp = Math.min(100, Math.round(((m.minsToday||0)/Math.max(1, m.dailyQuotaMin||240))*100));
             const circ = 188.5, off = (circ*(1 - mp/100)).toFixed(2);
             const liveM = m.isLive ? { ...m, liveRemainingSec: Math.max(0, (m.liveRemainingSec || 0) - driftSec) } : m;
             const p = typeof SquadUI !== 'undefined' ? SquadUI.presenceInfo(liveM) : { cls: m.isLive ? 'live' : 'offline', pill: m.isLive ? '● LIVE' : '○ OFFLINE', text: m.isLive ? 'Focusing' : 'Idle' };
+            const pace = typeof SquadPower !== 'undefined' ? SquadPower.paceText(m) : '';
             const logs = (m.todayLog || []).slice(0, 4).map(l => `<div class="sq-m-log-row"><span>${typeof FocusSegments !== 'undefined' ? FocusSegments.renderLogTaskHTML(l) : esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small style="color:var(--text-3)">No sessions logged today yet.</small>';
             return `<div class="desk-card sq-member-card ${m.isLive?'is-live':''}" style="border-top:3px solid ${esc(m.avatarColor||'#10B981')}">
                 <div class="sq-m-top">
                     <span class="sq-m-avatar" style="background:${esc(m.avatarColor||'#10B981')}">${esc((m.displayName||'U')[0].toUpperCase())}</span>
                     <div class="sq-m-info">
-                        <h3>${esc(m.displayName)} ${m.userId==='akshat'?'<span class="badge">You</span>':''} <span class="sqe-presence-pill ${p.cls}">${p.pill}</span></h3>
+                        <h3>${mvpId===m.userId?'👑 ':''}${esc(m.displayName)} ${m.userId==='akshat'?'<span class="badge">You</span>':''} <span class="sqe-presence-pill ${p.cls}">${p.pill}</span></h3>
                         <div class="sq-m-status ${m.isLive?'live':''}">${esc(p.text)}</div>
                     </div>
                     <div class="sq-m-ring">
@@ -3342,9 +3344,37 @@ const ThriveDesk = (() => {
                     <div><b>${m.sessionsToday||0}</b><small>Sessions</small></div>
                     <div><b>${m.streak||0}d</b><small>Streak</small></div>
                 </div>
+                ${pace ? `<small style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text-3)">${esc(pace)}</small>` : ''}
                 <div class="sq-m-logs">${logs}</div>
             </div>`;
         }).join('');
+        if (typeof SquadPower !== 'undefined') {
+            SquadPower.renderPowerRow(document.getElementById('sq-power-row'), d, {
+                myId: 'akshat',
+                onSetBattle: async cfg => {
+                    try { const r = await fetch('/api/squad/battle', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ roomId:SQUAD_ROOM, userId:'akshat', byName:_prefs.owner||'Akshat', todayDate:todayLocal(), ...cfg }) }); if (r.ok) applySquadPayload(await r.json()); toast(`Battle set: ${cfg.title}`); } catch {}
+                },
+                onSprint: async (action, minutes) => {
+                    try {
+                        const task = (document.getElementById('focus-task-input')?.value || '').trim() || 'Joint Focus Sprint';
+                        const r = await fetch('/api/squad/sprint', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ roomId:SQUAD_ROOM, userId:'akshat', displayName:_prefs.owner||'Akshat', action, minutes, task, todayDate:todayLocal() }) });
+                        if (r.ok) applySquadPayload(await r.json());
+                        if (action === 'start' || action === 'join') {
+                            switchView('focus');
+                            setPomoMode('focus', minutes);
+                            startPomo();
+                            toast(`🤝 ${minutes}m Joint Sprint started!`);
+                        } else toast('Sprint ended');
+                    } catch {}
+                }
+            });
+            SquadPower.renderPacts(document.getElementById('sq-pacts-box'), d, {
+                myId: 'akshat',
+                onPact: async (action, id, title) => {
+                    try { const r = await fetch('/api/squad/pact', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ roomId:SQUAD_ROOM, userId:'akshat', action, id, title, todayDate:todayLocal() }) }); if (r.ok) applySquadPayload(await r.json()); } catch {}
+                }
+            });
+        }
         const chart = document.getElementById('sq-h2h-chart');
         if (chart && typeof SquadUI !== 'undefined') SquadUI.renderH2H(chart, m0, m1, _sqH2hMode);
         const feed = document.getElementById('sq-feed');
@@ -4511,6 +4541,10 @@ const ThriveDesk = (() => {
             sendAkCheer('🔥', inp.value.trim()); inp.value = '';
         });
         document.getElementById('btn-sq-refresh')?.addEventListener('click', async () => { await sendSquadHeartbeat(); await fetchSquadData(true); toast('Squad synced'); });
+        document.getElementById('btn-sq-report')?.addEventListener('click', () => {
+            if (typeof SquadPower === 'undefined') return;
+            navigator.clipboard?.writeText(SquadPower.buildDailyReport(_squadData)).then(() => toast('📋 Daily report copied!')).catch(() => toast('Copy unavailable'));
+        });
         document.getElementById('ak-cheer-close')?.addEventListener('click', () => document.getElementById('ak-cheer-banner')?.classList.add('hidden'));
         document.getElementById('tmodal-close').onclick = closeModal;
         document.getElementById('tmodal-backdrop').onclick = e => { if (e.target.id === 'tmodal-backdrop') closeModal(); };

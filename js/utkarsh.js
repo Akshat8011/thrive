@@ -707,14 +707,44 @@ const ThriveU = (() => {
         const other = members.find(m => m.userId !== _profile?.userId) || members[0];
         document.getElementById('u-sq-cheer-target').textContent = other ? `to ${other.displayName}` : '';
         const driftSec = Math.max(0, Math.floor((Date.now() - (data._recvAt || Date.now())) / 1000));
+        const mvpId = typeof SquadPower !== 'undefined' ? SquadPower.weeklyMvpId(members) : '';
         document.getElementById('u-sq-members').innerHTML = members.map(m => {
             const mp = Math.min(100, Math.round(((m.minsToday||0)/Math.max(1,m.dailyQuotaMin||240))*100));
             const circ = 188.5, off = (circ*(1-mp/100)).toFixed(2);
             const liveM = m.isLive ? { ...m, liveRemainingSec: Math.max(0, (m.liveRemainingSec || 0) - driftSec) } : m;
             const p = typeof SquadUI !== 'undefined' ? SquadUI.presenceInfo(liveM) : { cls: m.isLive ? 'live' : 'offline', pill: m.isLive ? '● LIVE' : '○ OFFLINE', text: m.isLive ? 'Focusing' : 'Idle' };
+            const pace = typeof SquadPower !== 'undefined' ? SquadPower.paceText(m) : '';
             const logs = (m.todayLog||[]).slice(0,4).map(l=>`<div class="u-log-row"><span>${typeof FocusSegments!=='undefined'?FocusSegments.renderLogTaskHTML(l):esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small class="u-muted">No sessions logged today yet.</small>';
-            return `<div class="u-member-card ${m.isLive?'is-live':''}" style="border-top:3px solid ${esc(m.avatarColor||'#10B981')}"><div class="u-member-top"><span class="u-avatar lg" style="background:${esc(m.avatarColor||'#10B981')}">${esc((m.displayName||'U')[0].toUpperCase())}</span><div class="u-member-info"><h3>${esc(m.displayName)} ${m.userId===_profile?.userId?'<span class="u-badge">You</span>':''} <span class="sqe-presence-pill ${p.cls}">${p.pill}</span></h3><div class="u-member-status ${m.isLive?'live':''}">${esc(p.text)}</div></div><div class="u-member-ring"><svg viewBox="0 0 70 70" width="70" height="70"><g transform="rotate(-90 35 35)"><circle cx="35" cy="35" r="30" fill="none" stroke="var(--input-bg)" stroke-width="6"/><circle cx="35" cy="35" r="30" fill="none" stroke="${esc(m.avatarColor||'#10B981')}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/></g></svg><span>${mp}%</span></div></div><div class="u-member-stats"><div><b>${fmtMins(m.minsToday)}</b><small>Logged</small></div><div><b>${fmtMins(m.dailyQuotaMin)}</b><small>Quota</small></div><div><b>${m.sessionsToday||0}</b><small>Sessions</small></div><div><b>${m.streak||0}d</b><small>Streak</small></div></div><div class="u-log-list">${logs}</div></div>`;
+            return `<div class="u-member-card ${m.isLive?'is-live':''}" style="border-top:3px solid ${esc(m.avatarColor||'#10B981')}"><div class="u-member-top"><span class="u-avatar lg" style="background:${esc(m.avatarColor||'#10B981')}">${esc((m.displayName||'U')[0].toUpperCase())}</span><div class="u-member-info"><h3>${mvpId===m.userId?'👑 ':''}${esc(m.displayName)} ${m.userId===_profile?.userId?'<span class="u-badge">You</span>':''} <span class="sqe-presence-pill ${p.cls}">${p.pill}</span></h3><div class="u-member-status ${m.isLive?'live':''}">${esc(p.text)}</div></div><div class="u-member-ring"><svg viewBox="0 0 70 70" width="70" height="70"><g transform="rotate(-90 35 35)"><circle cx="35" cy="35" r="30" fill="none" stroke="var(--input-bg)" stroke-width="6"/><circle cx="35" cy="35" r="30" fill="none" stroke="${esc(m.avatarColor||'#10B981')}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${off}"/></g></svg><span>${mp}%</span></div></div><div class="u-member-stats"><div><b>${fmtMins(m.minsToday)}</b><small>Logged</small></div><div><b>${fmtMins(m.dailyQuotaMin)}</b><small>Quota</small></div><div><b>${m.sessionsToday||0}</b><small>Sessions</small></div><div><b>${m.streak||0}d</b><small>Streak</small></div></div>${pace?`<small class="u-muted mono">${esc(pace)}</small>`:''}<div class="u-log-list">${logs}</div></div>`;
         }).join('');
+        if (typeof SquadPower !== 'undefined' && _profile) {
+            const room = _profile.roomId || 'akshat-utkarsh';
+            SquadPower.renderPowerRow(document.getElementById('u-sq-power-row'), data, {
+                myId: _profile.userId,
+                onSetBattle: async cfg => {
+                    try { const r = await fetch('/api/squad/battle', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ roomId:room, userId:_profile.userId, byName:_profile.displayName, todayDate:todayStr(), ...cfg }) }); if (r.ok) applySquadPayload(await r.json()); toast(`Battle set: ${cfg.title}`); } catch {}
+                },
+                onSprint: async (action, minutes) => {
+                    try {
+                        const task = (document.getElementById('u-f-task')?.value || '').trim() || 'Joint Focus Sprint';
+                        const r = await fetch('/api/squad/sprint', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ roomId:room, userId:_profile.userId, displayName:_profile.displayName, action, minutes, task, todayDate:todayStr() }) });
+                        if (r.ok) applySquadPayload(await r.json());
+                        if (action === 'start' || action === 'join') {
+                            switchView('focus');
+                            setTimerMode('focus', minutes);
+                            startTimer();
+                            toast(`🤝 ${minutes}m Joint Sprint started!`);
+                        } else toast('Sprint ended');
+                    } catch {}
+                }
+            });
+            SquadPower.renderPacts(document.getElementById('u-sq-pacts-box'), data, {
+                myId: _profile.userId,
+                onPact: async (action, id, title) => {
+                    try { const r = await fetch('/api/squad/pact', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ roomId:room, userId:_profile.userId, action, id, title, todayDate:todayStr() }) }); if (r.ok) applySquadPayload(await r.json()); } catch {}
+                }
+            });
+        }
         if (typeof SquadUI !== 'undefined') {
             SquadUI.renderH2H(document.getElementById('u-sq-chart'), m0, m1, _sqH2hMode);
             SquadUI.renderFeed(document.getElementById('u-sq-feed'), data.feed, data.serverNowMs, _profile?.userId);
@@ -1416,6 +1446,22 @@ const ThriveU = (() => {
         document.querySelectorAll('.u-cheer-quick button').forEach(b => b.onclick = () => sendCheer(b.dataset.em, b.dataset.msg));
         document.getElementById('u-cheer-form').onsubmit = e => { e.preventDefault(); const i=document.getElementById('u-cheer-inp'); sendCheer('🔥', i.value.trim()); i.value=''; };
         document.getElementById('u-sq-refresh').onclick = async () => { await sendHeartbeat(); await fetchSquad(true); toast(_squadWarn ? 'Synced (⚠ check cloud DB)' : 'Squad synced'); };
+        document.getElementById('u-sq-report')?.addEventListener('click', () => {
+            if (typeof SquadPower === 'undefined') return;
+            navigator.clipboard?.writeText(SquadPower.buildDailyReport(_squadData)).then(() => toast('📋 Daily report copied!')).catch(() => toast('Copy unavailable'));
+        });
+        const PROFILES = {
+            exam:  { theme:'oled',   accent:'#38BDF8', backdrop:'none',      material:'outline', font:'clean',   clockStyle:'mono',     timerStyle:'minimal', focusAtmo:'oled' },
+            code:  { theme:'tokyo',  accent:'#7AA2F7', backdrop:'grid',      material:'solid',   font:'mono',    clockStyle:'matrix',   timerStyle:'matrix',  focusAtmo:'ink' },
+            calm:  { theme:'sage',   accent:'#2E6F5E', backdrop:'horizon',   material:'elevated',font:'serif',   clockStyle:'editorial',timerStyle:'ring',    focusAtmo:'warm' },
+            night: { theme:'amber',  accent:'#F59E0B', backdrop:'glow',      material:'solid',   font:'display', clockStyle:'flip',     timerStyle:'stacked', focusAtmo:'oled' }
+        };
+        document.querySelectorAll('#u-studio-profiles button').forEach(b => b.onclick = () => {
+            const p = PROFILES[b.dataset.prof]; if (!p) return;
+            Object.assign(_prefs, p);
+            saveLocal(); applyPrefs(); renderStudioControls(); renderGrid();
+            toast(`Profile: ${b.textContent.trim()}`);
+        });
         document.getElementById('u-sq-invite').onclick = () => navigator.clipboard?.writeText(`${location.origin}/utkarsh`).then(() => toast('Invite link copied!')).catch(() => toast(location.href));
         document.getElementById('u-cheer-close').onclick = () => document.getElementById('u-cheer-banner').classList.add('hidden');
 
