@@ -53,9 +53,9 @@ app.register_blueprint(rss_bp)
 from buy_routes import buy_bp
 app.register_blueprint(buy_bp)
 
-# Fetch Supabase REST API credentials
-SUPABASE_URL = (os.environ.get("SUPABASE_URL") or "").strip().rstrip("/")
-SUPABASE_KEY = (os.environ.get("SUPABASE_KEY") or "").strip()
+# Fetch Supabase REST API credentials (strip accidental quotes or trailing /rest/v1)
+SUPABASE_URL = re.sub(r'/rest/v1/?$', '', (os.environ.get("SUPABASE_URL") or "").strip().strip('"').strip("'").rstrip("/"))
+SUPABASE_KEY = (os.environ.get("SUPABASE_KEY") or "").strip().strip('"').strip("'")
 _supabase_client = None
 _sb_session = None
 _mem_vault = {}
@@ -290,6 +290,7 @@ def get_sync_data(user_id):
 def _read_vault_raw(user_key):
     global _last_storage_mode, _last_storage_err
     if SUPABASE_URL and SUPABASE_KEY:
+        rest_err = ''
         # Fast direct PostgREST GET (avoids supabase-py / httpx EBUSY issues on serverless!)
         try:
             s = _get_sb_session()
@@ -305,23 +306,27 @@ def _read_vault_raw(user_key):
                 if rows and isinstance(rows, list) and rows[0].get('data'):
                     return json.loads(rows[0]['data'])
                 return {}
-            _last_storage_err = f"Supabase read HTTP {r.status_code}"
-            print(f"Supabase REST read status {r.status_code}: {r.text[:200]}")
+            rest_err = f"REST {r.status_code}: {r.text[:160].replace(SUPABASE_KEY, '[key]')}"
+            _last_storage_err = rest_err
+            print(f"Supabase {rest_err}")
         except Exception as e:
-            _last_storage_err = f"Supabase read error: {type(e).__name__}"
-            print(f"Supabase REST read error: {e}")
-        try:
-            supabase = get_supabase_client()
-            if supabase:
-                r = supabase.table('sync_data').select('data').eq('user_id', user_key).execute()
-                _last_storage_mode = 'cloud'
-                _last_storage_err = ''
-                if r.data and len(r.data) > 0:
-                    return json.loads(r.data[0]['data'])
-                return {}
-        except Exception as e:
-            _last_storage_err = f"Supabase client read error: {type(e).__name__}"
-            print(f"Supabase client read error: {e}")
+            rest_err = f"REST error: {type(e).__name__}: {str(e)[:120].replace(SUPABASE_KEY, '[key]')}"
+            _last_storage_err = rest_err
+            print(f"Supabase {rest_err}")
+        # Only fall back to supabase-py for legacy JWT keys (supabase==2.4.5 rejects sb_secret_ keys)
+        if not SUPABASE_KEY.startswith(("sb_secret_", "sb_publishable_")):
+            try:
+                supabase = get_supabase_client()
+                if supabase:
+                    r = supabase.table('sync_data').select('data').eq('user_id', user_key).execute()
+                    _last_storage_mode = 'cloud'
+                    _last_storage_err = ''
+                    if r.data and len(r.data) > 0:
+                        return json.loads(r.data[0]['data'])
+                    return {}
+            except Exception as e:
+                _last_storage_err = rest_err or f"Client error: {type(e).__name__}: {str(e)[:120].replace(SUPABASE_KEY, '[key]')}"
+                print(f"Supabase client read error: {e}")
         _last_storage_mode = 'memory'
         return _mem_vault.get(user_key, {})
 
@@ -350,6 +355,7 @@ def _write_vault_raw(user_key, data_obj):
     global _last_storage_mode, _last_storage_err
     payload_json = json.dumps(data_obj)
     if SUPABASE_URL and SUPABASE_KEY:
+        rest_err = ''
         # Fast direct PostgREST UPSERT (zero repeated client init, zero EBUSY!)
         try:
             s = _get_sb_session()
@@ -365,22 +371,25 @@ def _write_vault_raw(user_key, data_obj):
                 _last_storage_mode = 'cloud'
                 _last_storage_err = ''
                 return 'cloud'
-            _last_storage_err = f"Supabase write HTTP {r.status_code}"
-            print(f"Supabase REST write status {r.status_code}: {r.text[:200]}")
+            rest_err = f"REST {r.status_code}: {r.text[:160].replace(SUPABASE_KEY, '[key]')}"
+            _last_storage_err = rest_err
+            print(f"Supabase write {rest_err}")
         except Exception as e:
-            _last_storage_err = f"Supabase write error: {type(e).__name__}"
-            print(f"Supabase REST write error: {e}")
-        try:
-            supabase = get_supabase_client()
-            if supabase:
-                supabase.table('sync_data').upsert({'user_id': user_key, 'data': payload_json}).execute()
-                _mem_vault[user_key] = data_obj
-                _last_storage_mode = 'cloud'
-                _last_storage_err = ''
-                return 'cloud'
-        except Exception as e:
-            _last_storage_err = f"Supabase client write error: {type(e).__name__}"
-            print(f"Supabase client write error: {e}")
+            rest_err = f"REST write error: {type(e).__name__}: {str(e)[:120].replace(SUPABASE_KEY, '[key]')}"
+            _last_storage_err = rest_err
+            print(f"Supabase {rest_err}")
+        if not SUPABASE_KEY.startswith(("sb_secret_", "sb_publishable_")):
+            try:
+                supabase = get_supabase_client()
+                if supabase:
+                    supabase.table('sync_data').upsert({'user_id': user_key, 'data': payload_json}).execute()
+                    _mem_vault[user_key] = data_obj
+                    _last_storage_mode = 'cloud'
+                    _last_storage_err = ''
+                    return 'cloud'
+            except Exception as e:
+                _last_storage_err = rest_err or f"Client write error: {type(e).__name__}: {str(e)[:120].replace(SUPABASE_KEY, '[key]')}"
+                print(f"Supabase client write error: {e}")
 
     for attempt in range(3):
         conn = None
@@ -422,10 +431,18 @@ def _storage_meta(active_mode=None):
 
 @app.route('/api/storage_status', methods=['GET'])
 def storage_status():
+    if SUPABASE_URL and SUPABASE_KEY:
+        # Perform a live lightweight probe so /api/storage_status always reflects real health
+        _read_vault_raw('__health_probe__')
     mode, serverless, warning = _storage_meta()
+    kp = 'sb_secret_' if SUPABASE_KEY.startswith('sb_secret_') else (
+         'sb_publishable_' if SUPABASE_KEY.startswith('sb_publishable_') else (
+         'jwt' if SUPABASE_KEY.startswith('eyJ') else ('other' if SUPABASE_KEY else 'none')))
     return _no_store(jsonify({
         "hasSupabaseUrl": bool(SUPABASE_URL),
         "hasSupabaseKey": bool(SUPABASE_KEY),
+        "keyType": kp,
+        "urlHasRestV1": False,
         "serverless": serverless,
         "storage": mode,
         "warning": warning,
