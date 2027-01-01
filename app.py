@@ -660,27 +660,52 @@ def _merge_last7(prev_list, new_list):
     return [by_date[d] for d in order[-7:]]
 
 def _prune_duplicate_placeholders(members, room_id):
+    """Ensure room 'akshat-utkarsh' keeps EXACTLY ONE Akshat entry and ONE Utkarsh entry.
+    Ranks duplicates by live focus > today mins > sessions > streak > 7d history > logs > recency,
+    merges any real stats into the winner, and permanently drops fake/duplicate rows."""
     if room_id != 'akshat-utkarsh' or not isinstance(members, dict):
         return False
     changed = False
-    for prefix in ('utkarsh', 'akshat'):
-        custom_keys = [k for k in list(members.keys()) if k != prefix and k.startswith(prefix)]
-        if not custom_keys:
+    for prefix in ('akshat', 'utkarsh'):
+        group_keys = []
+        for k, m in list(members.items()):
+            if not isinstance(m, dict):
+                continue
+            kl = str(k).strip().lower()
+            dl = str(m.get('displayName') or '').strip().lower()
+            if kl == prefix or kl.startswith(prefix) or dl == prefix or dl.startswith(prefix + ' '):
+                group_keys.append(k)
+        if len(group_keys) <= 1:
             continue
-        ph = members.get(prefix)
-        if isinstance(ph, dict):
-            ph_active = (int(ph.get('minsToday') or 0) > 0) or (int(ph.get('sessionsToday') or 0) > 0) or (ph.get('status') == 'focusing')
-            # Always drop empty starter placeholder when a custom ID (e.g. utkarsh9856) exists!
-            if not ph_active:
-                members.pop(prefix, None)
-                changed = True
-            else:
-                # If starter has real activity, drop any empty custom duplicate(s)
-                for ck in custom_keys:
-                    cm = members.get(ck)
-                    if isinstance(cm, dict) and int(cm.get('minsToday') or 0) == 0 and int(cm.get('sessionsToday') or 0) == 0 and cm.get('status') != 'focusing':
-                        members.pop(ck, None)
-                        changed = True
+
+        def _score(key):
+            m = members.get(key) or {}
+            has_7d = 1 if any(int(x.get('mins') or 0) > 0 for x in (m.get('last7Days') or []) if isinstance(x, dict)) else 0
+            return (
+                1 if m.get('status') == 'focusing' else 0,
+                int(m.get('minsToday') or 0),
+                int(m.get('sessionsToday') or 0),
+                int(m.get('streak') or 0),
+                has_7d,
+                len(m.get('todayLog') or []),
+                int(m.get('updatedAtMs') or 0),
+                1 if key != prefix else 0  # prefer real registered custom ID on exact tie
+            )
+
+        group_keys.sort(key=_score, reverse=True)
+        winner_key = group_keys[0]
+        winner = dict(members[winner_key])
+        for loser_key in group_keys[1:]:
+            loser = members.pop(loser_key, None)
+            changed = True
+            if isinstance(loser, dict):
+                # Preserve any real progress/history if the dropped row had any
+                winner['minsToday'] = max(int(winner.get('minsToday') or 0), int(loser.get('minsToday') or 0))
+                winner['sessionsToday'] = max(int(winner.get('sessionsToday') or 0), int(loser.get('sessionsToday') or 0))
+                winner['streak'] = max(int(winner.get('streak') or 0), int(loser.get('streak') or 0))
+                winner['todayLog'] = _merge_today_logs(winner.get('todayLog'), loser.get('todayLog'))
+                winner['last7Days'] = _merge_last7(winner.get('last7Days'), loser.get('last7Days'))
+        members[winner_key] = winner
     return changed
 
 def _hydrate_member_from_vault(uid, member, today_str):
@@ -716,10 +741,12 @@ def _ensure_room_defaults(room_id, today_str=None):
     if not isinstance(data, dict):
         data = {}
     members = data.get('members') if isinstance(data.get('members'), dict) else {}
-    _prune_duplicate_placeholders(members, room_id)
+    pruned = _prune_duplicate_placeholders(members, room_id)
     # Seed starter entries cleanly for Akshat & Utkarsh if room is brand new
     if room_id == 'akshat-utkarsh':
-        if 'akshat' not in members and not any(k.startswith('akshat') for k in members):
+        has_ak = any(str(k).startswith('akshat') or str((m or {}).get('displayName') or '').strip().lower() == 'akshat' for k, m in members.items() if isinstance(m, dict))
+        has_ut = any(str(k).startswith('utkarsh') or str((m or {}).get('displayName') or '').strip().lower() == 'utkarsh' for k, m in members.items() if isinstance(m, dict))
+        if not has_ak:
             # Auto-hydrate from Akshat's existing vault if present
             vault_ak = _read_vault_raw('desk_vault::default') or _read_vault_raw('desk_vault::akshat') or {}
             tm, ts, st, tlog, l7 = _calc_pomo_summary(vault_ak.get('pomodoro'), today_str)
@@ -743,7 +770,7 @@ def _ensure_room_defaults(room_id, today_str=None):
                 "todayDate": today_str,
                 "updatedAtMs": int(time.time() * 1000) if tm or ts else 0
             }
-        if 'utkarsh' not in members and not any(k.startswith('utkarsh') for k in members):
+        if not has_ut:
             vault_ut = _read_vault_raw('desk_vault::utkarsh') or {}
             tm, ts, st, tlog, l7 = _calc_pomo_summary(vault_ut.get('pomodoro'), today_str)
             ut_prefs = vault_ut.get('prefs') if isinstance(vault_ut.get('prefs'), dict) else {}
@@ -770,6 +797,11 @@ def _ensure_room_defaults(room_id, today_str=None):
     data['members'] = members
     data['feed'] = data.get('feed') if isinstance(data.get('feed'), list) else []
     data['cheers'] = data.get('cheers') if isinstance(data.get('cheers'), list) else []
+    if pruned:
+        try:
+            _write_vault_raw(squad_key, data)
+        except Exception:
+            pass
     return data
 
 def _no_store(resp):
@@ -780,14 +812,20 @@ def _no_store(resp):
 @app.route('/api/users/list', methods=['GET'])
 def list_users():
     directory = _read_vault_raw('user_directory::global') or {}
-    items = directory.get('users') if isinstance(directory.get('users'), list) else []
-    # Always include Akshat and Utkarsh quick profiles
-    seen = {x.get('userId') for x in items if isinstance(x, dict)}
-    defaults = [
-        {"userId": "akshat", "displayName": "Akshat", "avatarColor": "#8B7CFF", "roomId": "akshat-utkarsh", "hasPin": False},
-        {"userId": "utkarsh", "displayName": "Utkarsh", "avatarColor": "#38BDF8", "roomId": "akshat-utkarsh", "hasPin": False}
-    ]
-    out = [d for d in defaults if d['userId'] not in seen] + [x for x in items if isinstance(x, dict)]
+    items = [x for x in (directory.get('users') or []) if isinstance(x, dict) and x.get('userId')]
+    # Keep only ONE Akshat and ONE Utkarsh in the directory list (prefer real registered profile)
+    dedup = {}
+    for x in items:
+        uid = str(x.get('userId') or '').strip().lower()
+        dl = str(x.get('displayName') or '').strip().lower()
+        slot = 'akshat' if (uid.startswith('akshat') or dl == 'akshat') else ('utkarsh' if (uid.startswith('utkarsh') or dl == 'utkarsh') else uid)
+        if slot not in dedup or (slot in ('akshat', 'utkarsh') and uid != slot):
+            dedup[slot] = x
+    if 'akshat' not in dedup:
+        dedup['akshat'] = {"userId": "akshat", "displayName": "Akshat", "avatarColor": "#8B7CFF", "roomId": "akshat-utkarsh", "hasPin": False}
+    if 'utkarsh' not in dedup:
+        dedup['utkarsh'] = {"userId": "utkarsh", "displayName": "Utkarsh", "avatarColor": "#38BDF8", "roomId": "akshat-utkarsh", "hasPin": False}
+    out = [dedup[k] for k in ('akshat', 'utkarsh') if k in dedup] + [v for k, v in dedup.items() if k not in ('akshat', 'utkarsh')]
     return _no_store(jsonify({"status": "success", "users": out[:30]}))
 
 @app.route('/api/users/register', methods=['POST'])
@@ -829,11 +867,15 @@ def register_user():
 
     try:
         storage = _write_vault_raw(prof_key, prof)
-        # Update public directory (no secrets!)
+        # Also keep directory strictly deduplicated for akshat & utkarsh slots
         directory = _read_vault_raw('user_directory::global') or {}
-        users = [u for u in (directory.get('users') or []) if isinstance(u, dict) and u.get('userId') != user_id]
-        users.append(_public_profile(prof))
-        _write_vault_raw('user_directory::global', {"users": users[-30:]})
+        raw_users = [u for u in (directory.get('users') or []) if isinstance(u, dict) and u.get('userId') != user_id]
+        if room_id == 'akshat-utkarsh':
+            new_slot = 'akshat' if (user_id.startswith('akshat') or display_name.lower() == 'akshat') else ('utkarsh' if (user_id.startswith('utkarsh') or display_name.lower() == 'utkarsh') else '')
+            if new_slot:
+                raw_users = [u for u in raw_users if not (str(u.get('userId') or '').startswith(new_slot) or str(u.get('displayName') or '').strip().lower() == new_slot)]
+        raw_users.append(_public_profile(prof))
+        _write_vault_raw('user_directory::global', {"users": raw_users[-30:]})
 
         # Ensure member exists in shared squad room (and drop any empty duplicate placeholder)
         squad = _ensure_room_defaults(room_id)
