@@ -85,11 +85,14 @@ def _get_sb_session():
     if _sb_session is None:
         import requests
         s = requests.Session()
-        s.headers.update({
+        headers = {
             "apikey": SUPABASE_KEY,
-            "Authorization": f"Bearer {SUPABASE_KEY}",
             "Content-Type": "application/json"
-        })
+        }
+        # New Supabase sb_secret_/sb_publishable_ keys are NOT JWTs; only send Bearer for legacy JWT keys!
+        if not SUPABASE_KEY.startswith(("sb_secret_", "sb_publishable_")):
+            headers["Authorization"] = f"Bearer {SUPABASE_KEY}"
+        s.headers.update(headers)
         _sb_session = s
     return _sb_session
 
