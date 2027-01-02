@@ -674,22 +674,55 @@ def _merge_last7(prev_list, new_list):
     order.sort()
     return [by_date[d] for d in order[-7:]]
 
-def _prune_duplicate_placeholders(members, room_id):
+def _slot_for_member(key, m=None):
+    kl = str(key or '').strip().lower()
+    dl = str((m or {}).get('displayName') or '').strip().lower() if isinstance(m, dict) else ''
+    if kl == 'akshat' or kl.startswith('akshat') or dl == 'akshat' or dl.startswith('akshat '):
+        return 'akshat'
+    if kl == 'utkarsh' or kl.startswith('utkarsh') or dl == 'utkarsh' or dl.startswith('utkarsh '):
+        return 'utkarsh'
+    return None
+
+def _canonical_squad_keys(members, room_id):
+    """Pick the single best canonical key for 'akshat' and 'utkarsh' in 'akshat-utkarsh'."""
+    if room_id != 'akshat-utkarsh' or not isinstance(members, dict):
+        return set(members.keys()) if isinstance(members, dict) else set(), []
+    def _score(key):
+        m = members.get(key) or {}
+        has_7d = 1 if any(int(x.get('mins') or 0) > 0 for x in (m.get('last7Days') or []) if isinstance(x, dict)) else 0
+        return (
+            1 if m.get('status') == 'focusing' else 0,
+            int(m.get('minsToday') or 0),
+            int(m.get('sessionsToday') or 0),
+            int(m.get('streak') or 0),
+            has_7d,
+            len(m.get('todayLog') or []),
+            int(m.get('updatedAtMs') or 0),
+            1 if key not in ('akshat', 'utkarsh') else 0
+        )
+    keep = set()
+    extras = []
+    for prefix in ('akshat', 'utkarsh'):
+        group = [k for k, m in members.items() if isinstance(m, dict) and _slot_for_member(k, m) == prefix]
+        if group:
+            group.sort(key=_score, reverse=True)
+            keep.add(group[0])
+            extras.extend(group[1:])
+    for k, m in members.items():
+        if k not in keep and k not in extras and isinstance(m, dict):
+            extras.append(k)
+    return keep, extras
+
+def _prune_duplicate_placeholders(members, room_id, drop_others=False):
     """Ensure room 'akshat-utkarsh' keeps EXACTLY ONE Akshat entry and ONE Utkarsh entry.
     Ranks duplicates by live focus > today mins > sessions > streak > 7d history > logs > recency,
-    merges any real stats into the winner, and permanently drops fake/duplicate rows."""
+    merges any real stats into the winner, and permanently drops fake/duplicate rows.
+    When drop_others=True, also permanently removes every non-Akshat / non-Utkarsh member."""
     if room_id != 'akshat-utkarsh' or not isinstance(members, dict):
         return False
     changed = False
     for prefix in ('akshat', 'utkarsh'):
-        group_keys = []
-        for k, m in list(members.items()):
-            if not isinstance(m, dict):
-                continue
-            kl = str(k).strip().lower()
-            dl = str(m.get('displayName') or '').strip().lower()
-            if kl == prefix or kl.startswith(prefix) or dl == prefix or dl.startswith(prefix + ' '):
-                group_keys.append(k)
+        group_keys = [k for k, m in list(members.items()) if isinstance(m, dict) and _slot_for_member(k, m) == prefix]
         if len(group_keys) <= 1:
             continue
 
@@ -721,6 +754,11 @@ def _prune_duplicate_placeholders(members, room_id):
                 winner['todayLog'] = _merge_today_logs(winner.get('todayLog'), loser.get('todayLog'))
                 winner['last7Days'] = _merge_last7(winner.get('last7Days'), loser.get('last7Days'))
         members[winner_key] = winner
+    if drop_others:
+        for k in list(members.keys()):
+            if _slot_for_member(k, members.get(k)) is None:
+                members.pop(k, None)
+                changed = True
     return changed
 
 def _hydrate_member_from_vault(uid, member, today_str):
@@ -840,8 +878,9 @@ def list_users():
         dedup['akshat'] = {"userId": "akshat", "displayName": "Akshat", "avatarColor": "#8B7CFF", "roomId": "akshat-utkarsh", "hasPin": False}
     if 'utkarsh' not in dedup:
         dedup['utkarsh'] = {"userId": "utkarsh", "displayName": "Utkarsh", "avatarColor": "#38BDF8", "roomId": "akshat-utkarsh", "hasPin": False}
-    out = [dedup[k] for k in ('akshat', 'utkarsh') if k in dedup] + [v for k, v in dedup.items() if k not in ('akshat', 'utkarsh')]
-    return _no_store(jsonify({"status": "success", "users": out[:30]}))
+    # Keep strictly the 2 permanent users: Akshat and Utkarsh
+    out = [dedup[k] for k in ('akshat', 'utkarsh') if k in dedup]
+    return _no_store(jsonify({"status": "success", "users": out}))
 
 @app.route('/api/users/register', methods=['POST'])
 def register_user():
@@ -855,6 +894,8 @@ def register_user():
         avatar_color = '#38BDF8'
     daily_quota = max(30, min(960, int(req.get('dailyQuotaMin') or 240)))
     room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
+    if room_id == 'akshat-utkarsh' and _slot_for_member(user_id, {"displayName": display_name}) is None:
+        return _no_store(jsonify({"status": "error", "message": "This Squad is permanently locked to Akshat & Utkarsh only."})), 403
     pin = str(req.get('pin') or '').strip()
 
     prof_key = f'user_profile::{user_id}'
@@ -936,15 +977,24 @@ def login_user():
     return _no_store(jsonify({"status": "success", "profile": _public_profile(prof)}))
 
 def _build_squad_response(safe_room, data, today_str, now_ms, storage_override=None):
+    raw_members = data.get('members') or {}
+    keep_keys, extra_keys = _canonical_squad_keys(raw_members, safe_room)
+    extra_members = []
+    for ek in extra_keys:
+        em = raw_members.get(ek)
+        if isinstance(em, dict):
+            extra_members.append({"userId": str(em.get('userId') or ek), "displayName": str(em.get('displayName') or ek)[:24]})
     members_out = []
     combined_quota = 0
     combined_mins = 0
     online_count = 0
     live_count = 0
-    for uid, m in list((data.get('members') or {}).items()):
-        if not isinstance(m, dict):
+    for uid, m in list(raw_members.items()):
+        if not isinstance(m, dict) or uid not in keep_keys:
             continue
         item = dict(m)
+        if safe_room == 'akshat-utkarsh':
+            item['permanent'] = True
         if item.get('todayDate') and item.get('todayDate') < today_str:
             item['minsToday'] = 0
             item['sessionsToday'] = 0
@@ -991,6 +1041,9 @@ def _build_squad_response(safe_room, data, today_str, now_ms, storage_override=N
         "onlineCount": online_count,
         "liveCount": live_count,
         "members": members_out,
+        "permanentOnly": safe_room == 'akshat-utkarsh',
+        "extraMembersCount": len(extra_members),
+        "extraMembers": extra_members[:20],
         "feed": (data.get('feed') or [])[-30:][::-1],
         "cheers": (data.get('cheers') or [])[-25:][::-1],
         "sprint": data.get('sprint') if isinstance(data.get('sprint'), dict) else None,
@@ -1029,6 +1082,8 @@ def squad_color():
     req = request.get_json(silent=True) or {}
     room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
     user_id = _safe_id(req.get('userId') or 'akshat', 'akshat')
+    if room_id == 'akshat-utkarsh' and _slot_for_member(user_id) is None:
+        return _no_store(jsonify({"status": "error", "message": "Only Akshat & Utkarsh are permitted in this Squad."})), 403
     color = str(req.get('color') or '').strip()
     if not re.match(r'^#[0-9a-fA-F]{6}$', color):
         return _no_store(jsonify({"status": "error", "message": "Invalid hex color"})), 400
@@ -1053,11 +1108,53 @@ def squad_color():
         _write_vault_raw(f'user_profile::{user_id}', prof)
     return _no_store(jsonify(_build_squad_response(room_id, squad, today_str, now_ms, storage)))
 
+@app.route('/api/squad/prune_members', methods=['POST'])
+def squad_prune_members():
+    """Permanently remove every user other than the canonical Akshat & Utkarsh from the Squad room & directory."""
+    req = request.get_json(silent=True) or {}
+    room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
+    today_str = _valid_date_str(req.get('todayDate'), _today_ist())
+    now_ms = int(time.time() * 1000)
+    squad = _ensure_room_defaults(room_id, today_str)
+    members = squad.get('members') if isinstance(squad.get('members'), dict) else {}
+    keep_keys, extra_keys = _canonical_squad_keys(members, room_id)
+    removed = []
+    for ek in extra_keys:
+        em = members.pop(ek, None)
+        if isinstance(em, dict):
+            removed.append({"userId": str(em.get('userId') or ek), "displayName": str(em.get('displayName') or ek)[:24]})
+    # Also ensure duplicate akshat/utkarsh rows are cleanly merged into the 2 permanent winners
+    _prune_duplicate_placeholders(members, room_id, drop_others=True)
+    squad['members'] = members
+    # Also prune directory so only Akshat & Utkarsh remain globally
+    removed_dir = 0
+    try:
+        directory = _read_vault_raw('user_directory::global') or {}
+        raw_users = [u for u in (directory.get('users') or []) if isinstance(u, dict)]
+        kept_users = [u for u in raw_users if _slot_for_member(u.get('userId'), u) is not None]
+        removed_dir = max(0, len(raw_users) - len(kept_users))
+        if removed_dir:
+            _write_vault_raw('user_directory::global', {"users": kept_users})
+    except Exception:
+        pass
+    if removed:
+        feed = list(squad.get('feed') or [])
+        feed.append({"id": f"ev_{now_ms}_{secrets.token_hex(2)}", "userId": "akshat", "name": "Squad", "color": "#10B981", "emoji": "🔒", "text": f"cleaned Squad — kept only Akshat & Utkarsh (removed {len(removed)})", "ts": now_ms})
+        squad['feed'] = feed[-30:]
+    storage = _write_vault_raw(f'squad::{room_id}', squad)
+    payload = _build_squad_response(room_id, squad, today_str, now_ms, storage)
+    payload['removedCount'] = len(removed)
+    payload['removedDirectoryCount'] = removed_dir
+    payload['removed'] = removed
+    return _no_store(jsonify(payload))
+
 @app.route('/api/squad/heartbeat', methods=['POST'])
 def squad_heartbeat():
     req = request.get_json(silent=True) or {}
     room_id = _safe_id(req.get('roomId') or 'akshat-utkarsh', 'akshat-utkarsh')
     user_id = _safe_id(req.get('userId') or 'akshat', 'akshat')
+    if room_id == 'akshat-utkarsh' and _slot_for_member(user_id, {"displayName": req.get('displayName')}) is None:
+        return _no_store(jsonify({"status": "error", "message": "This Squad is permanently locked to Akshat & Utkarsh only."})), 403
     now_ms = int(time.time() * 1000)
     today_str = _valid_date_str(req.get('todayDate'), _today_ist())
 

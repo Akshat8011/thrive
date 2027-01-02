@@ -3687,6 +3687,237 @@ html[data-custom-borders="1"] .desk-card {
 }
 .ak-cheer-banner button { margin-left: 6px; color: var(--text-3); font-weight: 700; cursor: pointer; }
 
+/* =====================================================================
+   v58: PHONE-FIRST RESPONSIVE PERFECTION FOR AKSHAT'S APP (/tablet)
+   Overrides the later desktop 12-col .widget-grid rule & eliminates
+   every clip, overlap, topbar squeeze, rail offset & cramped touch target
+   on phones (<=780px, 390x844, 360x780). Zero color-mix(). GPU-light.
+   ===================================================================== */
+@media (max-width: 780px) {
+    /* 1. Shell & full-width symmetric bottom nav (immune to rail-style/pos) */
+    .desk-shell,
+    [data-rail-pos="right"] .desk-shell {
+        flex-direction: column-reverse !important;
+        padding: 0 !important;
+        gap: 0 !important;
+        width: 100% !important;
+        max-width: 100vw !important;
+        overflow-x: hidden;
+    }
+    .desk-main {
+        flex: 1 1 auto !important;
+        min-height: 0 !important;
+        width: 100% !important;
+        padding: 6px 10px 0 !important;
+    }
+    .desk-rail,
+    [data-rail-style="edge"] .desk-rail,
+    [data-rail-style="compact"] .desk-rail {
+        width: 100% !important;
+        height: auto !important;
+        min-height: 62px !important;
+        margin: 0 !important;
+        padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+        border-radius: 18px 18px 0 0 !important;
+        border-left: none !important;
+        border-right: none !important;
+        border-bottom: none !important;
+        flex-direction: row !important;
+        justify-content: stretch !important;
+        flex-shrink: 0 !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: var(--bg-elev-solid) !important;
+    }
+    .rail-brand, .rail-tools { display: none !important; }
+    .rail-nav {
+        width: 100% !important;
+        flex-direction: row !important;
+        justify-content: space-between !important;
+        gap: 2px !important;
+    }
+    .rail-btn,
+    [data-rail-style="compact"] .rail-btn {
+        flex: 1 1 0 !important;
+        width: auto !important;
+        min-width: 0 !important;
+        min-height: 48px !important;
+        padding: 4px 2px !important;
+        border-radius: 12px !important;
+        gap: 2px !important;
+    }
+    .rail-btn svg { width: 19px !important; height: 19px !important; flex-shrink: 0; }
+    .rail-btn span,
+    [data-rail-style="compact"] .rail-btn span {
+        display: block !important;
+        font-size: 0.6rem !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        max-width: 100%;
+    }
+    .rail-btn.active::before { display: none !important; }
+
+    /* 2. Desk Widget Grid — CLEAN SINGLE-COLUMN STACK (overrides line 2120!) */
+    .widget-grid {
+        grid-template-columns: minmax(0, 1fr) !important;
+        grid-auto-rows: auto !important;
+        gap: 12px !important;
+        padding-bottom: 18px !important;
+    }
+    .widget-card,
+    .widget-card[data-size="s"],
+    .widget-card[data-size="w"],
+    .widget-card[data-size="t"],
+    .widget-card[data-size="l"],
+    .widget-card[data-size="f"] {
+        grid-column: 1 / -1 !important;
+        grid-row: auto !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        min-height: auto !important;
+        max-height: none !important;
+        height: auto !important;
+    }
+    .widget-card .w-body { overflow: visible !important; }
+    .widget-card .w-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .w-clock-wrap { flex-wrap: wrap; gap: 10px; }
+    .w-time-editorial, .w-time-digital { font-size: clamp(2.15rem, 11vw, 3.1rem) !important; }
+    .w-clock-time-row { flex-wrap: wrap; gap: 8px; }
+    .real-analog-layout { flex-direction: row !important; gap: 14px; }
+    .real-analog-svg { width: 132px !important; height: 132px !important; max-width: 132px !important; max-height: 132px !important; }
+    .sound-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+    .sound-tile { min-height: 54px !important; padding: 8px 6px !important; font-size: 0.72rem !important; }
+    .mini-cal-grid { gap: 4px !important; }
+    .mini-cal-grid span, .mini-cal-day { font-size: 0.72rem !important; min-height: 26px !important; }
+    .w-pomo-presets { flex-wrap: wrap !important; gap: 5px !important; }
+    .w-pomo-presets button { flex: 1 1 20% !important; min-width: 44px !important; }
+    .w-pomo-actions { display: flex !important; gap: 8px !important; flex-wrap: nowrap !important; }
+    .app-dock-grid, .w-dock-grid { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+    .inline-form { display: flex; gap: 6px; min-width: 0; }
+    .inline-form input { flex: 1 1 auto; min-width: 0; }
+
+    /* 3. Clean Topbar — never clips title or pushes Studio offscreen */
+    .desk-topbar {
+        height: auto !important;
+        min-height: 46px !important;
+        padding: 4px 2px 6px !important;
+        gap: 8px !important;
+        width: 100% !important;
+    }
+    .topbar-left { flex: 1 1 auto !important; min-width: 0 !important; gap: 6px !important; }
+    .topbar-title {
+        font-size: 1rem !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+        flex: 1 1 auto !important;
+    }
+    .topbar-right { gap: 6px !important; flex: 0 0 auto !important; }
+    .preset-chips, #btn-cmd-open, #battery-chip, #topbar-mini-clock { display: none !important; }
+    .topbar-right .chip-btn { padding: 6px 10px !important; font-size: 0.76rem !important; white-space: nowrap !important; min-height: 34px !important; }
+
+    /* 4. Edit Mode Toolbar & per-widget Edit Bar */
+    .edit-banner { padding: 10px !important; gap: 8px !important; margin-bottom: 10px !important; }
+    .edit-banner-top { flex-direction: column !important; align-items: stretch !important; gap: 8px !important; }
+    #edit-banner-text { font-size: 0.76rem !important; line-height: 1.35 !important; }
+    .edit-banner-actions { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; justify-content: flex-start !important; }
+    .edit-banner-actions .chip-btn { flex: 0 1 auto !important; padding: 6px 10px !important; font-size: 0.73rem !important; min-height: 34px !important; }
+    #btn-done-edit { margin-left: auto !important; }
+    .w-edit-bar { flex-wrap: wrap !important; margin: 0 0 8px !important; padding: 5px !important; gap: 5px !important; }
+    .w-edit-bar button { min-height: 32px !important; min-width: 32px !important; padding: 0 8px !important; flex: 0 0 auto !important; }
+    .w-edit-bar button[data-act="reorder"] { flex: 1 1 88px !important; }
+    .w-edit-bar button[data-act="resize"] { flex: 0 1 68px !important; }
+
+    /* 5. Views padding */
+    .desk-view { padding: 2px 0 18px !important; overflow-x: hidden !important; }
+
+    /* 6. Focus Mode — spacious preset pills & single-row controls */
+    .focus-presets {
+        flex-wrap: wrap !important;
+        gap: 5px !important;
+        padding: 5px !important;
+    }
+    .fpreset {
+        flex: 1 1 20% !important;
+        min-width: 44px !important;
+        min-height: 34px !important;
+        padding: 6px 4px !important;
+        font-size: 0.74rem !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    #btn-open-segments { flex: 1 1 100% !important; min-height: 36px !important; }
+    .focus-controls {
+        flex-wrap: nowrap !important;
+        gap: 8px !important;
+        width: 100% !important;
+        justify-content: center !important;
+    }
+    .ctrl-primary {
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+        max-width: 190px !important;
+        height: 44px !important;
+        padding: 0 14px !important;
+        font-size: 0.86rem !important;
+    }
+    .ctrl-round { width: 42px !important; height: 42px !important; flex-shrink: 0 !important; }
+    .focus-left { padding: 14px 12px 16px !important; }
+
+    /* 7. Studio Drawer Tabs — clean fit, scrollable if needed */
+    .drawer-tabs {
+        overflow-x: auto !important;
+        flex-wrap: nowrap !important;
+        gap: 4px !important;
+        padding: 8px 10px !important;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+    .drawer-tabs::-webkit-scrollbar { display: none; }
+    .dtab {
+        flex: 1 0 auto !important;
+        padding: 7px 9px !important;
+        font-size: 0.72rem !important;
+        white-space: nowrap !important;
+    }
+
+    /* 8. Planner — remove nested fixed scroll box on Goals */
+    .list-scroll,
+    #planner-goals-list {
+        max-height: none !important;
+        overflow-y: visible !important;
+    }
+
+    /* 9. Calendar, Games, Quotes & Squad polish */
+    .cal-toolbar { gap: 8px !important; }
+    .cal-nav-group { width: 100%; justify-content: space-between; }
+    .cal-heading { min-width: 0 !important; font-size: 1.1rem !important; }
+    .tcal-cell { padding: 4px 3px !important; min-height: 46px !important; border-radius: 10px !important; }
+    .tcal-num { font-size: 0.76rem !important; }
+    .tcal-hol-label, .tcal-ms-label { font-size: 0.52rem !important; }
+    .games-xp-strip { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 6px !important; width: 100% !important; }
+    .xp-pill { min-width: 0 !important; text-align: center !important; padding: 8px 6px !important; }
+    .quote-toolbar-row { flex-wrap: wrap !important; gap: 6px !important; }
+    .quote-toolbar-row .studio-search { flex: 1 1 100% !important; min-width: 0 !important; }
+    .quote-hero-actions { flex-wrap: wrap !important; justify-content: center !important; gap: 6px !important; }
+    .sq-members-grid, .sq-bottom-grid { grid-template-columns: minmax(0, 1fr) !important; }
+    .sq-hero-acts { width: 100%; gap: 6px !important; }
+    .sq-hero-acts .chip-btn { padding: 6px 10px !important; font-size: 0.73rem !important; }
+    input[type="text"], input[type="search"], input[type="number"], input[type="date"], textarea, select {
+        font-size: 16px;
+    }
+}
+
+@media (max-width: 420px) {
+    .topbar-right .chip-btn { padding: 5px 8px !important; font-size: 0.72rem !important; }
+    .w-time-editorial, .w-time-digital { font-size: clamp(2rem, 10.5vw, 2.75rem) !important; }
+    .rail-btn span { font-size: 0.56rem !important; }
+}
+
 
 
 

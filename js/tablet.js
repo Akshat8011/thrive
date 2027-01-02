@@ -3326,6 +3326,12 @@ const ThriveDesk = (() => {
             SquadUI.renderColorPicker(document.getElementById('sq-my-color'), (members.find(m => m.userId === 'akshat')?.avatarColor) || getAkSquadColor(), 'My Color:', setAkSquadColor);
         }
         const other = members.find(m => m.userId !== 'akshat') || members[0];
+        const pruneBtn = document.getElementById('btn-sq-prune');
+        if (pruneBtn) {
+            const ex = Number(d.extraMembersCount || 0);
+            pruneBtn.textContent = ex > 0 ? `🧹 Remove Others (${ex})` : '🔒 Only Us (2)';
+            pruneBtn.classList.toggle('primary-chip', ex > 0);
+        }
         const tgt = document.getElementById('sq-cheer-target'); if (tgt && other) tgt.textContent = `to ${other.displayName}`;
         const mWrap = document.getElementById('sq-members');
         const driftSec = Math.max(0, Math.floor((Date.now() - (d._recvAt || Date.now())) / 1000));
@@ -3340,7 +3346,7 @@ const ThriveDesk = (() => {
                 <div class="sq-m-top">
                     <span class="sq-m-avatar" style="background:${esc(m.avatarColor||'#10B981')}">${esc((m.displayName||'U')[0].toUpperCase())}</span>
                     <div class="sq-m-info">
-                        <h3>${esc(m.displayName)} ${m.userId==='akshat'?'<span class="badge">You</span>':''} <span class="sqe-presence-pill ${p.cls}">${p.pill}</span></h3>
+                        <h3>${esc(m.displayName)} ${m.userId==='akshat'?'<span class="badge">You</span>':''} ${m.permanent?'<span class="badge" title="Permanent Squad member">Permanent</span>':''} <span class="sqe-presence-pill ${p.cls}">${p.pill}</span></h3>
                         <div class="sq-m-status ${m.isLive?'live':''}">${esc(p.text)}</div>
                     </div>
                     <div class="sq-m-ring">
@@ -4560,6 +4566,17 @@ const ThriveDesk = (() => {
             sendAkCheer('🔥', inp.value.trim()); inp.value = '';
         });
         document.getElementById('btn-sq-refresh')?.addEventListener('click', async () => { await sendSquadHeartbeat(); await fetchSquadData(true); toast('Squad synced'); });
+        document.getElementById('btn-sq-prune')?.addEventListener('click', async () => {
+            try {
+                const r = await fetch('/api/squad/prune_members', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ roomId:SQUAD_ROOM, todayDate:todayLocal() }) });
+                if (r.ok) {
+                    const j = await r.json();
+                    applySquadPayload(j);
+                    const n = Number(j.removedCount || 0) + Number(j.removedDirectoryCount || 0);
+                    toast(n > 0 ? `Removed ${n} extra user${n===1?'':'s'} — only Akshat & Utkarsh remain!` : '🔒 Squad locked — only Akshat & Utkarsh');
+                }
+            } catch { toast('Could not clean Squad right now'); }
+        });
         document.getElementById('ak-cheer-close')?.addEventListener('click', () => document.getElementById('ak-cheer-banner')?.classList.add('hidden'));
         document.getElementById('tmodal-close').onclick = closeModal;
         document.getElementById('tmodal-backdrop').onclick = e => { if (e.target.id === 'tmodal-backdrop') closeModal(); };
