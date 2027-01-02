@@ -645,6 +645,10 @@ def _merge_today_logs(a_list, b_list):
                 continue
             key = f"{ts}_{task}_{dm}" if ts else f"{task}_{dm}_{len(seen)}"
             entry = {"task": task, "durationMin": dm, "completedAt": ts}
+            if item.get('duration'):
+                entry["duration"] = int(item.get('duration') or 0)
+            if item.get('autoSaved') or item.get('partial'):
+                entry["autoSaved"] = True
             if item.get('goalDone') and item.get('segmentGoal'):
                 entry["goalDone"] = True
                 entry["segmentGoal"] = str(item.get('segmentGoal'))[:48]

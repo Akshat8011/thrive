@@ -5,7 +5,7 @@
    ===================================================================== */
 
 const ThriveInstall = (() => {
-    const APP_VERSION = 'v58';
+    const APP_VERSION = 'v59';
     let _deferredPrompt = null;
     let _swReg = null;
     let _waitingWorker = null;
@@ -34,7 +34,8 @@ const ThriveInstall = (() => {
     }
 
     async function purgeCachesAndReload() {
-        // Always flush Triple-Vault (sessions, presets, customizations) BEFORE reloading for an update!
+        // Always flush active focus timer AND Triple-Vault BEFORE reloading for an update!
+        try { await window.FocusAutoLog?.flushBeforeReload?.(); } catch {}
         try { await window.ThriveDesk?.flushVault?.(); } catch {}
         try {
             const keys = await caches.keys();

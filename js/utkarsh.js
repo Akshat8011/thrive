@@ -222,8 +222,18 @@ const ThriveU = (() => {
             const j = await res.json();
             const v = j.data; if (!v || typeof v !== 'object') return;
             const merge = (a, b) => {
-                const m = {}; (a || []).forEach(x => { if (x?.id) m[x.id] = x; });
-                (b || []).forEach(x => { if (x?.id) m[x.id] = x; });
+                const m = {};
+                const put = x => {
+                    if (!x?.id) return;
+                    const prev = m[x.id];
+                    if (!prev) { m[x.id] = x; return; }
+                    if (x.partial && !prev.partial) return;
+                    if (!x.partial && prev.partial) { m[x.id] = x; return; }
+                    const xSec = Number(x.duration || 0), pSec = Number(prev.duration || 0);
+                    if (xSec > pSec || (xSec === pSec && (x.completedAt || 0) >= (prev.completedAt || 0))) m[x.id] = x;
+                };
+                (a || []).forEach(put);
+                (b || []).forEach(put);
                 return Object.values(m);
             };
             if (v.prefs && parseInt(v.prefs._updatedAt || 0, 10) > parseInt(_prefs._updatedAt || 0, 10)) {
@@ -249,7 +259,8 @@ const ThriveU = (() => {
             if (r.date === today) {
                 minsToday += m; sessionsToday++;
                 todayLog.push({
-                    task: r.task || 'Deep Focus', durationMin: m, completedAt: r.completedAt || 0,
+                    task: r.task || 'Deep Focus', durationMin: m, duration: Number(r.duration || 0),
+                    autoSaved: !!(r.autoSaved || r.partial), completedAt: r.completedAt || 0,
                     goalDone: !!r.goalDone, segmentGoal: r.segmentGoal || '',
                     segmentIndex: r.segmentIndex || 0, segmentTotal: r.segmentTotal || 0
                 });
@@ -827,10 +838,54 @@ const ThriveU = (() => {
         } catch {}
     }
 
+    /* ===== FOCUS AUTO-LOGGER (Zero Lost Seconds on Close / Update / Reset / Switch) ===== */
+    const _uTracker = (typeof FocusAutoLog !== 'undefined') ? FocusAutoLog.createTracker('thrive_active_focus_ut_v1') : null;
+    let _uLastAutoUpsertMs = 0;
+    function upsertUPomo(entry) {
+        if (!entry || !entry.id) return;
+        if (!Array.isArray(_data.pomodoro)) _data.pomodoro = [];
+        const idx = _data.pomodoro.findIndex(x => x && x.id === entry.id);
+        if (idx >= 0) _data.pomodoro[idx] = entry;
+        else _data.pomodoro.unshift(entry);
+        _data.pomodoro.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+    }
+    function commitUActiveFocus(reason) {
+        if (!_uTracker || _timer.mode !== 'focus') return null;
+        const entry = _uTracker.snapshotEntry(true);
+        _uTracker.markCommitted();
+        if (!entry) return null;
+        upsertUPomo(entry);
+        saveLocal(true);
+        renderFocusStats(); hydrateWidget('pulse');
+        const durTxt = FocusAutoLog.fmtDur(entry);
+        toast(`📝 Auto-saved ${durTxt} before ${reason}`);
+        sendHeartbeat({ emoji: '📝', text: `auto-logged ${durTxt} • ${entry.task}` });
+        return entry;
+    }
+    if (typeof FocusAutoLog !== 'undefined') {
+        FocusAutoLog.registerReloadFlusher(async () => {
+            if (_timer.mode === 'focus' && _uTracker && _profile) {
+                const task = document.getElementById('u-f-task')?.value.trim() || 'Deep Focus';
+                const snap = _uTracker.freezeForHide(task);
+                if (snap) {
+                    upsertUPomo(snap);
+                    saveLocal(true);
+                }
+            }
+        });
+    }
+
     function setTimerMode(mode, mins) {
-        pauseTimer(false); _timer.mode = mode;
+        const prevMode = _timer.mode;
+        const nextTotal = (mins || (mode==='long'?15:mode==='short'?5:_timer.focusMin)) * 60;
+        const isSwitching = (mode !== prevMode) || (mins != null && nextTotal !== _timer.totalSec) || (_timer.remaining < _timer.totalSec && _timer.remaining > 0);
+        pauseTimer(false);
+        if (prevMode === 'focus' && isSwitching) {
+            commitUActiveFocus(mode === 'focus' ? 'starting new timer' : 'switching mode');
+        }
+        _timer.mode = mode;
         if (mode === 'focus') _timer.focusMin = mins || _timer.focusMin;
-        _timer.totalSec = (mins || (mode==='long'?15:mode==='short'?5:_timer.focusMin)) * 60;
+        _timer.totalSec = nextTotal;
         _timer.remaining = _timer.totalSec; _timer.halfRung = false; _timer.fiveRung = false;
         document.querySelectorAll('#u-fmodes button').forEach(b => b.classList.toggle('active', b.dataset.fm === mode));
         document.querySelectorAll('#u-fpresets button[data-m]').forEach(b => b.classList.toggle('active', mode==='focus' && +b.dataset.m===_timer.focusMin));
@@ -840,8 +895,25 @@ const ThriveU = (() => {
     function startTimer() {
         if (_timer.running) return;
         _timer.running = true; _timer.hb = 0;
+        const taskLbl = document.getElementById('u-f-task')?.value.trim() || 'Deep Focus';
+        if (_timer.mode === 'focus' && _uTracker) {
+            _uTracker.startOrResume({ totalSec: _timer.totalSec, task: taskLbl, mode: 'focus', remainingSec: _timer.remaining });
+        }
         _timer.iv = setInterval(() => {
-            _timer.remaining--; _timer.hb++;
+            const taskNow = document.getElementById('u-f-task')?.value.trim() || 'Deep Focus';
+            if (_timer.mode === 'focus' && _uTracker) {
+                const tk = _uTracker.tick(_timer.totalSec, taskNow);
+                if (tk) _timer.remaining = tk.remainingSec;
+                else _timer.remaining--;
+                if (tk && tk.elapsedSec >= _uTracker.MIN_LOG_SEC && (Date.now() - _uLastAutoUpsertMs) >= 30000) {
+                    _uLastAutoUpsertMs = Date.now();
+                    const snap = _uTracker.snapshotEntry(true);
+                    if (snap) { upsertUPomo(snap); saveLocal(false); }
+                }
+            } else {
+                _timer.remaining--;
+            }
+            _timer.hb++;
             if (_timer.mode === 'focus' && _prefs.halfBell) {
                 const half = Math.floor(_timer.totalSec / 2);
                 if (_timer.totalSec >= 120 && _timer.remaining === half && !_timer.halfRung) { _timer.halfRung = true; playChime(); toast('Halfway there!'); }
@@ -852,9 +924,20 @@ const ThriveU = (() => {
             updateTimerUI();
         }, 1000);
         updateTimerUI();
-        sendHeartbeat({ emoji: '▶️', text: `started ${_timer.mode==='focus'?Math.round(_timer.totalSec/60)+'m '+(document.getElementById('u-f-task')?.value.trim()||'Deep Focus'):'break'}` });
+        sendHeartbeat({ emoji: '▶️', text: `started ${_timer.mode==='focus'?Math.round(_timer.totalSec/60)+'m '+taskLbl:'break'}` });
     }
-    function pauseTimer(notify = true) { _timer.running = false; if (_timer.iv) { clearInterval(_timer.iv); _timer.iv = null; } updateTimerUI(); if (notify) sendHeartbeat(); }
+    function pauseTimer(notify = true) {
+        _timer.running = false;
+        if (_timer.iv) { clearInterval(_timer.iv); _timer.iv = null; }
+        if (_timer.mode === 'focus' && _uTracker) {
+            const taskNow = document.getElementById('u-f-task')?.value.trim() || 'Deep Focus';
+            _uTracker.pause(taskNow);
+            const snap = _uTracker.snapshotEntry(true);
+            if (snap) { upsertUPomo(snap); saveLocal(false); renderFocusStats(); hydrateWidget('pulse'); }
+        }
+        updateTimerUI();
+        if (notify) sendHeartbeat();
+    }
     function openSegBuilder() {
         if (typeof FocusSegments === 'undefined') return;
         FocusSegments.openBuilder({
@@ -886,10 +969,13 @@ const ThriveU = (() => {
                 seg, idx, total: plan.segments.length, isLast,
                 nextSeg: !isLast ? plan.segments[idx + 1] : null,
                 offerBreak: plan.offerBreak !== false,
-                onExtend5: () => { _timer.remaining += 300; _timer.totalSec += 300; startTimer(); toast('+5m added to segment'); },
+                onExtend5: () => { _timer.remaining += 300; _timer.totalSec += 300; _uTracker?.extend(300); startTimer(); toast('+5m added to segment'); },
                 onBreak: async brkMin => {
-                    const entry = { id: 'up_' + Date.now(), date: todayStr(), durationMin: elapsedMin, task: fallbackTask, completedAt: Date.now(), segmentIndex: idx + 1, segmentTotal: plan.segments.length };
-                    _data.pomodoro.unshift(entry); saveLocal(true);
+                    const sid = _uTracker?.getSessionId() || ('up_' + Date.now());
+                    const elSec = Math.max(60, _timer.totalSec - Math.max(0, _timer.remaining));
+                    const entry = { id: sid, date: todayStr(), durationMin: elapsedMin, duration: elSec, task: fallbackTask, completedAt: Date.now(), partial: false, segmentIndex: idx + 1, segmentTotal: plan.segments.length };
+                    _uTracker?.markCommitted();
+                    upsertUPomo(entry); saveLocal(true);
                     plan.results[idx] = { ...entry, goalDone: false };
                     renderFocusStats(); hydrateWidget('pulse');
                     await sendHeartbeat({ emoji: '☕', text: `logged ${elapsedMin}m (Seg ${idx+1}/${plan.segments.length})` });
@@ -898,14 +984,17 @@ const ThriveU = (() => {
                     setTimerMode('short', brkMin); startTimer();
                 },
                 onAnswer: async (goalDone, carry) => {
+                    const sid = _uTracker?.getSessionId() || ('up_' + Date.now());
+                    const elSec = Math.max(60, _timer.totalSec - Math.max(0, _timer.remaining));
                     const entry = {
-                        id: 'up_' + Date.now(), date: todayStr(), durationMin: elapsedMin,
-                        task: fallbackTask, completedAt: Date.now(),
+                        id: sid, date: todayStr(), durationMin: elapsedMin, duration: elSec,
+                        task: fallbackTask, completedAt: Date.now(), partial: false,
                         goalDone: !!(goalDone && seg.goal),
                         segmentGoal: seg.goal || '',
                         segmentIndex: idx + 1, segmentTotal: plan.segments.length
                     };
-                    _data.pomodoro.unshift(entry); saveLocal(true);
+                    _uTracker?.markCommitted();
+                    upsertUPomo(entry); saveLocal(true);
                     plan.results[idx] = entry;
                     if (goalDone && _prefs.confetti) {
                         const stNow = calcStats();
@@ -947,9 +1036,12 @@ const ThriveU = (() => {
             return;
         }
         if (_timer.mode === 'focus') {
-            const elapsedMin = Math.max(1, Math.round((_timer.totalSec - Math.max(0, _timer.remaining)) / 60));
+            const elSec = Math.max(60, _timer.totalSec - Math.max(0, _timer.remaining));
+            const elapsedMin = Math.max(1, Math.round(elSec / 60));
             const task = document.getElementById('u-f-task')?.value.trim() || 'Deep Focus';
-            _data.pomodoro.unshift({ id: 'up_' + Date.now(), date: todayStr(), durationMin: elapsedMin, task, completedAt: Date.now() });
+            const sid = _uTracker?.getSessionId() || ('up_' + Date.now());
+            _uTracker?.markCommitted();
+            upsertUPomo({ id: sid, date: todayStr(), durationMin: elapsedMin, duration: elSec, task, completedAt: Date.now(), partial: false });
             saveLocal(true);
             if (_prefs.confetti) {
                 const stNow = calcStats(), qMin = Math.max(1, _profile?.dailyQuotaMin || 240);
@@ -1031,7 +1123,11 @@ const ThriveU = (() => {
             sp.innerHTML = st.last7.map((x,i)=>`<div class="${i===6?'today':''}" title="${x.mins}m"><i style="height:${x.mins?Math.max(12,Math.round(x.mins/mx*100)):6}%"></i><span>${x.label}</span></div>`).join('');
         }
         const log = document.getElementById('u-f-log');
-        if (log) log.innerHTML = st.todayLog.map(l=>`<div class="u-log-row"><span>${typeof FocusSegments!=='undefined'?FocusSegments.renderLogTaskHTML(l):esc(l.task)}</span><b class="mono">${l.durationMin}m</b></div>`).join('') || '<small class="u-muted">Finish a focus block to log it here.</small>';
+        if (log) log.innerHTML = st.todayLog.map(l => {
+            const durTxt = typeof FocusAutoLog !== 'undefined' ? FocusAutoLog.fmtDur(l) : `${l.durationMin}m`;
+            const autoTag = l.autoSaved ? ' <span class="u-badge" style="font-size:0.56rem;padding:1px 5px">auto</span>' : '';
+            return `<div class="u-log-row"><span>${typeof FocusSegments!=='undefined'?FocusSegments.renderLogTaskHTML(l):esc(l.task)}${autoTag}</span><b class="mono">${durTxt}</b></div>`;
+        }).join('') || '<small class="u-muted">Finish a focus block to log it here.</small>';
     }
 
     /* ===== GOALS & CALENDAR ===== */
@@ -1205,7 +1301,18 @@ const ThriveU = (() => {
     function showAuth(show) { document.getElementById('u-auth-overlay').classList.toggle('hidden', !show); if (show) loadExistingUsers(); }
     async function activateProfile(prof) {
         _profile = prof; localStorage.setItem(ACTIVE_KEY, JSON.stringify(prof));
-        loadLocal(); applyPrefs(); updateProfileUI(); renderAll(); showAuth(false);
+        loadLocal();
+        // Recover any interrupted focus session from before close / crash / update!
+        const recovered = _uTracker ? _uTracker.recover() : null;
+        if (recovered) {
+            upsertUPomo(recovered);
+            saveLocal(true);
+            setTimeout(() => {
+                toast(`📝 Auto-saved ${FocusAutoLog.fmtDur(recovered)} from your previous focus session`);
+                sendHeartbeat({ emoji: '📝', text: `recovered ${FocusAutoLog.fmtDur(recovered)} • ${recovered.task}` });
+            }, 600);
+        }
+        applyPrefs(); updateProfileUI(); renderAll(); showAuth(false);
         if (_prefs.wakeLock) setWakeLock(true);
         await pullVault(); await sendHeartbeat(); startSquadLoop();
     }
@@ -1419,8 +1526,12 @@ const ThriveU = (() => {
         document.getElementById('u-f-seg-btn')?.addEventListener('click', openSegBuilder);
         document.querySelectorAll('#u-f-labels button').forEach(b => b.onclick = () => { document.getElementById('u-f-task').value = b.textContent; });
         document.getElementById('u-f-toggle').onclick = toggleTimer;
-        document.getElementById('u-f-reset').onclick = () => { pauseTimer(true); _timer.remaining=_timer.totalSec; _timer.drifts=0; document.getElementById('u-f-drift-c').textContent='0'; updateTimerUI(); };
-        document.getElementById('u-f-ext').onclick = () => { _timer.remaining+=300; _timer.totalSec+=300; updateTimerUI(); toast('+5m added'); };
+        document.getElementById('u-f-reset').onclick = () => {
+            if (_timer.running) { _timer.running = false; if (_timer.iv) { clearInterval(_timer.iv); _timer.iv = null; } }
+            if (_timer.mode === 'focus') commitUActiveFocus('reset');
+            _timer.remaining=_timer.totalSec; _timer.drifts=0; document.getElementById('u-f-drift-c').textContent='0'; updateTimerUI(); sendHeartbeat();
+        };
+        document.getElementById('u-f-ext').onclick = () => { _timer.remaining+=300; _timer.totalSec+=300; _uTracker?.extend(300); updateTimerUI(); toast('+5m added'); };
         document.getElementById('u-f-done').onclick = completeTimer;
         document.querySelectorAll('.u-sound-strip button').forEach(b => b.onclick = () => setAmbient(b.dataset.snd));
         document.getElementById('u-snd-vol').oninput = e => { _sndVol = (+e.target.value)/100; if (_sndGain && _audioCtx) _sndGain.gain.setTargetAtTime(_sndVol, _audioCtx.currentTime, 0.05); };
@@ -1495,15 +1606,27 @@ const ThriveU = (() => {
         document.getElementById('u-sb-close').onclick = () => document.getElementById('u-standby').classList.add('hidden');
         document.getElementById('u-modal-close').onclick = closeModal;
         document.getElementById('u-modal-bg').onclick = e => { if (e.target.id === 'u-modal-bg') closeModal(); };
-        document.addEventListener('visibilitychange', () => { if (!document.hidden && _profile) fetchSquad(); });
+        const _uFreezeExit = () => {
+            if (_timer.mode === 'focus' && _uTracker && _profile) {
+                const task = document.getElementById('u-f-task')?.value.trim() || 'Deep Focus';
+                const snap = _uTracker.freezeForHide(task);
+                if (snap) { upsertUPomo(snap); saveLocal(true); }
+            }
+        };
+        window.addEventListener('pagehide', _uFreezeExit);
+        window.addEventListener('beforeunload', _uFreezeExit);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) _uFreezeExit();
+            else if (_profile) fetchSquad();
+        });
         window.addEventListener('keydown', e => {
             if (_activeView !== 'focus') return;
             const tg = (e.target?.tagName || '').toLowerCase();
             if (tg==='input'||tg==='textarea'||tg==='select'||e.ctrlKey||e.metaKey) return;
             const k = e.key.toLowerCase();
             if (k===' ') { e.preventDefault(); toggleTimer(); }
-            else if (k==='r') { pauseTimer(true); _timer.remaining=_timer.totalSec; updateTimerUI(); }
-            else if (k==='e') { _timer.remaining+=300; _timer.totalSec+=300; updateTimerUI(); }
+            else if (k==='r') { if (_timer.running) { _timer.running=false; if (_timer.iv) { clearInterval(_timer.iv); _timer.iv=null; } } if (_timer.mode==='focus') commitUActiveFocus('reset'); _timer.remaining=_timer.totalSec; updateTimerUI(); sendHeartbeat(); }
+            else if (k==='e') { _timer.remaining+=300; _timer.totalSec+=300; _uTracker?.extend(300); updateTimerUI(); }
             else if (k==='z') { toggleZen(); }
             else if (k==='escape' && document.getElementById('u-focus-wrap').classList.contains('zen')) { toggleZen(); }
         });

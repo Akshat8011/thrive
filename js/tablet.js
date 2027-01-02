@@ -380,8 +380,15 @@ const ThriveDesk = (() => {
             const k = pomoKey(x);
             if (!k) return;
             const prev = map.get(k);
-            if (!prev || (x.completedAt || 0) >= (prev.completedAt || 0)) {
+            if (!prev) {
                 map.set(k, { ...x, durationMin: normPomoMin(x) });
+            } else {
+                const xFinal = !x.partial && prev.partial;
+                const xLonger = (Number(x.duration || 0) > Number(prev.duration || 0)) || (normPomoMin(x) > normPomoMin(prev));
+                const xNewer = (x.completedAt || 0) >= (prev.completedAt || 0) && !prev.partial === !x.partial;
+                if (xFinal || (x.partial === prev.partial && xLonger) || (!prev.partial && !x.partial && xNewer) || (prev.partial && x.partial && xNewer)) {
+                    map.set(k, { ...x, durationMin: normPomoMin(x) });
+                }
             }
         };
         (a || []).forEach(add);
@@ -1305,11 +1312,94 @@ const ThriveDesk = (() => {
     }
 
     /* ===== POMODORO & GARDEN ===== */
+    /* ===== FOCUS AUTO-LOGGER (Zero Lost Seconds on Close / Update / Reset / Switch) ===== */
+    const _akTracker = (typeof FocusAutoLog !== 'undefined') ? FocusAutoLog.createTracker('thrive_active_focus_ak_v1') : null;
+    let _akLastAutoUpsertMs = 0;
+    function syncPomoMirrorFast(entry) {
+        try {
+            const cur = loadJSON(VAULT_LS_KEY, null) || {};
+            const list = mergePomoLists(cur.pomodoro || [], [entry]);
+            cur.pomodoro = list;
+            cur.updatedAt = Date.now();
+            localStorage.setItem(VAULT_LS_KEY, JSON.stringify(cur));
+        } catch {}
+    }
+    function upsertPomoMemory(entry) {
+        if (!entry || !entry.id) return;
+        const today = todayLocal();
+        if (entry.date === today) {
+            const idx = (_pomo.todayLog || []).findIndex(x => x.id === entry.id);
+            if (idx >= 0) _pomo.todayLog[idx] = entry;
+            else _pomo.todayLog = [entry, ...(_pomo.todayLog || [])];
+            _pomo.todayLog.sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+            _pomo.sessionsToday = _pomo.todayLog.length;
+            _pomo.minsToday = _pomo.todayLog.reduce((s, x) => s + normPomoMin(x), 0);
+        }
+        syncPomoMirrorFast(entry);
+    }
+    async function commitPomoEntry(entry, { showToast, toastMsg, syncSquad, emoji } = {}) {
+        if (!entry) return null;
+        upsertPomoMemory(entry);
+        try { await dbPut('pomodoro', entry); } catch {}
+        flushVault(false).catch(() => {});
+        if (syncSquad) {
+            const durTxt = typeof FocusAutoLog !== 'undefined' ? FocusAutoLog.fmtDur(entry) : `${entry.durationMin}m`;
+            sendSquadHeartbeat({ emoji: emoji || '📝', text: `auto-logged ${durTxt} • ${entry.task}` });
+        }
+        if (showToast) {
+            const durTxt = typeof FocusAutoLog !== 'undefined' ? FocusAutoLog.fmtDur(entry) : `${entry.durationMin}m`;
+            toast(toastMsg || `📝 Auto-saved ${durTxt} to Today’s Log`);
+        }
+        updatePomoUI();
+        return entry;
+    }
+    function commitActiveFocusBeforeChange(reason) {
+        if (!_akTracker || _pomo.mode !== 'focus') return null;
+        const entry = _akTracker.snapshotEntry(true);
+        _akTracker.markCommitted();
+        if (!entry) return null;
+        const durTxt = FocusAutoLog.fmtDur(entry);
+        commitPomoEntry(entry, {
+            showToast: true,
+            toastMsg: `📝 Auto-saved ${durTxt} before ${reason}`,
+            syncSquad: true
+        });
+        return entry;
+    }
+    function formatPomoLogDur(item) {
+        if (typeof FocusAutoLog !== 'undefined') return FocusAutoLog.fmtDur(item);
+        return `${item.durationMin || Math.max(1, Math.round((item.duration || 0) / 60))}m`;
+    }
+    if (typeof FocusAutoLog !== 'undefined') {
+        FocusAutoLog.registerReloadFlusher(async () => {
+            if (_pomo.mode === 'focus' && _akTracker) {
+                const task = document.getElementById('focus-task-input')?.value?.trim() || 'Deep Focus';
+                const entry = _akTracker.freezeForHide(task);
+                if (entry) {
+                    upsertPomoMemory(entry);
+                    try { await dbPut('pomodoro', entry); } catch {}
+                }
+            }
+            await flushVault(false);
+        });
+    }
+
     async function loadPomodoroStats() {
         let idbAll = [];
         try { idbAll = await dbGetAll('pomodoro'); } catch {}
         const lsMirror = loadJSON(VAULT_LS_KEY, null);
-        const all = mergePomoLists(idbAll, lsMirror?.pomodoro);
+        let all = mergePomoLists(idbAll, lsMirror?.pomodoro);
+        // Recover any interrupted focus session from before close / crash / update!
+        const recovered = _akTracker ? _akTracker.recover() : null;
+        if (recovered) {
+            all = mergePomoLists(all, [recovered]);
+            try { await dbPut('pomodoro', recovered); } catch {}
+            syncPomoMirrorFast(recovered);
+            setTimeout(() => {
+                toast(`📝 Auto-saved ${FocusAutoLog.fmtDur(recovered)} from your previous focus session`);
+                sendSquadHeartbeat({ emoji: '📝', text: `recovered ${FocusAutoLog.fmtDur(recovered)} • ${recovered.task}` });
+            }, 600);
+        }
         // Self-heal IndexedDB if any session existed in local mirror!
         if (all.length > idbAll.length) {
             try { await ThriveDB.putBatch('pomodoro', all); } catch {}
@@ -1334,10 +1424,17 @@ const ThriveDesk = (() => {
     function fmtMMSS(sec) { const s = Math.max(0, Math.floor(sec)); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
     function setPomoMode(mode, minutes = null) {
         if (_pomo.running) pausePomo();
-        _pomo.mode = mode;
+        const prevMode = _pomo.mode;
         const m = minutes ?? (mode === 'focus' ? _pomo.focusMin : mode === 'short' ? (_prefs.shortBreakMin || 5) : (_prefs.longBreakMin || 15));
+        const isSwitching = (mode !== prevMode) || (minutes != null && m * 60 !== _pomo.totalSec) || (_pomo.remaining < _pomo.totalSec && _pomo.remaining > 0);
+        // Auto-save any elapsed focus time (>= 10s) before starting a different timer or switching modes!
+        if (prevMode === 'focus' && isSwitching) {
+            commitActiveFocusBeforeChange(mode === 'focus' ? 'starting new timer' : 'switching mode');
+        }
+        _pomo.mode = mode;
         if (mode === 'focus' && minutes) _pomo.focusMin = minutes;
         _pomo.totalSec = m * 60; _pomo.remaining = _pomo.totalSec;
+        _pomo._halfRung = false; _pomo._fiveRung = false;
         document.querySelectorAll('.fmode-tab').forEach(b => {
             const on = b.dataset.fmode === mode;
             b.classList.toggle('active', on);
@@ -1351,11 +1448,31 @@ const ThriveDesk = (() => {
     function startPomo() {
         if (_pomo.running) return;
         _pomo.running = true;
+        const taskLbl = document.getElementById('focus-task-input')?.value?.trim() || 'Deep Focus';
+        if (_pomo.mode === 'focus' && _akTracker) {
+            _akTracker.startOrResume({ totalSec: _pomo.totalSec, task: taskLbl, mode: 'focus', remainingSec: _pomo.remaining });
+        }
         if (_pomo.mode === 'focus' && _prefs.focusSound && _prefs.focusSound !== 'off') {
             startSoundChannel(_prefs.focusSound, 0.55);
         }
         _pomo.interval = setInterval(() => {
-            _pomo.remaining--;
+            const taskNow = document.getElementById('focus-task-input')?.value?.trim() || 'Deep Focus';
+            if (_pomo.mode === 'focus' && _akTracker) {
+                const tk = _akTracker.tick(_pomo.totalSec, taskNow);
+                if (tk) _pomo.remaining = tk.remainingSec;
+                else _pomo.remaining--;
+                // Live auto-upsert every 30s so even sudden battery death saves nearly every second!
+                if (tk && tk.elapsedSec >= _akTracker.MIN_LOG_SEC && (Date.now() - _akLastAutoUpsertMs) >= 30000) {
+                    _akLastAutoUpsertMs = Date.now();
+                    const snap = _akTracker.snapshotEntry(true);
+                    if (snap) {
+                        upsertPomoMemory(snap);
+                        dbPut('pomodoro', snap).catch(() => {});
+                    }
+                }
+            } else {
+                _pomo.remaining--;
+            }
             if (_pomo.mode === 'focus' && _prefs.focusHalfChime) {
                 const half = Math.floor(_pomo.totalSec / 2);
                 if (_pomo.totalSec >= 120 && _pomo.remaining === half && !_pomo._halfRung) {
@@ -1369,15 +1486,35 @@ const ThriveDesk = (() => {
             if (_pomo.remaining <= 0) completePomo(); else updatePomoUI();
         }, 1000);
         updatePomoUI();
-        const taskLbl = document.getElementById('focus-task-input')?.value?.trim() || 'Deep Focus';
         sendSquadHeartbeat({ emoji: '▶️', text: `started ${_pomo.mode === 'focus' ? Math.round(_pomo.totalSec/60) + 'm ' + taskLbl : 'break'}` });
     }
-    function pausePomo() { _pomo.running = false; if (_pomo.interval) { clearInterval(_pomo.interval); _pomo.interval = null; } updatePomoUI(); sendSquadHeartbeat(); }
+    function pausePomo() {
+        _pomo.running = false;
+        if (_pomo.interval) { clearInterval(_pomo.interval); _pomo.interval = null; }
+        if (_pomo.mode === 'focus' && _akTracker) {
+            const taskNow = document.getElementById('focus-task-input')?.value?.trim() || 'Deep Focus';
+            _akTracker.pause(taskNow);
+            const snap = _akTracker.snapshotEntry(true);
+            if (snap) {
+                upsertPomoMemory(snap);
+                dbPut('pomodoro', snap).catch(() => {});
+            }
+        }
+        updatePomoUI(); sendSquadHeartbeat();
+    }
     function resetPomo() {
-        pausePomo(); _pomo.remaining = _pomo.totalSec;
+        if (_pomo.running) {
+            _pomo.running = false;
+            if (_pomo.interval) { clearInterval(_pomo.interval); _pomo.interval = null; }
+        }
+        if (_pomo.mode === 'focus') {
+            commitActiveFocusBeforeChange('reset');
+        }
+        _pomo.remaining = _pomo.totalSec;
         _pomo._halfRung = false; _pomo._fiveRung = false; _pomo._distractions = 0;
         const dc = document.getElementById('focus-distract-count'); if (dc) dc.textContent = '0';
         updatePomoUI();
+        sendSquadHeartbeat();
     }
     function openTabletSegBuilder() {
         if (typeof FocusSegments === 'undefined') return;
@@ -1412,10 +1549,13 @@ const ThriveDesk = (() => {
                 offerBreak: plan.offerBreak !== false,
                 onExtend5: () => { _pomo.remaining += 300; _pomo.totalSec += 300; startPomo(); toast('+5m added to segment'); },
                 onBreak: async brkMin => {
-                    const entry = { id: 'pd_' + Date.now(), date: todayLocal(), durationMin: elapsedMin, duration: elapsedMin * 60, task: fallbackTask, completedAt: Date.now(), segmentIndex: idx + 1, segmentTotal: plan.segments.length };
+                    const sid = _akTracker?.getSessionId() || ('pd_' + Date.now());
+                    const elSec = Math.max(60, _pomo.totalSec - Math.max(0, _pomo.remaining));
+                    const entry = { id: sid, date: todayLocal(), durationMin: elapsedMin, duration: elSec, task: fallbackTask, completedAt: Date.now(), partial: false, segmentIndex: idx + 1, segmentTotal: plan.segments.length };
+                    _akTracker?.markCommitted();
+                    upsertPomoMemory(entry);
                     await dbPut('pomodoro', entry);
-                    _pomo.todayLog = [entry, ...(_pomo.todayLog || [])];
-                    _pomo.sessionsToday++; _pomo.minsToday += elapsedMin; _pomo.fruitProgressMin += elapsedMin;
+                    _pomo.fruitProgressMin += elapsedMin;
                     plan.results[idx] = { ...entry, goalDone: false };
                     flushVault(false).catch(() => {});
                     await sendSquadHeartbeat({ emoji: '☕', text: `logged ${elapsedMin}m (Seg ${idx+1}/${plan.segments.length})` });
@@ -1424,16 +1564,19 @@ const ThriveDesk = (() => {
                     setPomoMode('short', brkMin); startPomo(); renderGarden();
                 },
                 onAnswer: async (goalDone, carry) => {
+                    const sid = _akTracker?.getSessionId() || ('pd_' + Date.now());
+                    const elSec = Math.max(60, _pomo.totalSec - Math.max(0, _pomo.remaining));
                     const entry = {
-                        id: 'pd_' + Date.now(), date: todayLocal(), durationMin: elapsedMin, duration: elapsedMin * 60,
-                        task: fallbackTask, completedAt: Date.now(),
+                        id: sid, date: todayLocal(), durationMin: elapsedMin, duration: elSec,
+                        task: fallbackTask, completedAt: Date.now(), partial: false,
                         goalDone: !!(goalDone && seg.goal),
                         segmentGoal: seg.goal || '',
                         segmentIndex: idx + 1, segmentTotal: plan.segments.length
                     };
+                    _akTracker?.markCommitted();
+                    upsertPomoMemory(entry);
                     await dbPut('pomodoro', entry);
-                    _pomo.todayLog = [entry, ...(_pomo.todayLog || [])];
-                    _pomo.sessionsToday++; _pomo.minsToday += elapsedMin; _pomo.fruitProgressMin += elapsedMin;
+                    _pomo.fruitProgressMin += elapsedMin;
                     plan.results[idx] = entry;
                     flushVault(false).catch(() => {});
                     if (goalDone && _prefs.confetti) {
@@ -1474,12 +1617,15 @@ const ThriveDesk = (() => {
             return;
         }
         if (_pomo.mode === 'focus') {
-            const elapsedMin = Math.max(1, Math.round((_pomo.totalSec - Math.max(0, _pomo.remaining)) / 60));
+            const elSec = Math.max(60, _pomo.totalSec - Math.max(0, _pomo.remaining));
+            const elapsedMin = Math.max(1, Math.round(elSec / 60));
             const task = document.getElementById('focus-task-input')?.value?.trim() || 'Deep Focus';
-            const entry = { id: 'pd_' + Date.now(), date: todayLocal(), durationMin: elapsedMin, duration: elapsedMin * 60, task, completedAt: Date.now() };
+            const sid = _akTracker?.getSessionId() || ('pd_' + Date.now());
+            const entry = { id: sid, date: todayLocal(), durationMin: elapsedMin, duration: elSec, task, completedAt: Date.now(), partial: false };
+            _akTracker?.markCommitted();
+            upsertPomoMemory(entry);
             await dbPut('pomodoro', entry);
-            _pomo.todayLog = [entry, ...(_pomo.todayLog || [])];
-            _pomo.sessionsToday++; _pomo.minsToday += elapsedMin; _pomo.fruitProgressMin += elapsedMin;
+            _pomo.fruitProgressMin += elapsedMin;
             // Immediately mirror focus session to Triple-Vault & Shared Squad Quota!
             flushVault(false).catch(() => {});
             sendSquadHeartbeat({ emoji: '✅', text: `logged ${elapsedMin}m • ${task}` });
@@ -1734,11 +1880,12 @@ const ThriveDesk = (() => {
             return;
         }
         box.innerHTML = list.slice(0, 6).map(item => {
-            const mins = item.durationMin || Math.max(1, Math.round((item.duration || 0) / 60));
+            const durLabel = formatPomoLogDur(item);
+            const autoTag = (item.autoSaved || item.partial) ? ' <span class="badge" style="font-size:0.56rem;padding:1px 5px;vertical-align:middle">auto</span>' : '';
             const t = item.completedAt ? new Date(item.completedAt) : null;
             const tStr = t ? t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: !_prefs.use24h }) : '';
             const task = item.task || 'Deep Focus';
-            return `<button type="button" class="flog-row" data-log-task="${esc(task)}" title="Tap to reuse label"><span class="flog-task">${typeof FocusSegments !== 'undefined' ? FocusSegments.renderLogTaskHTML(item) : esc(task)}</span><span class="flog-meta">${mins}m${tStr ? ' · ' + tStr : ''}</span></button>`;
+            return `<button type="button" class="flog-row" data-log-task="${esc(task)}" title="Tap to reuse label"><span class="flog-task">${typeof FocusSegments !== 'undefined' ? FocusSegments.renderLogTaskHTML(item) : esc(task)}${autoTag}</span><span class="flog-meta">${durLabel}${tStr ? ' · ' + tStr : ''}</span></button>`;
         }).join('');
         box.querySelectorAll('.flog-row').forEach(btn => {
             btn.onclick = () => {
@@ -4235,6 +4382,7 @@ const ThriveDesk = (() => {
         document.getElementById('focus-extend')?.addEventListener('click', () => {
             _pomo.remaining += 300;
             _pomo.totalSec += 300;
+            _akTracker?.extend(300);
             updatePomoUI();
             toast('Extended +5 minutes');
         });
@@ -4630,10 +4778,22 @@ const ThriveDesk = (() => {
             });
             startSquadPolling();
         })();
-        // Flush Triple-Vault safely whenever leaving/updating the tab
-        window.addEventListener('pagehide', () => { flushVault(true); });
+        // Flush active focus checkpoint & Triple-Vault safely whenever leaving/hiding/updating the tab
+        const _freezeFocusOnExit = () => {
+            if (_pomo.mode === 'focus' && _akTracker) {
+                const task = document.getElementById('focus-task-input')?.value?.trim() || 'Deep Focus';
+                const snap = _akTracker.freezeForHide(task);
+                if (snap) {
+                    upsertPomoMemory(snap);
+                    dbPut('pomodoro', snap).catch(() => {});
+                }
+            }
+            flushVault(true);
+        };
+        window.addEventListener('pagehide', _freezeFocusOnExit);
+        window.addEventListener('beforeunload', _freezeFocusOnExit);
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'hidden') flushVault(true);
+            if (document.visibilityState === 'hidden') _freezeFocusOnExit();
             else fetchSquadData();
         });
         const defer = fn => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 900 }) : setTimeout(fn, 180));
