@@ -3918,6 +3918,18 @@ html[data-custom-borders="1"] .desk-card {
     .rail-btn span { font-size: 0.56rem !important; }
 }
 
+/* v60: Delete button on Today's Log rows */
+.flog-item { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.flog-item .flog-row { flex: 1 1 auto; min-width: 0; }
+.flog-del {
+    width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px;
+    display: grid; place-items: center; font-size: 0.76rem; font-weight: 700;
+    background: var(--input-bg); border: 1px solid var(--border); color: var(--text-3);
+    cursor: pointer; transition: color 0.14s, border-color 0.14s, background 0.14s;
+}
+.flog-del:hover, .flog-del:active { color: #FB7185; border-color: rgba(251,113,133,0.5); background: rgba(251,113,133,0.12); }
+#focus-session-log { max-height: 290px; overflow-y: auto; }
+
 
 
 

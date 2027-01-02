@@ -154,6 +154,7 @@ const ThriveU = (() => {
         const payload = {
             prefs: _prefs,
             pomodoro: _data.pomodoro,
+            deletedPomoIds: (_data.deletedPomoIds || []).slice(-300),
             goals: _data.goals,
             todos: _data.todos,
             reminders: _data.reminders,
@@ -181,6 +182,7 @@ const ThriveU = (() => {
             if (!raw) return;
             if (raw.prefs) _prefs = { ...defaultPrefs(), ...raw.prefs, widgets: Array.isArray(raw.prefs.widgets) ? raw.prefs.widgets : defaultPrefs().widgets };
             if (Array.isArray(raw.pomodoro)) _data.pomodoro = raw.pomodoro;
+            if (Array.isArray(raw.deletedPomoIds)) _data.deletedPomoIds = raw.deletedPomoIds.slice(-300);
             if (Array.isArray(raw.goals)) _data.goals = raw.goals;
             if (Array.isArray(raw.todos)) _data.todos = raw.todos;
             if (Array.isArray(raw.reminders)) _data.reminders = raw.reminders;
@@ -239,7 +241,11 @@ const ThriveU = (() => {
             if (v.prefs && parseInt(v.prefs._updatedAt || 0, 10) > parseInt(_prefs._updatedAt || 0, 10)) {
                 _prefs = { ...defaultPrefs(), ...v.prefs, widgets: Array.isArray(v.prefs.widgets) ? v.prefs.widgets : _prefs.widgets };
             }
-            if (Array.isArray(v.pomodoro)) _data.pomodoro = merge(_data.pomodoro, v.pomodoro);
+            if (Array.isArray(v.deletedPomoIds)) {
+                _data.deletedPomoIds = Array.from(new Set([...(_data.deletedPomoIds || []), ...v.deletedPomoIds])).slice(-300);
+            }
+            const delSet = new Set(_data.deletedPomoIds || []);
+            if (Array.isArray(v.pomodoro)) _data.pomodoro = merge(_data.pomodoro, v.pomodoro).filter(x => x && !delSet.has(x.id));
             if (Array.isArray(v.goals)) _data.goals = merge(_data.goals, v.goals);
             if (Array.isArray(v.todos)) _data.todos = merge(_data.todos, v.todos);
             if (Array.isArray(v.reminders)) _data.reminders = merge(_data.reminders, v.reminders);
@@ -259,6 +265,7 @@ const ThriveU = (() => {
             if (r.date === today) {
                 minsToday += m; sessionsToday++;
                 todayLog.push({
+                    id: r.id || '',
                     task: r.task || 'Deep Focus', durationMin: m, duration: Number(r.duration || 0),
                     autoSaved: !!(r.autoSaved || r.partial), completedAt: r.completedAt || 0,
                     goalDone: !!r.goalDone, segmentGoal: r.segmentGoal || '',
@@ -319,7 +326,7 @@ const ThriveU = (() => {
         } catch {}
     }
 
-    async function sendHeartbeat(event = null, explicitColor = false) {
+    async function sendHeartbeat(event = null, explicitColor = false, forceReset = false) {
         if (!_profile || !navigator.onLine) return;
         _sqLastHbAt = Date.now();
         const st = calcStats();
@@ -342,7 +349,7 @@ const ThriveU = (() => {
                     goalsDone: st.goalsDone, goalsTotal: st.goalsTotal, streak: st.streak,
                     status, liveTask,
                     liveRemainingSec: _timer.remaining, liveTotalSec: _timer.totalSec,
-                    todayLog: st.todayLog, last7Days: st.last7, event
+                    todayLog: st.todayLog, last7Days: st.last7, forceReset, event
                 }), cache: 'no-store'
             });
             if (res.ok) applySquadPayload(await res.json());
@@ -1123,11 +1130,30 @@ const ThriveU = (() => {
             sp.innerHTML = st.last7.map((x,i)=>`<div class="${i===6?'today':''}" title="${x.mins}m"><i style="height:${x.mins?Math.max(12,Math.round(x.mins/mx*100)):6}%"></i><span>${x.label}</span></div>`).join('');
         }
         const log = document.getElementById('u-f-log');
-        if (log) log.innerHTML = st.todayLog.map(l => {
-            const durTxt = typeof FocusAutoLog !== 'undefined' ? FocusAutoLog.fmtDur(l) : `${l.durationMin}m`;
-            const autoTag = l.autoSaved ? ' <span class="u-badge" style="font-size:0.56rem;padding:1px 5px">auto</span>' : '';
-            return `<div class="u-log-row"><span>${typeof FocusSegments!=='undefined'?FocusSegments.renderLogTaskHTML(l):esc(l.task)}${autoTag}</span><b class="mono">${durTxt}</b></div>`;
-        }).join('') || '<small class="u-muted">Finish a focus block to log it here.</small>';
+        if (log) {
+            log.innerHTML = st.todayLog.map((l, i) => {
+                const durTxt = typeof FocusAutoLog !== 'undefined' ? FocusAutoLog.fmtDur(l) : `${l.durationMin}m`;
+                const autoTag = l.autoSaved ? ' <span class="u-badge" style="font-size:0.56rem;padding:1px 5px">auto</span>' : '';
+                return `<div class="u-log-row"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${typeof FocusSegments!=='undefined'?FocusSegments.renderLogTaskHTML(l):esc(l.task)}${autoTag}</span><b class="mono">${durTxt}</b><button type="button" class="u-log-del" data-updel="${i}" title="Delete session" aria-label="Delete ${esc(l.task)}">✕</button></div>`;
+            }).join('') || '<small class="u-muted">Finish a focus block to log it here.</small>';
+            log.querySelectorAll('[data-updel]').forEach(btn => btn.onclick = async () => {
+                const target = st.todayLog[parseInt(btn.dataset.updel, 10)];
+                if (!target) return;
+                const tid = target.id;
+                if (tid) {
+                    _data.deletedPomoIds = Array.from(new Set([...(_data.deletedPomoIds || []), tid])).slice(-300);
+                    _data.pomodoro = _data.pomodoro.filter(x => x && x.id !== tid);
+                } else {
+                    const idx = _data.pomodoro.findIndex(x => x && x.completedAt === target.completedAt && x.task === target.task);
+                    if (idx >= 0) _data.pomodoro.splice(idx, 1);
+                }
+                saveLocal(true);
+                renderFocusStats(); hydrateWidget('pulse');
+                await sendHeartbeat(null, false, true);
+                const durTxt = typeof FocusAutoLog !== 'undefined' ? FocusAutoLog.fmtDur(target) : `${target.durationMin}m`;
+                toast(`🗑 Deleted ${durTxt} session`);
+            });
+        }
     }
 
     /* ===== GOALS & CALENDAR ===== */

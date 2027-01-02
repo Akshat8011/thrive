@@ -320,7 +320,13 @@ html[data-u-cols="4"] .u-wcard[data-sz="w"] { grid-column: span 2; }
 .u-quota-line { height: 7px; border-radius: 99px; background: var(--input-bg); overflow: hidden; margin-bottom: 6px; }
 .u-quota-line i { display: block; height: 100%; width: 0%; background: var(--accent); }
 .u-log-list { display: flex; flex-direction: column; gap: 6px; max-height: 250px; overflow-y: auto; }
-.u-log-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; border-radius: 10px; background: var(--input-bg); font-size: 0.76rem; }
+.u-log-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: var(--input-bg); font-size: 0.76rem; }
+.u-log-del {
+    width: 26px; height: 26px; flex-shrink: 0; border-radius: 7px;
+    display: inline-grid; place-items: center; font-size: 0.72rem; font-weight: 700;
+    background: transparent; border: 1px solid var(--border); color: var(--text-3); cursor: pointer;
+}
+.u-log-del:hover, .u-log-del:active { color: #FB7185; border-color: rgba(251,113,133,0.5); background: rgba(251,113,133,0.12); }
 
 /* Goals */
 .u-section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }

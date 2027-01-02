@@ -373,12 +373,23 @@ const ThriveDesk = (() => {
         if (!x || typeof x !== 'object') return '';
         return String(x.id || `${x.date}_${normPomoMin(x)}_${Math.round((x.completedAt || 0) / 5000)}`);
     }
+    const DEL_POMO_KEY = 'thrive_desk_deleted_pomo_v1';
+    function getDeletedPomoIds() {
+        const arr = loadJSON(DEL_POMO_KEY, []);
+        return Array.isArray(arr) ? arr.slice(-300) : [];
+    }
+    function saveDeletedPomoIds(ids) {
+        const clean = Array.from(new Set((ids || []).map(x => String(x || '').trim()).filter(Boolean))).slice(-300);
+        try { localStorage.setItem(DEL_POMO_KEY, JSON.stringify(clean)); } catch {}
+        return clean;
+    }
     function mergePomoLists(a, b) {
+        const delSet = new Set(getDeletedPomoIds());
         const map = new Map();
         const add = x => {
             if (!x || typeof x !== 'object') return;
             const k = pomoKey(x);
-            if (!k) return;
+            if (!k || delSet.has(k)) return;
             const prev = map.get(k);
             if (!prev) {
                 map.set(k, { ...x, durationMin: normPomoMin(x) });
@@ -452,6 +463,7 @@ const ThriveDesk = (() => {
             prefs: _prefs,
             customPresets: _customPresets,
             pomodoro: mergedPomo,
+            deletedPomoIds: getDeletedPomoIds(),
             kv: collectKV(),
             kvUpdatedAt: parseInt(localStorage.getItem('thrive_desk_kv_ts') || String(Date.now()), 10),
             gardenProgress: gardenProgress || { id: 'today_progress', date: todayLocal(), fruitId: _pomo.fruitId, minutes: _pomo.fruitProgressMin },
@@ -466,6 +478,7 @@ const ThriveDesk = (() => {
                 prefs: payload.prefs,
                 customPresets: payload.customPresets,
                 pomodoro: payload.pomodoro,
+                deletedPomoIds: payload.deletedPomoIds || getDeletedPomoIds(),
                 gardenProgress: payload.gardenProgress,
                 gardenCollection: payload.gardenCollection,
                 updatedAt: payload.updatedAt
@@ -550,11 +563,19 @@ const ThriveDesk = (() => {
             _dockLinks = loadJSON(DOCK_KEY, _dockLinks);
         }
 
-        // 4. Non-destructive UNION merge for Pomodoro focus sessions (NEVER lose a session!)
+        // 4. Merge deleted tombstones + non-destructive UNION merge for remaining Pomodoro sessions
+        if (Array.isArray(v.deletedPomoIds) && v.deletedPomoIds.length) {
+            saveDeletedPomoIds([...getDeletedPomoIds(), ...v.deletedPomoIds]);
+        }
+        const delSet = new Set(getDeletedPomoIds());
         let idbPomo = [];
         try { idbPomo = await dbGetAll('pomodoro'); } catch {}
+        for (const p of idbPomo) {
+            const pk = pomoKey(p);
+            if (pk && delSet.has(pk)) { try { await dbRemove('pomodoro', p.id || pk); } catch {} }
+        }
         const mergedPomo = mergePomoLists(idbPomo, v.pomodoro);
-        if (mergedPomo.length > idbPomo.length) {
+        if (mergedPomo.length > idbPomo.filter(p => !delSet.has(pomoKey(p))).length) {
             try { await ThriveDB.putBatch('pomodoro', mergedPomo); } catch {
                 for (const p of mergedPomo) { try { await dbPut('pomodoro', p); } catch {} }
             }
@@ -1869,6 +1890,28 @@ const ThriveDesk = (() => {
         }
         updateDynamicIsland();
     }
+    async function deletePomoSession(item) {
+        if (!item) return;
+        const pk = pomoKey(item);
+        const delIds = saveDeletedPomoIds([...getDeletedPomoIds(), pk]);
+        try { await dbRemove('pomodoro', item.id || pk); } catch {}
+        // Immediately drop from memory + localStorage mirror so it never bounces back
+        _pomo.todayLog = (_pomo.todayLog || []).filter(x => pomoKey(x) !== pk);
+        _pomo.sessionsToday = _pomo.todayLog.length;
+        _pomo.minsToday = _pomo.todayLog.reduce((s, x) => s + normPomoMin(x), 0);
+        try {
+            const cur = loadJSON(VAULT_LS_KEY, null) || {};
+            cur.pomodoro = (cur.pomodoro || []).filter(x => pomoKey(x) !== pk);
+            cur.deletedPomoIds = delIds;
+            cur.updatedAt = Date.now();
+            localStorage.setItem(VAULT_LS_KEY, JSON.stringify(cur));
+        } catch {}
+        await loadPomodoroStats();
+        await flushVault(false);
+        await sendSquadHeartbeat(null, false, true);
+        const durLabel = formatPomoLogDur(item);
+        toast(`🗑 Deleted ${durLabel} session`);
+    }
     function renderFocusLog() {
         const box = document.getElementById('focus-session-log');
         const badge = document.getElementById('focus-log-badge');
@@ -1879,18 +1922,26 @@ const ThriveDesk = (() => {
             box.innerHTML = '<div class="flog-empty">Complete a session to build today’s log.</div>';
             return;
         }
-        box.innerHTML = list.slice(0, 6).map(item => {
+        const shown = list.slice(0, 20);
+        box.innerHTML = shown.map((item, i) => {
             const durLabel = formatPomoLogDur(item);
             const autoTag = (item.autoSaved || item.partial) ? ' <span class="badge" style="font-size:0.56rem;padding:1px 5px;vertical-align:middle">auto</span>' : '';
             const t = item.completedAt ? new Date(item.completedAt) : null;
             const tStr = t ? t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: !_prefs.use24h }) : '';
             const task = item.task || 'Deep Focus';
-            return `<button type="button" class="flog-row" data-log-task="${esc(task)}" title="Tap to reuse label"><span class="flog-task">${typeof FocusSegments !== 'undefined' ? FocusSegments.renderLogTaskHTML(item) : esc(task)}${autoTag}</span><span class="flog-meta">${durLabel}${tStr ? ' · ' + tStr : ''}</span></button>`;
+            return `<div class="flog-item"><button type="button" class="flog-row" data-log-task="${esc(task)}" title="Tap to reuse label"><span class="flog-task">${typeof FocusSegments !== 'undefined' ? FocusSegments.renderLogTaskHTML(item) : esc(task)}${autoTag}</span><span class="flog-meta">${durLabel}${tStr ? ' · ' + tStr : ''}</span></button><button type="button" class="flog-del" data-del-idx="${i}" title="Delete session" aria-label="Delete ${esc(task)}">✕</button></div>`;
         }).join('');
         box.querySelectorAll('.flog-row').forEach(btn => {
             btn.onclick = () => {
                 const inp = document.getElementById('focus-task-input');
                 if (inp) { inp.value = btn.dataset.logTask; toast(`Label: ${btn.dataset.logTask}`); }
+            };
+        });
+        box.querySelectorAll('.flog-del').forEach(btn => {
+            btn.onclick = e => {
+                e.stopPropagation();
+                const it = shown[parseInt(btn.dataset.delIdx, 10)];
+                if (it) deletePomoSession(it);
             };
         });
     }
@@ -3381,7 +3432,7 @@ const ThriveDesk = (() => {
             toast('Color updated!');
         } catch {}
     }
-    async function sendSquadHeartbeat(event = null, explicitColor = false) {
+    async function sendSquadHeartbeat(event = null, explicitColor = false, forceReset = false) {
         if (!navigator.onLine) return;
         _sqLastHbAt = Date.now();
         const last7 = await buildAkLast7();
@@ -3419,6 +3470,7 @@ const ThriveDesk = (() => {
                     liveTotalSec: _pomo.totalSec || 0,
                     todayLog,
                     last7Days: last7,
+                    forceReset,
                     event
                 }), cache: 'no-store'
             });

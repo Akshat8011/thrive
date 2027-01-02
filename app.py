@@ -487,10 +487,25 @@ def save_desk_vault():
     existing = _read_vault_raw(vault_key) or {}
     merged = dict(existing)
 
-    # Non-destructive UNION merge for Pomodoro focus sessions (never drop history!)
+    # Merge tombstone IDs so intentionally deleted focus sessions stay deleted permanently
+    del_ids = []
+    seen_del = set()
+    for src_d in (existing.get('deletedPomoIds') or [], incoming.get('deletedPomoIds') or []):
+        for did in src_d:
+            ds = str(did or '').strip()
+            if ds and ds not in seen_del:
+                seen_del.add(ds)
+                del_ids.append(ds)
+    del_ids = del_ids[-300:]
+    del_set = set(del_ids)
+    merged['deletedPomoIds'] = del_ids
+
+    # Non-destructive UNION merge for Pomodoro focus sessions (excluding explicitly deleted tombstones!)
     def _pomo_key(x):
         return str(x.get('id') or f"{x.get('date')}_{x.get('durationMin', x.get('duration'))}_{x.get('completedAt','')}")
-    merged['pomodoro'] = _merge_by_id(existing.get('pomodoro'), incoming.get('pomodoro'), _pomo_key)
+    ex_pomo = [x for x in (existing.get('pomodoro') or []) if isinstance(x, dict) and _pomo_key(x) not in del_set]
+    in_pomo = [x for x in (incoming.get('pomodoro') or []) if isinstance(x, dict) and _pomo_key(x) not in del_set]
+    merged['pomodoro'] = _merge_by_id(ex_pomo, in_pomo, _pomo_key)
 
     # Non-destructive UNION merge for custom presets
     merged['customPresets'] = _merge_by_id(existing.get('customPresets'), incoming.get('customPresets'), lambda x: str(x.get('id') or x.get('name') or ''))
@@ -1191,7 +1206,10 @@ def squad_heartbeat():
         final_streak = inc_streak
         final_log = _merge_today_logs([], req.get('todayLog'))
 
-    final_last7 = _merge_last7(prev.get('last7Days'), req.get('last7Days')) if isinstance(req.get('last7Days'), list) else (prev.get('last7Days') or [])
+    if isinstance(req.get('last7Days'), list):
+        final_last7 = _merge_last7([], req.get('last7Days')) if force_reset else _merge_last7(prev.get('last7Days'), req.get('last7Days'))
+    else:
+        final_last7 = prev.get('last7Days') or []
 
     member = {
         "userId": user_id,
