@@ -361,7 +361,7 @@ html[data-u-cols="4"] .u-wcard[data-sz="w"] { grid-column: span 2; }
 .u-member-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; text-align: center; padding: 8px; border-radius: 12px; background: var(--input-bg); }
 .u-member-stats b { display: block; font-family: var(--font-mono); font-size: 0.86rem; }
 .u-member-stats small { font-size: 0.6rem; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
-.u-squad-bottom { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.u-squad-bottom { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; min-width: 0; }
 .u-cheer-quick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
 .u-cheer-quick button { padding: 8px 10px; border-radius: 11px; background: var(--input-bg); border: 1px solid var(--border); font-size: 0.76rem; font-weight: 600; text-align: left; }
 .u-cheer-quick button:hover { border-color: var(--accent); color: var(--accent); }
@@ -753,7 +753,7 @@ button, a, .u-cal-day, .u-rx-pad { touch-action: manipulation; -webkit-tap-highl
     .u-card { padding: 14px; }
     .u-squad-hero h2 { font-size: 1.4rem; }
     .u-squad-members,
-    .u-squad-bottom { grid-template-columns: 1fr; gap: 10px; }
+    .u-squad-bottom { grid-template-columns: minmax(0, 1fr); gap: 10px; }
     .u-member-card { padding: 14px; }
     .u-member-ring { width: 58px; height: 58px; }
     .u-member-ring svg { width: 100%; height: 100%; }

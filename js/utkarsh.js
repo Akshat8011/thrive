@@ -1595,8 +1595,13 @@ const ThriveU = (() => {
             document.querySelectorAll('#u-sq-h2h-toggle button').forEach(x => x.classList.toggle('active', x === b));
             renderSquadView();
         });
-        document.querySelectorAll('.u-cheer-quick button').forEach(b => b.onclick = () => sendCheer(b.dataset.em, b.dataset.msg));
-        document.getElementById('u-cheer-form').onsubmit = e => { e.preventDefault(); const i=document.getElementById('u-cheer-inp'); sendCheer('🔥', i.value.trim()); i.value=''; };
+        if (typeof SquadMessages !== 'undefined') {
+            SquadMessages.mount(document.getElementById('u-sq-cheer-mount'), {
+                storageKey: 'thrive_sqm_utkarsh_v1',
+                onSend: (em, msg) => sendCheer(em, msg),
+                onToast: toast
+            });
+        }
         document.getElementById('u-sq-refresh').onclick = async () => { await sendHeartbeat(); await fetchSquad(true); toast(_squadWarn ? 'Synced (⚠ check cloud DB)' : 'Squad synced'); };
         const PROFILES = {
             exam:  { theme:'oled',   accent:'#38BDF8', backdrop:'none',      material:'outline', font:'clean',   clockStyle:'mono',     timerStyle:'minimal', focusAtmo:'oled' },

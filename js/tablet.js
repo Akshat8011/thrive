@@ -4760,11 +4760,13 @@ const ThriveDesk = (() => {
             document.querySelectorAll('#sq-h2h-toggle button').forEach(x => x.classList.toggle('active', x === b));
             renderSquadView();
         });
-        document.querySelectorAll('.sq-cheer-quick button').forEach(b => b.onclick = () => sendAkCheer(b.dataset.em, b.dataset.msg));
-        document.getElementById('sq-cheer-form')?.addEventListener('submit', e => {
-            e.preventDefault(); const inp = document.getElementById('sq-cheer-inp');
-            sendAkCheer('🔥', inp.value.trim()); inp.value = '';
-        });
+        if (typeof SquadMessages !== 'undefined') {
+            SquadMessages.mount(document.getElementById('sq-cheer-mount'), {
+                storageKey: 'thrive_sqm_akshat_v1',
+                onSend: (em, msg) => sendAkCheer(em, msg),
+                onToast: toast
+            });
+        }
         document.getElementById('btn-sq-refresh')?.addEventListener('click', async () => { await sendSquadHeartbeat(); await fetchSquadData(true); toast('Squad synced'); });
         document.getElementById('btn-sq-prune')?.addEventListener('click', async () => {
             try {
